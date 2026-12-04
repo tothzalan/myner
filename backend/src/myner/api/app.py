@@ -1,0 +1,155 @@
+"""HTTP API for the iOS app. Chat is asynchronous: POST returns 202, the reply lands in the inbox.
+
+Local: `uvicorn myner.api.app:app`. Cloud: API Gateway HTTP API -> Lambda (`handler`, via Mangum).
+Auth for the hackathon: an optional shared token (MYNER_API_TOKEN, header X-Myner-Token).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from contextlib import asynccontextmanager
+from typing import Literal
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from mangum import Mangum
+from pydantic import BaseModel, Field
+
+from myner.container import Container, get_container
+from myner.core.inbox import Feedback
+from myner.devclock import enqueue_sync, fire, inject_salary
+from myner.models import InboxItem, WakeMessage, new_id
+
+log = logging.getLogger("myner.api")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    c = get_container()
+    stop = None
+    if c.settings.env == "memory":
+        from myner.worker import start_background
+
+        stop = start_background(c)
+    yield
+    if stop:
+        stop.set()
+
+
+app = FastAPI(title="myner", version="0.1.0", lifespan=lifespan)
+
+
+def container(x_myner_token: str | None = Header(default=None)) -> Container:
+    c = get_container()
+    if c.settings.api_token and x_myner_token != c.settings.api_token:
+        raise HTTPException(401, "missing or wrong X-Myner-Token")
+    return c
+
+
+def dev_only(c: Container = Depends(container)) -> Container:
+    if c.settings.env == "cloud":
+        raise HTTPException(404)
+    return c
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+
+
+class Accepted(BaseModel):
+    wake_id: str
+    message_id: str | None = None
+
+
+class FeedbackIn(BaseModel):
+    action: Feedback
+
+
+class Dashboard(BaseModel):
+    name: str
+    title: str
+    updated_at: str
+
+
+@app.get("/health")
+def health(c: Container = Depends(container)) -> dict:
+    return {"ok": True, "env": c.settings.env}
+
+
+@app.post("/users/{user_id}/chat", status_code=202)
+def chat(user_id: str, body: ChatIn, c: Container = Depends(container)) -> Accepted:
+    message_id = new_id()
+    msg = WakeMessage(
+        user_id=user_id, kind="chat", reason="user message", payload={"message": body.message, "message_id": message_id}
+    )
+    c.queue.send(msg)
+    return Accepted(wake_id=msg.id, message_id=message_id)
+
+
+@app.get("/users/{user_id}/inbox")
+def inbox(
+    user_id: str, after: str | None = None, limit: int = 50, c: Container = Depends(container)
+) -> list[InboxItem]:
+    return c.inbox.list(user_id, limit=min(limit, 200), after=after)
+
+
+@app.post("/users/{user_id}/inbox/{item_id}/feedback")
+def feedback(user_id: str, item_id: str, body: FeedbackIn, c: Container = Depends(container)) -> InboxItem:
+    try:
+        return c.inbox.feedback(user_id, item_id, body.action)
+    except KeyError:
+        raise HTTPException(404, "no such inbox item") from None
+
+
+@app.get("/users/{user_id}/dashboards")
+def dashboards(user_id: str, c: Container = Depends(container)) -> list[Dashboard]:
+    rows = c.state.query(f"user#{user_id}", "dash#", newest_first=False)
+    return [Dashboard(name=r["name"], title=r["title"], updated_at=r["updated_at"]) for r in rows]
+
+
+@app.get("/users/{user_id}/dashboards/{name}")
+def dashboard(user_id: str, name: str, c: Container = Depends(container)) -> Response:
+    got = c.blobs.get(f"users/{user_id}/dashboards/{name}.json")
+    if got is None:
+        raise HTTPException(404, "no such dashboard")
+    return Response(got[0], media_type="application/json")
+
+
+@app.post("/users/{user_id}/bank/sync", status_code=202)
+def bank_sync(user_id: str, c: Container = Depends(container)) -> Accepted:
+    return Accepted(wake_id=enqueue_sync(c, user_id).id)
+
+
+# ---- dev and demo triggers (not served in the cloud) ----
+
+
+class SalaryIn(BaseModel):
+    amount: float = 3200.0
+
+
+@app.post("/dev/users/{user_id}/salary", status_code=202)
+def dev_salary(user_id: str, body: SalaryIn, c: Container = Depends(dev_only)) -> Accepted:
+    inject_salary(c, user_id, body.amount)
+    return Accepted(wake_id=enqueue_sync(c, user_id).id)
+
+
+@app.post("/dev/schedules/fire")
+def dev_fire(user: str | None = None, c: Container = Depends(dev_only)) -> dict:
+    return {"fired": fire(c, user=user)}
+
+
+@app.get("/dev/users/{user_id}/agent-db/{table}")
+def dev_table(
+    user_id: str, table: Literal["memory", "tools", "runs", "chat"], c: Container = Depends(dev_only)
+) -> list:
+    co = c.agent_dbs.checkout(user_id)
+    try:
+        conn = co.connect()
+        rows = [dict(r) for r in conn.execute(f"SELECT * FROM {table}")]  # table is from the Literal above
+        conn.close()
+        return json.loads(json.dumps(rows, default=str))
+    finally:
+        c.agent_dbs.release(co)
+
+
+handler = Mangum(app, lifespan="off")
