@@ -1,0 +1,111 @@
+"""Settings, read once from environment variables.
+
+MYNER_ENV picks the adapters (see myner.container):
+  memory  in-process fakes; unit tests and quick hacking, no Docker, no credentials
+  local   AWS Emulator for AWS services + Docker sandbox + fixture bank (the default dev setup)
+  cloud   real AWS: same AWS adapters, Code Interpreter sandbox
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel
+
+Env = Literal["memory", "local", "cloud"]
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+def load_dotenv(path: Path = BACKEND_DIR / ".env") -> None:
+    """Load backend/.env into os.environ (KEY=VALUE lines). Real environment variables win."""
+    if not path.is_file():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.removeprefix("export ").strip(), value.strip().strip("'\"")
+        if key and value and key not in os.environ:
+            os.environ[key] = value
+
+
+def _env(name: str, default: str | None = None) -> str | None:
+    value = os.environ.get(name)
+    return value if value not in (None, "") else default
+
+
+class Settings(BaseModel):
+    env: Env = "memory"
+    region: str = "us-east-1"
+
+    bucket: str = "myner-user-data"
+    table: str = "myner-state"
+    wake_queue: str = "agent-wake"
+    event_bus: str = "myner-events"
+    scheduler_role: str = "myner-scheduler"
+    scheduler_group: str = "default"
+
+    # LLM
+    deepseek_base_url: str = "https://api.deepseek.com"
+    deepseek_model: str = "deepseek-chat"
+    deepseek_api_key: str | None = None
+    deepseek_secret: str = "myner/llm/deepseek"
+    fallback_base_url: str | None = None
+    fallback_model: str | None = None
+    fallback_api_key: str | None = None
+    ollama_base_url: str | None = None
+    ollama_model: str | None = None
+    llm_force_fail: set[str] = set()
+    llm_timeout_s: float = 60.0
+
+    # Agent limits
+    max_turns: int = 15
+    max_tool_repeats: int = 3
+    run_timeout_s: float = 300.0
+
+    # Sandbox
+    sandbox_image: str = "myner-sandbox:py312"
+    sandbox_timeout_s: int = 60
+    code_interpreter_id: str = "aws.codeinterpreter.v1"
+
+    # Notification gate
+    notify_daily_budget: int = 1
+    notify_weekly_budget: int = 5
+    notify_dedupe_days: int = 7
+
+    # Bank
+    fixtures_dir: Path = BACKEND_DIR / "fixtures"
+
+    # API
+    api_token: str | None = None  # when set, every request needs header X-Myner-Token
+
+    @classmethod
+    def from_env(cls, *, dotenv: bool = True) -> Settings:
+        if dotenv:
+            load_dotenv()
+        force = _env("LLM_FORCE_FAIL", "") or ""
+        return cls(
+            env=_env("MYNER_ENV", "memory"),  # type: ignore[arg-type]
+            region=_env("AWS_REGION", "us-east-1"),
+            bucket=_env("MYNER_BUCKET", "myner-user-data"),
+            table=_env("MYNER_TABLE", "myner-state"),
+            wake_queue=_env("MYNER_WAKE_QUEUE", "agent-wake"),
+            event_bus=_env("MYNER_EVENT_BUS", "myner-events"),
+            scheduler_role=_env("MYNER_SCHEDULER_ROLE", "myner-scheduler"),
+            deepseek_base_url=_env("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+            deepseek_model=_env("DEEPSEEK_MODEL", "deepseek-chat"),
+            deepseek_api_key=_env("DEEPSEEK_API_KEY"),
+            deepseek_secret=_env("DEEPSEEK_SECRET", "myner/llm/deepseek"),
+            fallback_base_url=_env("FALLBACK_BASE_URL"),
+            fallback_model=_env("FALLBACK_MODEL"),
+            fallback_api_key=_env("FALLBACK_API_KEY"),
+            ollama_base_url=_env("OLLAMA_BASE_URL"),
+            ollama_model=_env("OLLAMA_MODEL"),
+            llm_force_fail={p.strip() for p in force.split(",") if p.strip()},
+            sandbox_image=_env("MYNER_SANDBOX_IMAGE", "myner-sandbox:py312"),
+            fixtures_dir=Path(_env("MYNER_FIXTURES_DIR", str(BACKEND_DIR / "fixtures"))),
+            api_token=_env("MYNER_API_TOKEN"),
+        )

@@ -1,0 +1,197 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  myner agent runtime. The same resources scripts/seed.py creates on the local AWS Emulator,
+  plus the two Lambdas. No VPC, no NAT: about $2/month at hackathon scale. Tear down with `make nuke`.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Where AWS Budgets sends the $10 / $25 / $50 alerts
+  ApiToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Shared token the iOS app sends as X-Myner-Token (empty = no auth)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    CodeUri: build/lambda/
+    MemorySize: 1024
+    Environment:
+      Variables:
+        MYNER_ENV: cloud
+        MYNER_BUCKET: !Ref UserData
+        MYNER_TABLE: !Ref State
+        MYNER_WAKE_QUEUE: !GetAtt WakeQueue.QueueName
+        MYNER_EVENT_BUS: !Ref Events
+        MYNER_SCHEDULER_ROLE: !GetAtt SchedulerRole.Arn
+        MYNER_FIXTURES_DIR: /var/task/fixtures
+        MYNER_API_TOKEN: !Ref ApiToken
+        DEEPSEEK_SECRET: !Ref DeepSeekKey
+
+Resources:
+  UserData:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub myner-user-data-${AWS::AccountId}
+      VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration:
+        { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 14 }
+
+  State:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ${AWS::StackName}-state
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: expires_at, Enabled: true }
+
+  WakeDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${AWS::StackName}-agent-wake-dlq
+      MessageRetentionPeriod: 1209600
+
+  WakeQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${AWS::StackName}-agent-wake
+      VisibilityTimeout: 2400 # 6x the worker timeout
+      RedrivePolicy: { deadLetterTargetArn: !GetAtt WakeDLQ.Arn, maxReceiveCount: 5 }
+
+  WakeQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref WakeQueue]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: events.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource: !GetAtt WakeQueue.Arn
+            Condition: { ArnEquals: { aws:SourceArn: !GetAtt BankEventsRule.Arn } }
+
+  Events:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: !Sub ${AWS::StackName}-events
+
+  BankEventsRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: wake-on-bank-events
+      EventBusName: !Ref Events
+      EventPattern: { source: [myner.bank] }
+      Targets:
+        - { Id: agent-wake, Arn: !GetAtt WakeQueue.Arn }
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - { Effect: Allow, Principal: { Service: scheduler.amazonaws.com }, Action: sts:AssumeRole }
+      Policies:
+        - PolicyName: send-to-agent-wake
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - { Effect: Allow, Action: sqs:SendMessage, Resource: !GetAtt WakeQueue.Arn }
+
+  DeepSeekKey:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub ${AWS::StackName}/llm/deepseek
+      Description: DeepSeek API key. Set it after deploy with `make set-key`.
+      SecretString: placeholder-set-with-make-set-key
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: myner.api.app.handler
+      Timeout: 29
+      Policies:
+        - S3CrudPolicy: { BucketName: !Ref UserData }
+        - DynamoDBCrudPolicy: { TableName: !Ref State }
+        - SQSSendMessagePolicy: { QueueName: !GetAtt WakeQueue.QueueName }
+      Events:
+        Http:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi }
+
+  WorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: myner.worker.lambda_handler
+      Timeout: 400
+      ReservedConcurrentExecutions: 5 # caps LLM + sandbox spend
+      Policies:
+        - S3CrudPolicy: { BucketName: !Ref UserData }
+        - DynamoDBCrudPolicy: { TableName: !Ref State }
+        - SQSSendMessagePolicy: { QueueName: !GetAtt WakeQueue.QueueName }
+        - EventBridgePutEventsPolicy: { EventBusName: !Ref Events }
+        - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref DeepSeekKey }
+        - Statement:
+            - Effect: Allow
+              Action: [scheduler:CreateSchedule, scheduler:DeleteSchedule]
+              Resource: !Sub arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/*
+            - Effect: Allow
+              Action: iam:PassRole
+              Resource: !GetAtt SchedulerRole.Arn
+            - Effect: Allow
+              Action:
+                - bedrock-agentcore:StartCodeInterpreterSession
+                - bedrock-agentcore:InvokeCodeInterpreter
+                - bedrock-agentcore:StopCodeInterpreterSession
+              Resource: "*"
+      Events:
+        Wake:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt WakeQueue.Arn
+            BatchSize: 1
+            FunctionResponseTypes: [ReportBatchItemFailures]
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings: { ThrottlingBurstLimit: 20, ThrottlingRateLimit: 10 }
+
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub ${AWS::StackName}-hackathon
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: 100, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 10, ThresholdType: ABSOLUTE_VALUE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 25, ThresholdType: ABSOLUTE_VALUE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50, ThresholdType: ABSOLUTE_VALUE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+
+Outputs:
+  ApiUrl:
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  DeepSeekSecret:
+    Value: !Ref DeepSeekKey
+  Bucket:
+    Value: !Ref UserData

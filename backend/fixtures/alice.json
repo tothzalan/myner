@@ -1,0 +1,27 @@
+{
+  "user_id": "alice",
+  "display_name": "Alice Example",
+  "seed": 7,
+  "months": 4,
+  "accounts": [
+    {"id": "alice-current", "name": "Current account", "iban": "HU42117730161111101800000000", "currency": "EUR"}
+  ],
+  "recurring": [
+    {"counterparty": "Acme Software Kft", "amount": 3200.0, "day": 10, "category": "salary", "description": "Salary"},
+    {"counterparty": "City Flats Ltd", "amount": -1100.0, "day": 1, "category": "rent", "description": "Rent"},
+    {"counterparty": "Netflix", "amount": -13.99, "day": 3, "category": "subscription", "description": "Card payment"},
+    {"counterparty": "Spotify", "amount": -10.99, "day": 15, "category": "subscription", "description": "Card payment"},
+    {"counterparty": "FitLife Gym", "amount": -39.0, "day": 2, "category": "subscription", "description": "Membership"},
+    {"counterparty": "Adobe", "amount": -24.59, "day": 21, "category": "subscription", "description": "Creative Cloud"},
+    {"counterparty": "Example Bank", "amount": -4.5, "day": 28, "category": "bank_fee", "description": "Account maintenance fee"},
+    {"counterparty": "Example Bank", "amount": -2.0, "day": 28, "category": "bank_fee", "description": "Card fee"},
+    {"counterparty": "PowerGrid Energy", "amount": -68.0, "day": 12, "category": "utilities", "description": "Electricity"},
+    {"counterparty": "Wavenet", "amount": -29.0, "day": 18, "category": "utilities", "description": "Internet"}
+  ],
+  "spending": [
+    {"counterparties": ["Lidl", "Tesco", "Spar", "Aldi"], "amount": [-95.0, -12.0], "per_week": 3, "category": "groceries"},
+    {"counterparties": ["Wolt", "Foodora", "Burger Place"], "amount": [-38.0, -9.0], "per_week": 2, "category": "takeaway"},
+    {"counterparties": ["Uber", "BKK Transit"], "amount": [-22.0, -2.0], "per_week": 2, "category": "transport"},
+    {"counterparties": ["Zara", "Amazon", "MediaMarkt"], "amount": [-180.0, -15.0], "per_week": 0.6, "category": "shopping"}
+  ]
+}

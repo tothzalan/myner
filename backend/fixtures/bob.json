@@ -1,0 +1,28 @@
+{
+  "user_id": "bob",
+  "display_name": "Bob Example",
+  "seed": 11,
+  "months": 4,
+  "accounts": [
+    {"id": "bob-current", "name": "Current account", "iban": "DE89370400440532013000", "currency": "EUR"},
+    {"id": "bob-savings", "name": "Savings", "iban": "DE02120300000000202051", "currency": "EUR"}
+  ],
+  "recurring": [
+    {"counterparty": "Northwind GmbH", "amount": 2450.0, "day": 27, "category": "salary", "description": "Salary"},
+    {"counterparty": "Hausverwaltung Mitte", "amount": -820.0, "day": 1, "category": "rent", "description": "Rent"},
+    {"counterparty": "Disney+", "amount": -8.99, "day": 6, "category": "subscription", "description": "Card payment"},
+    {"counterparty": "Amazon Prime", "amount": -8.99, "day": 9, "category": "subscription", "description": "Card payment"},
+    {"counterparty": "Duolingo", "amount": -12.99, "day": 14, "category": "subscription", "description": "Card payment"},
+    {"counterparty": "Example Bank", "amount": -6.9, "day": 30, "category": "bank_fee", "description": "Account maintenance fee"},
+    {"counterparty": "Example Bank", "amount": -1.5, "day": 30, "category": "bank_fee", "description": "ATM withdrawal fee"},
+    {"counterparty": "Bob Example", "amount": -200.0, "day": 28, "category": "savings", "description": "Transfer to savings"},
+    {"counterparty": "Bob Example", "amount": 200.0, "day": 28, "category": "savings", "description": "Transfer from current", "account": "bob-savings"},
+    {"counterparty": "Stadtwerke", "amount": -95.0, "day": 15, "category": "utilities", "description": "Gas and electricity"}
+  ],
+  "spending": [
+    {"counterparties": ["REWE", "Edeka", "Lidl"], "amount": [-80.0, -10.0], "per_week": 3, "category": "groceries"},
+    {"counterparties": ["Lieferando", "Pizza Point"], "amount": [-30.0, -11.0], "per_week": 3, "category": "takeaway"},
+    {"counterparties": ["Steam", "PlayStation Store"], "amount": [-60.0, -5.0], "per_week": 1, "category": "gaming"},
+    {"counterparties": ["DB Bahn", "BVG"], "amount": [-45.0, -3.0], "per_week": 1.5, "category": "transport"}
+  ]
+}
