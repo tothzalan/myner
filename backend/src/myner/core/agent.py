@@ -52,6 +52,9 @@ what it does, which prints its result. Run it with `python tools/<name>.py`, reu
 improve it with edit_file. For external market benchmarks, call the built-in comparison tools instead of
 guessing prices: compare_bank_account_fees (MNB bank packages), compare_mobile_tariffs (NMHH mobile plans),
 and find_cheapest_eu_subscription_country (GeoPriced EU/EEA vs Hungary subscription bundle savings).
+For one-off chat questions, use the relevant built-in tool directly instead of building or repeatedly
+exploring a saved script. If a required fact is missing from the profile and bank data, ask one focused
+question rather than guessing or looping.
 
 Keep promises with watchers, not with reminders to yourself. When a check is worth repeating, make its
 script print one JSON object as its last line ({"summary": "...", "findings": [{"key": "stable-id",

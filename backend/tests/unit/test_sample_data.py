@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -50,6 +52,19 @@ def test_sample_data_seeds_every_screen(c, client):
     assert story["cards"]
     dashboards = client.get("/users/alice/dashboards").json()
     assert any(d["name"] == "subscriptions" for d in dashboards)
+    bills = client.get("/users/alice/dashboards/subscriptions").json()
+    bill_names = {point["label"] for point in bills["points"]}
+    assert {
+        "City Flats Ltd",
+        "Netflix",
+        "Spotify",
+        "FitLife Gym",
+        "Adobe",
+        "Example Bank",
+        "PowerGrid Energy",
+        "Wavenet",
+    } <= bill_names
+    assert not bill_names & {"Lidl", "Wolt", "Amazon"}
 
 
 def test_sample_data_is_idempotent(c, client):
@@ -58,3 +73,33 @@ def test_sample_data_is_idempotent(c, client):
     assert first["source"] == "src-sample" and second["source"] == "already-present"
     assert len(client.get("/users/alice/proposals?status=open").json()) == len(first["proposals"])
     assert len(client.get("/users/alice/watchers").json()) == 1
+
+
+def test_regular_payments_charts_separate_currencies_and_exclude_everyday_spending(c, client):
+    client.post("/dev/users/alice/sample-data")
+    co = c.agent_dbs.checkout("alice")
+    conn = co.connect()
+    for index, days_ago in enumerate((60, 30, 0)):
+        booked = (date.today() - timedelta(days=days_ago)).isoformat()
+        conn.execute(
+            "INSERT INTO bank_transactions "
+            "(id, account_id, booking_date, amount, currency, counterparty, description, category) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (f"test-one-{index}", "alice-current", booked, -7990, "HUF", "One", "Internet", "utilities"),
+        )
+        conn.execute(
+            "INSERT INTO bank_transactions "
+            "(id, account_id, booking_date, amount, currency, counterparty, description, category) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (f"test-shop-{index}", "alice-current", booked, -5000, "HUF", "Random Store", "Shop", "shopping"),
+        )
+    conn.commit()
+    conn.close()
+    c.agent_dbs.commit(co)
+    c.agent_dbs.release(co)
+
+    dashboards = client.get("/users/alice/dashboards").json()
+    assert {d["name"] for d in dashboards} >= {"subscriptions", "subscriptions-huf"}
+    huf = client.get("/users/alice/dashboards/subscriptions-huf").json()
+    assert huf["currency"] == "HUF"
+    assert huf["points"] == [{"label": "One", "value": 7990.0}]

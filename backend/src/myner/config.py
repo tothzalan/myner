@@ -64,6 +64,7 @@ class Settings(BaseModel):
 
     # Agent limits
     max_turns: int = 15
+    max_turns_chat: int = 24
     max_turns_build: int = 40  # first look, recap, fixing a broken watcher
     max_tool_repeats: int = 3
     run_timeout_s: float = 300.0

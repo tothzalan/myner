@@ -18,9 +18,15 @@ def chat(c, text: str = "hi") -> str:
 
 
 def test_max_turns_stops_the_run(c):
-    c.settings.max_turns = 3
+    c.settings.max_turns_chat = 3
     with_llm(c, ScriptedModel(steps=[call("recent_chats", limit=n) for n in range(1, 10)]))
     assert chat(c) == "(run stopped: max_turns)"
+
+
+def test_chat_budget_allows_a_longer_tool_sequence(c):
+    steps = [call("recent_chats", limit=n) for n in range(1, 20)] + [answer("done")]
+    with_llm(c, ScriptedModel(steps=steps))
+    assert chat(c) == "done"
 
 
 def test_deadline_stops_the_run(c):

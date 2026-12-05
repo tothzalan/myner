@@ -375,7 +375,9 @@ class WakeHandler:
                 result = run_agent(
                     self.c.agent_model(),
                     ctx,
-                    max_turns=s.max_turns_build if _builds(msg) else s.max_turns,
+                    max_turns=(
+                        s.max_turns_build if _builds(msg) else s.max_turns_chat if msg.kind == "chat" else s.max_turns
+                    ),
                     deadline_s=s.run_timeout_s,
                     max_repeats=s.max_tool_repeats,
                     pending=pending,
