@@ -264,8 +264,9 @@ class WakeHandler:
             return Policy(wake_id=msg.id, writable=False, read_only_reason="this is an incognito chat")
         if mem.flag("memory_paused"):
             return Policy(wake_id=msg.id, notes_only=True)
-        # A decision is the user's own answer ("stop asking about Storytel"), so it may be remembered.
-        return Policy(wake_id=msg.id, notes_only=msg.kind not in ("chat", "decision"))
+        # A decision is the user's own answer ("stop asking about Storytel"), so it may be remembered; so are
+        # the user's onboarding answers.
+        return Policy(wake_id=msg.id, notes_only=msg.kind not in ("chat", "decision", "onboarding"))
 
     def _agent(self, msg: WakeMessage) -> Outcome:
         act = Activity(self.c.state, msg)

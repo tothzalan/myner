@@ -407,7 +407,15 @@ def get_onboarding_profile(user_id: str, c: Container = Depends(container)) -> O
 def put_onboarding_profile(
     user_id: str, body: OnboardingProfileIn, c: Container = Depends(container)
 ) -> OnboardingProfile:
-    return OnboardingProfileStore(c.state).put(user_id, body)
+    store = OnboardingProfileStore(c.state)
+    before = store.get(user_id)
+    saved = store.put(user_id, body)
+    if before is None or OnboardingProfileIn.model_validate(before.model_dump()) != body:
+        # New or changed answers: Otis writes them into memory now, before the bank is even connected,
+        # so the first look and every later run already know the user's goals and habits.
+        answers = body.model_dump(mode="json")
+        c.queue.send(WakeMessage(user_id=user_id, kind="onboarding", reason="onboarding completed", payload=answers))
+    return saved
 
 
 @router.patch("/users/{user_id}/settings")

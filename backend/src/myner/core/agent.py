@@ -169,6 +169,18 @@ BANK_SCHEMA = """Schema (no need to explore it):
     currency, counterparty, category ('salary', 'subscription', 'groceries', ...))
     -- ids are stable pseudonyms; free-text descriptions are not included"""
 
+ONBOARDING_PLAN = """## Onboarding: the user just answered the questionnaire (their answers are in Why you woke)
+Remember them now, so every later run starts from who the user says they are. Only the memory tool is
+available in this run: no bank analysis, no cards, no messages to the user.
+1. memory view /memories to see what already exists.
+2. Write the answers into these topics, in short plain bullets, each marked "(said in onboarding, <date>)":
+   - about-me: age group and current situation
+   - goals: their financial goals and what they want from you (the app values they picked)
+   - habits: how they spend, their biggest money challenge, when they overspend, how they decide purchases
+   Create a topic that doesn't exist; edit one that does (str_replace), replacing older onboarding
+   answers instead of adding a second copy. Keep their wording; don't add advice or guesses.
+3. Finish with one short sentence saying what you saved."""
+
 FIRST_LOOK_PLAN = """## First look: the user just connected their bank and is waiting in the app
 Be quick and efficient: write scripts that compute everything in one run instead of exploring with many
 small queries. In this order:
@@ -246,6 +258,8 @@ def build_context(ctx: ToolContext, pending: list[dict]) -> str:
     ]
     if w.kind == "event" and w.reason == "bank.connected":
         parts.append(FIRST_LOOK_PLAN)
+    if w.kind == "onboarding":
+        parts.append(ONBOARDING_PLAN)
     if w.kind == "chat":
         chat = ctx.memory.recent_turns(8) if ctx.memory else []
         history = [f"{t['role']}: {t['content'][:500]}" for t in chat]
@@ -303,7 +317,10 @@ def _agent_tool(
 def tools_for_wake(ctx: ToolContext) -> list[toolbox.Tool]:
     """Which platform tools this wake gets (the model never sees the others)."""
     chat_search = ctx.memory is not None and ctx.memory.flag("chat_search", True)
-    return toolbox.available(chat_search=chat_search)
+    tools = toolbox.available(chat_search=chat_search)
+    if ctx.wake.kind == "onboarding":  # only remembering the answers: nothing to build or tell yet
+        return [t for t in tools if t.name == "memory"]
+    return tools
 
 
 def run_agent(

@@ -387,6 +387,52 @@ def test_onboarding_profile_is_saved_once_and_validated(c, client):
     assert client.put("/users/alice/onboarding-profile", json=invalid).status_code == 422
 
 
+def test_finishing_onboarding_wakes_otis_to_remember_the_answers(c, client):
+    profile = {
+        "age_group": "25-34",
+        "current_situation": "Early Career Professional",
+        "spending_habits": "I try to budget but often exceed it",
+        "biggest_challenge": "Saving money",
+        "financial_goals": ["Build an emergency fund"],
+        "overspending_triggers": ["Online shopping"],
+        "purchase_decisions": "I research before buying",
+        "app_values": ["Find ways to save money"],
+    }
+    llm = with_llm(
+        c,
+        ScriptedModel(
+            steps=[
+                call("memory", command="view", path="/memories"),
+                call(
+                    "memory",
+                    command="create",
+                    path="/memories/goals.md",
+                    description="What the user wants to reach",
+                    file_text="- Build an emergency fund (said in onboarding, 5 Dec 2026)",
+                ),
+                answer("Saved your goals."),
+            ]
+        ),
+    )
+    assert client.put("/users/alice/onboarding-profile", json=profile).status_code == 200
+    ran = drain(c)
+    assert [(m.kind, o.status) for m, o in ran] == [("onboarding", "done")]
+    assert ran[0][0].payload["financial_goals"] == ["Build an emergency fund"]
+    # Only the memory tool, the plan and the answers; and the run may write the user's topics.
+    assert set(llm.tools[0]) == {"memory"}
+    context = next(m.content for m in llm.calls[0] if m.role == "user")
+    assert "Onboarding: the user just answered" in context and "Build an emergency fund" in context
+    assert [t["path"] for t in client.get("/users/alice/memory").json()["topics"]] == ["/memories/goals.md"]
+
+    # The same answers again: nothing new to remember, so no wake. Changed answers wake Otis again.
+    assert client.put("/users/alice/onboarding-profile", json=profile).status_code == 200
+    assert drain(c) == []
+    changed = {**profile, "financial_goals": ["Save for a home"]}
+    with_llm(c, ScriptedModel(steps=[answer("Updated.")]))
+    assert client.put("/users/alice/onboarding-profile", json=changed).status_code == 200
+    assert [m.kind for m, _ in drain(c)] == ["onboarding"]
+
+
 def test_onboarding_profile_is_removed_by_dev_reset(client):
     profile = {
         "age_group": "25-34",
