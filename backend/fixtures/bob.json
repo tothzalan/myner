@@ -4,8 +4,8 @@
   "seed": 11,
   "months": 4,
   "accounts": [
-    {"id": "bob-current", "name": "Current account", "iban": "DE89370400440532013000", "currency": "EUR"},
-    {"id": "bob-savings", "name": "Savings", "iban": "DE02120300000000202051", "currency": "EUR"}
+    {"id": "bob-current", "name": "Current account", "iban": "DE89370400440532013000", "currency": "EUR", "opening_balance": 1200.0},
+    {"id": "bob-savings", "name": "Savings", "iban": "DE02120300000000202051", "currency": "EUR", "opening_balance": 6500.0}
   ],
   "recurring": [
     {"counterparty": "Northwind GmbH", "amount": 2450.0, "day": 27, "category": "salary", "description": "Salary"},

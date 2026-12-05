@@ -4,7 +4,7 @@
   "seed": 7,
   "months": 4,
   "accounts": [
-    {"id": "alice-current", "name": "Current account", "iban": "HU42117730161111101800000000", "currency": "EUR"}
+    {"id": "alice-current", "name": "Current account", "iban": "HU42117730161111101800000000", "currency": "EUR", "opening_balance": 850.0}
   ],
   "recurring": [
     {"counterparty": "Acme Software Kft", "amount": 3200.0, "day": 10, "category": "salary", "description": "Salary"},

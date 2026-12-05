@@ -47,6 +47,11 @@ class BankBroker:
                     "ON CONFLICT(id) DO UPDATE SET name=excluded.name, iban=excluded.iban, currency=excluded.currency",
                     (a.id, a.name, a.iban, a.currency),
                 )
+                if a.balance is not None:
+                    conn.execute(
+                        "INSERT OR REPLACE INTO bank_balances(account_id, amount, currency, as_of) VALUES (?,?,?,?)",
+                        (a.id, a.balance, a.currency, (a.balance_date or date.today()).isoformat()),
+                    )
                 for t in self.source.transactions(user_id, a.id, since):
                     cur = conn.execute(
                         "INSERT OR IGNORE INTO bank_transactions VALUES (?,?,?,?,?,?,?,?,?)",

@@ -59,6 +59,8 @@ class Account(BaseModel):
     name: str
     iban: str
     currency: str = "EUR"
+    balance: float | None = None  # booked balance as the bank reports it (PSD2 /balances), if known
+    balance_date: date | None = None
 
 
 class Transaction(BaseModel):

@@ -138,6 +138,7 @@ class RunResult:
 
 BANK_SCHEMA = """Schema (no need to explore it):
   bank_accounts(id, name, iban, currency)
+  bank_balances(account_id, amount, currency, as_of 'YYYY-MM-DD')  -- the bank's current booked balance
   bank_transactions(id, account_id, booking_date 'YYYY-MM-DD', amount REAL (negative = money out),
     currency, counterparty, description, category ('salary', 'subscription', 'groceries', ...))"""
 
@@ -148,8 +149,10 @@ small queries. In this order:
    about monthly); print the watcher JSON: summary, findings keyed by counterparty and current amount
    (so a price change is a new key), and the monthly total. Run it once with shell.
 2. edit_file create tools/forecast.py: next payday from past salaries; safe to spend until then = current
-   balance proxy (income minus spending since the last payday) minus recurring charges still due before
-   payday; print the watcher JSON with glance {safe_to_spend, low, high, payday} and no findings.
+   balance (sum of bank_balances for current accounts; never rebuild it from transactions) minus
+   recurring charges still due before payday (count each charge once) minus a small buffer; print the
+   watcher JSON with glance {safe_to_spend, low, high, payday} and no findings. Sanity-check the number
+   against the balance before you save the watcher.
 3. watch create both: subscription-check (weekly, on transactions.new) and forecast (daily, on
    salary.detected and transactions.new), each with a promise and a because from the numbers you saw.
 4. tell_story kind=first_look, 3-4 cards with one number each (payday, subscriptions with up to 5 lines,

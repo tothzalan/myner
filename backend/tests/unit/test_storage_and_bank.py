@@ -49,3 +49,18 @@ def test_fixture_data_is_deterministic(c):
     b = c.bank.transactions("bob", "bob-current", date(2000, 1, 1))
     assert [t.id for t in a] == [t.id for t in b]
     assert {t.category for t in a} >= {"salary", "subscription", "bank_fee", "groceries"}
+
+
+def test_sync_records_the_bank_balance(c):
+    co = c.agent_dbs.checkout("alice")
+    conn = co.connect()
+    c.broker.sync("alice", conn)
+    moved = conn.execute("SELECT sum(amount) FROM bank_transactions").fetchone()[0]
+    amount, as_of = conn.execute("SELECT amount, as_of FROM bank_balances WHERE account_id='alice-current'").fetchone()
+    assert amount == pytest.approx(850.0 + moved, abs=0.01) and amount > 0
+    assert as_of == date.today().isoformat()
+
+    inject_salary(c, "alice", 3200)  # the balance follows new money in
+    c.broker.sync("alice", conn)
+    after = conn.execute("SELECT amount FROM bank_balances WHERE account_id='alice-current'").fetchone()[0]
+    assert after == pytest.approx(amount + 3200, abs=0.01)

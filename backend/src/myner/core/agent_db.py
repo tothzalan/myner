@@ -26,6 +26,9 @@ CREATE TABLE IF NOT EXISTS bank_transactions (
   id TEXT PRIMARY KEY, account_id TEXT, booking_date TEXT, amount REAL, currency TEXT,
   counterparty TEXT, description TEXT, category TEXT, synced_at TEXT
 );
+CREATE TABLE IF NOT EXISTS bank_balances (
+  account_id TEXT PRIMARY KEY, amount REAL, currency TEXT, as_of TEXT
+);
 CREATE INDEX IF NOT EXISTS bank_transactions_date ON bank_transactions(booking_date);
 CREATE TABLE IF NOT EXISTS runs (
   wake_id TEXT PRIMARY KEY, kind TEXT, reason TEXT, started_at TEXT, summary TEXT

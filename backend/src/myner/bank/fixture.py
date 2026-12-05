@@ -49,7 +49,15 @@ class FixtureBank:
         return self._spec(user_id).get("display_name", "")
 
     def accounts(self, user_id: str) -> list[Account]:
-        return [Account(**a) for a in self._spec(user_id)["accounts"]]
+        """Each account's balance today = its fixture opening_balance plus every transaction so far."""
+        txns = [t for t in self._generate(user_id) + self._injected(user_id) if t.booking_date <= self.today]
+        out = []
+        for a in self._spec(user_id)["accounts"]:
+            spec = {k: v for k, v in a.items() if k != "opening_balance"}
+            moved = sum(t.amount for t in txns if t.account_id == a["id"])
+            balance = round(a.get("opening_balance", 0.0) + moved, 2)
+            out.append(Account(**spec, balance=balance, balance_date=self.today))
+        return out
 
     def transactions(self, user_id: str, account_id: str, since: date) -> list[Transaction]:
         txns = [t for t in self._generate(user_id) + self._injected(user_id) if t.account_id == account_id]
