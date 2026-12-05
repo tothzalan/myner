@@ -423,13 +423,12 @@ def test_onboarding_profile_is_saved_once_and_validated(c, client):
 
 def test_finishing_onboarding_wakes_otis_to_remember_the_answers(c, client):
     profile = {
+        "name": "Alice",
         "age_group": "25-34",
         "current_situation": "Early Career Professional",
         "spending_habits": "I try to budget but often exceed it",
-        "biggest_challenge": "Saving money",
+        "biggest_challenge": ["Saving money"],
         "financial_goals": ["Build an emergency fund"],
-        "overspending_triggers": ["Online shopping"],
-        "purchase_decisions": "I research before buying",
         "app_values": ["Find ways to save money"],
     }
     llm = with_llm(
