@@ -1,5 +1,6 @@
-"""Agent tools for the product loop: watch (keep a promise), propose (ask the user once), tell_story,
-remind (a dated note the phone delivers by itself).
+"""Agent tools for the product loop and shared market comparisons: watch (keep a promise), propose (ask
+the user once), tell_story, remind (a dated note the phone delivers by itself), plus bank fee, mobile
+tariff and EU/EEA subscription comparisons backed by the global market knowledge base.
 
 The agent decides what to watch, writes the script and words the proposal. These tools check what it
 wrote (a watcher script must run and follow the output contract; a proposal must carry its reason and
@@ -15,6 +16,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from myner.core import market_data
 from myner.core.product import SettingsStore, Story, StoryCard, StoryLine, StoryStore
 from myner.core.proposals import Conflict, Proposal, ProposalStore, notify_proposal
 from myner.core.reminders import Reminder, ReminderStore, parse_local, user_zone
@@ -387,3 +389,71 @@ def remind(ctx: ToolContext, a: RemindArgs) -> dict[str, Any]:
         "timezone": zone.key,
         "delivery": "the user's phone shows these at those times, even offline; you are not woken",
     }
+
+
+# ---------- market comparisons (MNB bank fees, NMHH phone bills, GeoPriced EU subscriptions) ----------
+
+
+class CompareBankFeesArgs(BaseModel):
+    age: int = Field(ge=1, le=120, description="The user's age in years, e.g. 24, 34, 68")
+    monthly_net_salary_huf: int = Field(
+        ge=0, description="Monthly net salary arriving to the bank account in HUF, e.g. 580000"
+    )
+    monthly_card_spending_huf: int = Field(
+        ge=0, description="Current monthly purchase spending on their bank/credit card in HUF, e.g. 220000"
+    )
+    current_monthly_bank_fee_huf: int = Field(
+        0, ge=0, description="How much the user currently pays per month in bank/card fees in HUF (0 if unknown)"
+    )
+
+
+def compare_bank_account_fees(ctx: ToolContext, a: CompareBankFeesArgs) -> dict[str, Any]:
+    try:
+        return market_data.evaluate_bank_fees(
+            market_data.store_for(ctx.settings),
+            age=a.age,
+            monthly_net_salary_huf=a.monthly_net_salary_huf,
+            monthly_card_spending_huf=a.monthly_card_spending_huf,
+            current_monthly_bank_fee_huf=a.current_monthly_bank_fee_huf,
+        )
+    except (FileNotFoundError, ValueError) as e:
+        raise ToolError(str(e)) from e
+
+
+class CompareMobileTariffsArgs(BaseModel):
+    preference: market_data.MobilePreference = Field(
+        description="Desired mobile plan type: 'unlimited_data', 'unlimited_call', or 'both'"
+    )
+    current_monthly_bill_huf: int = Field(
+        ge=0, description="How much the user currently pays per month for their phone bill in HUF"
+    )
+
+
+def compare_mobile_tariffs(ctx: ToolContext, a: CompareMobileTariffsArgs) -> dict[str, Any]:
+    try:
+        return market_data.evaluate_mobile_tariffs(
+            market_data.store_for(ctx.settings),
+            preference=a.preference,
+            current_monthly_bill_huf=a.current_monthly_bill_huf,
+        )
+    except (FileNotFoundError, ValueError) as e:
+        raise ToolError(str(e)) from e
+
+
+class CompareSubscriptionsArgs(BaseModel):
+    subscriptions: list[str] = Field(
+        min_length=1,
+        max_length=30,
+        description="List of the user's digital subscriptions, e.g. ['Spotify', 'YouTube Premium', 'Netflix']",
+    )
+
+
+def find_cheapest_eu_subscription_country(ctx: ToolContext, a: CompareSubscriptionsArgs) -> dict[str, Any]:
+    cleaned = [ctx.pseudo.unmask(s) for s in a.subscriptions]
+    try:
+        return market_data.evaluate_eu_subscription_savings(
+            market_data.store_for(ctx.settings),
+            subscriptions=cleaned,
+        )
+    except (FileNotFoundError, ValueError) as e:
+        raise ToolError(str(e)) from e

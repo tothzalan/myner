@@ -78,8 +78,9 @@ class Settings(BaseModel):
     notify_weekly_budget: int = 5
     notify_dedupe_days: int = 7
 
-    # Bank
+    # Bank & Global Market Knowledge Base
     fixtures_dir: Path = BACKEND_DIR / "fixtures"
+    market_data_dir: Path | None = None
     enable_banking_app_id: str | None = None
     enable_banking_pem: str | None = None
     enable_banking_pem_path: Path | None = None
@@ -110,6 +111,7 @@ class Settings(BaseModel):
         force = _env("LLM_FORCE_FAIL", "") or ""
         pem_path = _env("ENABLE_BANKING_PEM_PATH")
         rules_path = _env("ENABLE_BANKING_RULES_PATH")
+        market_dir = _env("MYNER_MARKET_DATA_DIR")
         return cls(
             env=_env("MYNER_ENV", "memory"),  # type: ignore[arg-type]
             region=_env("AWS_REGION", "us-east-1"),
@@ -131,6 +133,7 @@ class Settings(BaseModel):
             llm_force_fail={p.strip() for p in force.split(",") if p.strip()},
             sandbox_image=_env("MYNER_SANDBOX_IMAGE", "myner-sandbox:py312"),
             fixtures_dir=Path(_env("MYNER_FIXTURES_DIR", str(BACKEND_DIR / "fixtures"))),
+            market_data_dir=Path(market_dir) if market_dir else None,
             enable_banking_app_id=_env("ENABLE_BANKING_APP_ID"),
             enable_banking_pem=_env("ENABLE_BANKING_PEM"),
             enable_banking_pem_path=Path(pem_path) if pem_path else None,

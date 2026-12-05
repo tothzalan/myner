@@ -1,0 +1,1468 @@
+{
+  "source": "NMHH Mobile Tariff Comparison (AHK)",
+  "run_mode": "core_3",
+  "generated_at_utc": "2026-12-04T20:39:17.162626Z",
+  "profile_count": 3,
+  "missing_urls": [],
+  "total_tariffs": 56,
+  "profiles": [
+    {
+      "profile_id": "unlimited_talk",
+      "preset_name": "unlimited_talk",
+      "description": "Voice-heavy, minimal data (1000 min, 5 SMS, 0 GB)",
+      "voice_minutes": 1000,
+      "sms_count": 5,
+      "data_gb": 0,
+      "is_unlimited_data_profile": false,
+      "source_url": "https://nmhh.hu/upload/ahk/ahk_1000_5_0_0_0.xlsx",
+      "local_file": "data/raw/2026-12/ahk_1000_5_0_0_0.xlsx",
+      "file_sha256": "12231887da60dfbd22d750475921ecb13f0125c3b373c65f68d087a81abf086f",
+      "etag": "\"3130-65adebdb24c98\"",
+      "last_modified": "Mon, 07 Sep 2026 06:29:32 GMT",
+      "scraped_at_utc": "2026-12-04T20:39:17.154345Z",
+      "tariff_count": 20,
+      "benchmarks": {
+        "cheapest_overall": {
+          "rank_in_profile": 1,
+          "provider": "One",
+          "plan_name": "Tarifa M",
+          "avg_monthly_cost_huf": 7843,
+          "speed_cap_mbps": 5,
+          "app_only": false,
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        "cheapest_unthrottled": {
+          "rank_in_profile": 3,
+          "provider": "Telekom",
+          "plan_name": "Mobil L 2026 + Net S 2026",
+          "avg_monthly_cost_huf": 11593,
+          "speed_cap_mbps": null,
+          "app_only": false,
+          "caveat_badges": []
+        },
+        "cheapest_per_provider": {
+          "One": {
+            "rank_in_profile": 1,
+            "provider": "One",
+            "plan_name": "Tarifa M",
+            "avg_monthly_cost_huf": 7843,
+            "speed_cap_mbps": 5,
+            "app_only": false,
+            "caveat_badges": [
+              "Note: 5 Mbit/s speed limit"
+            ]
+          },
+          "Telekom": {
+            "rank_in_profile": 3,
+            "provider": "Telekom",
+            "plan_name": "Mobil L 2026 + Net S 2026",
+            "avg_monthly_cost_huf": 11593,
+            "speed_cap_mbps": null,
+            "app_only": false,
+            "caveat_badges": []
+          },
+          "Yettel": {
+            "rank_in_profile": 8,
+            "provider": "Yettel",
+            "plan_name": "Yettel Prime S 2026",
+            "avg_monthly_cost_huf": 14969,
+            "speed_cap_mbps": null,
+            "app_only": false,
+            "caveat_badges": [
+              "Includes initial promo discount"
+            ]
+          }
+        },
+        "market_median_top5_huf": 11593,
+        "qualifying_median_huf": 16048
+      },
+      "tariffs": [
+        {
+          "rank_in_profile": 1,
+          "provider": "One",
+          "plan_name": "Tarifa M",
+          "avg_monthly_cost_huf": 7843,
+          "domestic_data_gb": 5,
+          "is_unlimited_data": false,
+          "eu_data_gb": 5.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel. Az 5 GB adatkeret görgethető.",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "adatkeret görgethető"
+          ],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        {
+          "rank_in_profile": 2,
+          "provider": "One",
+          "plan_name": "Tarifa S, korlátlan perc lebeszélhetőség opcióval",
+          "avg_monthly_cost_huf": 10343,
+          "domestic_data_gb": 3,
+          "is_unlimited_data": false,
+          "eu_data_gb": 3.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel. A 3 GB adatkeret görgethető.",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "adatkeret görgethető"
+          ],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        {
+          "rank_in_profile": 3,
+          "provider": "Telekom",
+          "plan_name": "Mobil L 2026 + Net S 2026",
+          "avg_monthly_cost_huf": 11593,
+          "domestic_data_gb": 5,
+          "is_unlimited_data": false,
+          "eu_data_gb": 5.0,
+          "voice_sms_raw": "korlátlan perc belföldön, valamint EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": null,
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 4,
+          "provider": "Telekom",
+          "plan_name": "Mobil L 2026 + Net S 2026, 500 belföldi SMS opcióval",
+          "avg_monthly_cost_huf": 11968,
+          "domestic_data_gb": 5,
+          "is_unlimited_data": false,
+          "eu_data_gb": 5.0,
+          "voice_sms_raw": "korlátlan perc belföldön, valamint EU roaming helyzetből belföldre vagy az EU-ba és 500 SMS belföldön és EU roaming helyzetből belföldre",
+          "other_info_raw": null,
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 5,
+          "provider": "One",
+          "plan_name": "Tarifa L",
+          "avg_monthly_cost_huf": 12343,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 51.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        {
+          "rank_in_profile": 6,
+          "provider": "One",
+          "plan_name": "Tarifa Z, korlátlan perc lebeszélhetőség opcióval",
+          "avg_monthly_cost_huf": 13343,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 38.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        {
+          "rank_in_profile": 7,
+          "provider": "One",
+          "plan_name": "Tarifa S",
+          "avg_monthly_cost_huf": 13543,
+          "domestic_data_gb": 3,
+          "is_unlimited_data": false,
+          "eu_data_gb": 3.0,
+          "voice_sms_raw": "korlátlan perc a szolgáltató mobilhálózatán belül, és 150 perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel. A 3 GB adatkeret görgethető",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": true,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "adatkeret görgethető"
+          ],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit",
+            "On-net unlimited voice only"
+          ]
+        },
+        {
+          "rank_in_profile": 8,
+          "provider": "Yettel",
+          "plan_name": "Yettel Prime S 2026",
+          "avg_monthly_cost_huf": 14969,
+          "domestic_data_gb": 15,
+          "is_unlimited_data": false,
+          "eu_data_gb": 15.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "Díjmentesen igényelhető havi négy nap korlátlan belföldi adatmennyiséggel. Új tarifa vásárlása esetén 1000 Ft/hó kedvezmény az első 6 hónapban.",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": true,
+          "has_extras": [],
+          "caveat_badges": [
+            "Includes initial promo discount"
+          ]
+        },
+        {
+          "rank_in_profile": 9,
+          "provider": "Telekom",
+          "plan_name": "Mobil L 2026 + Net M 2026",
+          "avg_monthly_cost_huf": 15673,
+          "domestic_data_gb": 30,
+          "is_unlimited_data": false,
+          "eu_data_gb": 30.0,
+          "voice_sms_raw": "korlátlan perc belföldön, valamint EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": null,
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 10,
+          "provider": "Telekom",
+          "plan_name": "Mobil L 2026 + Net M 2026, 500 belföldi SMS opcióval",
+          "avg_monthly_cost_huf": 16048,
+          "domestic_data_gb": 30,
+          "is_unlimited_data": false,
+          "eu_data_gb": 30.0,
+          "voice_sms_raw": "korlátlan perc belföldön, valamint EU roaming helyzetből belföldre vagy az EU-ba és 500 SMS belföldön és EU roaming helyzetből belföldre",
+          "other_info_raw": null,
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 11,
+          "provider": "One",
+          "plan_name": "Tarifa XL",
+          "avg_monthly_cost_huf": 16343,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 69.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "Készülékkedvezménnyel, biztosítási díj kedvezménnyel",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 12,
+          "provider": "One",
+          "plan_name": "Tarifa XXL",
+          "avg_monthly_cost_huf": 17115,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 72.0,
+          "voice_sms_raw": "korlátlan perc belföldön, belföldről az EU-ba, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "További 10 GB megosztható adatkeret EU roaming helyzetben, valamint készülékkedvezmény és biztosítási díj kedvezmény",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "készülékkedvezmény",
+            "biztosítási díj kedvezmény",
+            "EU-ba nemzetközi hívás",
+            "megosztható EU adatkeret"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 13,
+          "provider": "One",
+          "plan_name": "Tarifa XXL, Megújuló 200 SMS opcióval",
+          "avg_monthly_cost_huf": 17490,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 72.0,
+          "voice_sms_raw": "korlátlan perc belföldön, belföldről az EU-ba, illetve EU roaming helyzetből belföldre vagy az EU-ba, valamint 200 SMS belföldön és 1. roaming díjzónából belföldre",
+          "other_info_raw": "További 10 GB megosztható adatkeret EU roaming helyzetben, valamint készülékkedvezmény és biztosítási díj kedvezmény",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "készülékkedvezmény",
+            "biztosítási díj kedvezmény",
+            "EU-ba nemzetközi hívás",
+            "megosztható EU adatkeret"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 14,
+          "provider": "Yettel",
+          "plan_name": "Yettel Yepp + Megújuló korlátlan perc + Megújuló 50 SMS",
+          "avg_monthly_cost_huf": 18990,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 50.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba és 50 db SMS belföldön, belföldről nemzetközi irányba, EU roaming helyzetből vagy 2. roaming díjzónából belföldre, az EU-ba, vagy a 2. roaming díjzónába",
+          "other_info_raw": "Kizárólag mobil applikációból vásárolható. Hívást indítani és SMS-t küldeni csak a benne foglalt forgalomig lehetséges (nem tartalmaz percdíjas hívást illetve egységdíjas SMS-küldést)",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": true,
+          "no_overage_allowed": true,
+          "has_promo_discount": false,
+          "has_extras": [
+            "EU-ba nemzetközi hívás"
+          ],
+          "caveat_badges": [
+            "App-only plan",
+            "Hard cap (no overage calls/SMS)"
+          ]
+        },
+        {
+          "rank_in_profile": 15,
+          "provider": "Telekom",
+          "plan_name": "Mobil L 2026 + Net L 2026",
+          "avg_monthly_cost_huf": 19243,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "korlátlan perc belföldön, valamint EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 16,
+          "provider": "Telekom",
+          "plan_name": "Mobil L 2026 + Net L 2026, 500 belföldi SMS opcióval",
+          "avg_monthly_cost_huf": 19618,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "korlátlan perc belföldön, valamint EU roaming helyzetből belföldre vagy az EU-ba és 500 SMS belföldön és EU roaming helyzetből belföldre",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 17,
+          "provider": "Yettel",
+          "plan_name": "Yettel Prime L 2026",
+          "avg_monthly_cost_huf": 21190,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 85.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba, valamint 20 perc nemzetközi, normál díjas hívás az ÁSZF-ben felsorolt országokba",
+          "other_info_raw": "Új tarifa vásárlása esetén 3000 Ft/hó kedvezmény az első 6 hónapban.",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": true,
+          "has_extras": [
+            "EU-ba nemzetközi hívás"
+          ],
+          "caveat_badges": [
+            "Includes initial promo discount"
+          ]
+        },
+        {
+          "rank_in_profile": 18,
+          "provider": "Telekom",
+          "plan_name": "Mobil M 2026 + Net S 2026",
+          "avg_monthly_cost_huf": 25109,
+          "domestic_data_gb": 5,
+          "is_unlimited_data": false,
+          "eu_data_gb": 5.0,
+          "voice_sms_raw": "korlátlan perc hálón belül, valamint 30 perc hálón kívüli, EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": null,
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": true,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": [
+            "On-net unlimited voice only"
+          ]
+        },
+        {
+          "rank_in_profile": 19,
+          "provider": "Telekom",
+          "plan_name": "Mobil M 2026 + Net S 2026, 500 belföldi SMS opcióval",
+          "avg_monthly_cost_huf": 25484,
+          "domestic_data_gb": 5,
+          "is_unlimited_data": false,
+          "eu_data_gb": 5.0,
+          "voice_sms_raw": "korlátlan perc hálón belül, valamint 30 perc hálón kívüli, EU roaming helyzetből belföldre vagy az EU-ba és 500 SMS belföldön és EU roaming helyzetből belföldre",
+          "other_info_raw": null,
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": true,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": [
+            "On-net unlimited voice only"
+          ]
+        },
+        {
+          "rank_in_profile": 20,
+          "provider": "Yettel",
+          "plan_name": "Yettel Prime XXL 2026",
+          "avg_monthly_cost_huf": 26990,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 110.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba, valamint 40 perc nemzetközi, normál díjas hívás az ÁSZF-ben felsorolt országokba",
+          "other_info_raw": "Díjmentesen igényelhető HBO Max és Yettel Netpajzs szolgáltatással. Új tarifa vásárlása esetén 4000 Ft/hó kedvezmény az első 6 hónapban.",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": true,
+          "has_extras": [
+            "HBO Max",
+            "Netpajzs",
+            "EU-ba nemzetközi hívás"
+          ],
+          "caveat_badges": [
+            "Includes initial promo discount"
+          ]
+        }
+      ]
+    },
+    {
+      "profile_id": "unlimited_data",
+      "preset_name": "unlimited_data",
+      "description": "Data-heavy, minimal voice (15 min, 5 SMS, unlimited data)",
+      "voice_minutes": 15,
+      "sms_count": 5,
+      "data_gb": 999,
+      "is_unlimited_data_profile": true,
+      "source_url": "https://nmhh.hu/upload/ahk/ahk_15_5_999_0_0.xlsx",
+      "local_file": "data/raw/2026-12/ahk_15_5_999_0_0.xlsx",
+      "file_sha256": "24a45f00a87b02838a0ffcc33a75a78152d652d173daceff93a2a4d221d854b8",
+      "etag": "\"3103-65adebde5d7ff\"",
+      "last_modified": "Mon, 07 Sep 2026 06:29:35 GMT",
+      "scraped_at_utc": "2026-12-04T20:39:17.158939Z",
+      "tariff_count": 19,
+      "benchmarks": {
+        "cheapest_overall": {
+          "rank_in_profile": 1,
+          "provider": "One",
+          "plan_name": "Tarifa Z",
+          "avg_monthly_cost_huf": 8490,
+          "speed_cap_mbps": 5,
+          "app_only": false,
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        "cheapest_unthrottled": {
+          "rank_in_profile": 3,
+          "provider": "Yettel",
+          "plan_name": "Yettel Yepp + Megújuló 50 perc + Megújuló 50 SMS",
+          "avg_monthly_cost_huf": 9990,
+          "speed_cap_mbps": null,
+          "app_only": true,
+          "caveat_badges": [
+            "App-only plan",
+            "Hard cap (no overage calls/SMS)"
+          ]
+        },
+        "cheapest_per_provider": {
+          "One": {
+            "rank_in_profile": 1,
+            "provider": "One",
+            "plan_name": "Tarifa Z",
+            "avg_monthly_cost_huf": 8490,
+            "speed_cap_mbps": 5,
+            "app_only": false,
+            "caveat_badges": [
+              "Note: 5 Mbit/s speed limit"
+            ]
+          },
+          "Yettel": {
+            "rank_in_profile": 3,
+            "provider": "Yettel",
+            "plan_name": "Yettel Yepp + Megújuló 50 perc + Megújuló 50 SMS",
+            "avg_monthly_cost_huf": 9990,
+            "speed_cap_mbps": null,
+            "app_only": true,
+            "caveat_badges": [
+              "App-only plan",
+              "Hard cap (no overage calls/SMS)"
+            ]
+          },
+          "Telekom": {
+            "rank_in_profile": 6,
+            "provider": "Telekom",
+            "plan_name": "Mobil S 2026 + Net L 2026",
+            "avg_monthly_cost_huf": 14132,
+            "speed_cap_mbps": null,
+            "app_only": false,
+            "caveat_badges": []
+          }
+        },
+        "market_median_top5_huf": 9990,
+        "qualifying_median_huf": 16115
+      },
+      "tariffs": [
+        {
+          "rank_in_profile": 1,
+          "provider": "One",
+          "plan_name": "Tarifa Z",
+          "avg_monthly_cost_huf": 8490,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 38.0,
+          "voice_sms_raw": "nincs",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        {
+          "rank_in_profile": 2,
+          "provider": "One",
+          "plan_name": "Tarifa Z, 100 perc lebeszélhetőség opcióval",
+          "avg_monthly_cost_huf": 9605,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 38.0,
+          "voice_sms_raw": "100 perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        {
+          "rank_in_profile": 3,
+          "provider": "Yettel",
+          "plan_name": "Yettel Yepp + Megújuló 50 perc + Megújuló 50 SMS",
+          "avg_monthly_cost_huf": 9990,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 50.0,
+          "voice_sms_raw": "50 perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba és 50 db SMS belföldön, belföldről nemzetközi irányba, EU roaming helyzetből vagy 2. roaming díjzónából belföldre, az EU-ba, vagy a 2. roaming díjzónába",
+          "other_info_raw": "Kizárólag mobil applikációból vásárolható. Hívást indítani és SMS-t küldeni csak a benne foglalt forgalomig lehetséges (nem tartalmaz percdíjas hívást illetve egységdíjas SMS-küldést)",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": false,
+          "app_only": true,
+          "no_overage_allowed": true,
+          "has_promo_discount": false,
+          "has_extras": [
+            "EU-ba nemzetközi hívás"
+          ],
+          "caveat_badges": [
+            "App-only plan",
+            "Hard cap (no overage calls/SMS)"
+          ]
+        },
+        {
+          "rank_in_profile": 4,
+          "provider": "One",
+          "plan_name": "Tarifa L",
+          "avg_monthly_cost_huf": 12115,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 51.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        {
+          "rank_in_profile": 5,
+          "provider": "One",
+          "plan_name": "Tarifa Z, korlátlan perc lebeszélhetőség opcióval",
+          "avg_monthly_cost_huf": 13115,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 38.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        {
+          "rank_in_profile": 6,
+          "provider": "Telekom",
+          "plan_name": "Mobil S 2026 + Net L 2026",
+          "avg_monthly_cost_huf": 14132,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "50 perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 7,
+          "provider": "Telekom",
+          "plan_name": "Mobil S 2026 + Net L 2026, 500 belföldi SMS opcióval",
+          "avg_monthly_cost_huf": 14507,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "50 perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba és 500 SMS belföldön és EU roaming helyzetből belföldre",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 8,
+          "provider": "Yettel",
+          "plan_name": "Yettel Yepp + Megújuló 250 perc + Megújuló 50 SMS",
+          "avg_monthly_cost_huf": 15490,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 50.0,
+          "voice_sms_raw": "250 perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba és 50 db SMS belföldön, belföldről nemzetközi irányba, EU roaming helyzetből vagy 2. roaming díjzónából belföldre, az EU-ba, vagy a 2. roaming díjzónába",
+          "other_info_raw": "Kizárólag mobil applikációból vásárolható. Hívást indítani és SMS-t küldeni csak a benne foglalt forgalomig lehetséges (nem tartalmaz percdíjas hívást illetve egységdíjas SMS-küldést)",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": false,
+          "app_only": true,
+          "no_overage_allowed": true,
+          "has_promo_discount": false,
+          "has_extras": [
+            "EU-ba nemzetközi hívás"
+          ],
+          "caveat_badges": [
+            "App-only plan",
+            "Hard cap (no overage calls/SMS)"
+          ]
+        },
+        {
+          "rank_in_profile": 9,
+          "provider": "Telekom",
+          "plan_name": "Mobil M 2026 + Net L 2026",
+          "avg_monthly_cost_huf": 16072,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "korlátlan perc hálón belül, valamint 30 perc hálón kívüli, EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": true,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": [
+            "On-net unlimited voice only"
+          ]
+        },
+        {
+          "rank_in_profile": 10,
+          "provider": "One",
+          "plan_name": "Tarifa XL",
+          "avg_monthly_cost_huf": 16115,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 69.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "Készülékkedvezménnyel, biztosítási díj kedvezménnyel",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 11,
+          "provider": "Telekom",
+          "plan_name": "Mobil M 2026 + Net L 2026, 500 belföldi SMS opcióval",
+          "avg_monthly_cost_huf": 16447,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "korlátlan perc hálón belül, valamint 30 perc hálón kívüli, EU roaming helyzetből belföldre vagy az EU-ba és 500 SMS belföldön és EU roaming helyzetből belföldre",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": true,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": [
+            "On-net unlimited voice only"
+          ]
+        },
+        {
+          "rank_in_profile": 12,
+          "provider": "One",
+          "plan_name": "Tarifa XXL",
+          "avg_monthly_cost_huf": 17115,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 72.0,
+          "voice_sms_raw": "korlátlan perc belföldön, belföldről az EU-ba, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "További 10 GB megosztható adatkeret EU roaming helyzetben, valamint készülékkedvezmény és biztosítási díj kedvezmény",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "készülékkedvezmény",
+            "biztosítási díj kedvezmény",
+            "EU-ba nemzetközi hívás",
+            "megosztható EU adatkeret"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 13,
+          "provider": "One",
+          "plan_name": "Tarifa XXL, Megújuló 200 SMS opcióval",
+          "avg_monthly_cost_huf": 17490,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 72.0,
+          "voice_sms_raw": "korlátlan perc belföldön, belföldről az EU-ba, illetve EU roaming helyzetből belföldre vagy az EU-ba, valamint 200 SMS belföldön és 1. roaming díjzónából belföldre",
+          "other_info_raw": "További 10 GB megosztható adatkeret EU roaming helyzetben, valamint készülékkedvezmény és biztosítási díj kedvezmény",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "készülékkedvezmény",
+            "biztosítási díj kedvezmény",
+            "EU-ba nemzetközi hívás",
+            "megosztható EU adatkeret"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 14,
+          "provider": "Yettel",
+          "plan_name": "Yettel Prime M 2026",
+          "avg_monthly_cost_huf": 17690,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 70.0,
+          "voice_sms_raw": "250 perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba, valamint 5 db nemzetközi, normál díjas SMS, az ÁSZF-ben felsorolt országokba",
+          "other_info_raw": "Új tarifa vásárlása esetén 2000 Ft/hó kedvezmény az első 6 hónapban.",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": true,
+          "has_extras": [],
+          "caveat_badges": [
+            "Includes initial promo discount"
+          ]
+        },
+        {
+          "rank_in_profile": 15,
+          "provider": "Yettel",
+          "plan_name": "Yettel Yepp + Megújuló korlátlan perc + Megújuló 50 SMS",
+          "avg_monthly_cost_huf": 18990,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 50.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba és 50 db SMS belföldön, belföldről nemzetközi irányba, EU roaming helyzetből vagy 2. roaming díjzónából belföldre, az EU-ba, vagy a 2. roaming díjzónába",
+          "other_info_raw": "Kizárólag mobil applikációból vásárolható. Hívást indítani és SMS-t küldeni csak a benne foglalt forgalomig lehetséges (nem tartalmaz percdíjas hívást illetve egységdíjas SMS-küldést)",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": true,
+          "no_overage_allowed": true,
+          "has_promo_discount": false,
+          "has_extras": [
+            "EU-ba nemzetközi hívás"
+          ],
+          "caveat_badges": [
+            "App-only plan",
+            "Hard cap (no overage calls/SMS)"
+          ]
+        },
+        {
+          "rank_in_profile": 16,
+          "provider": "Telekom",
+          "plan_name": "Mobil L 2026 + Net L 2026",
+          "avg_monthly_cost_huf": 19132,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "korlátlan perc belföldön, valamint EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 17,
+          "provider": "Telekom",
+          "plan_name": "Mobil L 2026 + Net L 2026, 500 belföldi SMS opcióval",
+          "avg_monthly_cost_huf": 19507,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "korlátlan perc belföldön, valamint EU roaming helyzetből belföldre vagy az EU-ba és 500 SMS belföldön és EU roaming helyzetből belföldre",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 18,
+          "provider": "Yettel",
+          "plan_name": "Yettel Prime L 2026",
+          "avg_monthly_cost_huf": 21190,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 85.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba, valamint 20 perc nemzetközi, normál díjas hívás az ÁSZF-ben felsorolt országokba",
+          "other_info_raw": "Új tarifa vásárlása esetén 3000 Ft/hó kedvezmény az első 6 hónapban.",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": true,
+          "has_extras": [
+            "EU-ba nemzetközi hívás"
+          ],
+          "caveat_badges": [
+            "Includes initial promo discount"
+          ]
+        },
+        {
+          "rank_in_profile": 19,
+          "provider": "Yettel",
+          "plan_name": "Yettel Prime XXL 2026",
+          "avg_monthly_cost_huf": 26990,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 110.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba, valamint 40 perc nemzetközi, normál díjas hívás az ÁSZF-ben felsorolt országokba",
+          "other_info_raw": "Díjmentesen igényelhető HBO Max és Yettel Netpajzs szolgáltatással. Új tarifa vásárlása esetén 4000 Ft/hó kedvezmény az első 6 hónapban.",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": true,
+          "has_extras": [
+            "HBO Max",
+            "Netpajzs",
+            "EU-ba nemzetközi hívás"
+          ],
+          "caveat_badges": [
+            "Includes initial promo discount"
+          ]
+        }
+      ]
+    },
+    {
+      "profile_id": "unlimited_both",
+      "preset_name": "unlimited_both",
+      "description": "Heavy all-rounder (1000 min, 5 SMS, unlimited data)",
+      "voice_minutes": 1000,
+      "sms_count": 5,
+      "data_gb": 999,
+      "is_unlimited_data_profile": true,
+      "source_url": "https://nmhh.hu/upload/ahk/ahk_1000_5_999_0_0.xlsx",
+      "local_file": "data/raw/2026-12/ahk_1000_5_999_0_0.xlsx",
+      "file_sha256": "53c4ad63b88d0f0054bac095a795d7aeb69383e2b119fb5941e34c670b639743",
+      "etag": "\"308a-65adebdabd06d\"",
+      "last_modified": "Mon, 07 Sep 2026 06:29:31 GMT",
+      "scraped_at_utc": "2026-12-04T20:39:17.162574Z",
+      "tariff_count": 17,
+      "benchmarks": {
+        "cheapest_overall": {
+          "rank_in_profile": 1,
+          "provider": "One",
+          "plan_name": "Tarifa L",
+          "avg_monthly_cost_huf": 12343,
+          "speed_cap_mbps": 5,
+          "app_only": false,
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        "cheapest_unthrottled": {
+          "rank_in_profile": 3,
+          "provider": "One",
+          "plan_name": "Tarifa XL",
+          "avg_monthly_cost_huf": 16343,
+          "speed_cap_mbps": null,
+          "app_only": false,
+          "caveat_badges": []
+        },
+        "cheapest_per_provider": {
+          "One": {
+            "rank_in_profile": 1,
+            "provider": "One",
+            "plan_name": "Tarifa L",
+            "avg_monthly_cost_huf": 12343,
+            "speed_cap_mbps": 5,
+            "app_only": false,
+            "caveat_badges": [
+              "Note: 5 Mbit/s speed limit"
+            ]
+          },
+          "Yettel": {
+            "rank_in_profile": 6,
+            "provider": "Yettel",
+            "plan_name": "Yettel Yepp + Megújuló korlátlan perc + Megújuló 50 SMS",
+            "avg_monthly_cost_huf": 18990,
+            "speed_cap_mbps": null,
+            "app_only": true,
+            "caveat_badges": [
+              "App-only plan",
+              "Hard cap (no overage calls/SMS)"
+            ]
+          },
+          "Telekom": {
+            "rank_in_profile": 7,
+            "provider": "Telekom",
+            "plan_name": "Mobil L 2026 + Net L 2026",
+            "avg_monthly_cost_huf": 19243,
+            "speed_cap_mbps": null,
+            "app_only": false,
+            "caveat_badges": []
+          }
+        },
+        "market_median_top5_huf": 16343,
+        "qualifying_median_huf": 18240
+      },
+      "tariffs": [
+        {
+          "rank_in_profile": 1,
+          "provider": "One",
+          "plan_name": "Tarifa L",
+          "avg_monthly_cost_huf": 12343,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 51.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        {
+          "rank_in_profile": 2,
+          "provider": "One",
+          "plan_name": "Tarifa Z, korlátlan perc lebeszélhetőség opcióval",
+          "avg_monthly_cost_huf": 13343,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 38.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        {
+          "rank_in_profile": 3,
+          "provider": "One",
+          "plan_name": "Tarifa XL",
+          "avg_monthly_cost_huf": 16343,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 69.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "Készülékkedvezménnyel, biztosítási díj kedvezménnyel",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 4,
+          "provider": "One",
+          "plan_name": "Tarifa XXL",
+          "avg_monthly_cost_huf": 17115,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 72.0,
+          "voice_sms_raw": "korlátlan perc belföldön, belföldről az EU-ba, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "További 10 GB megosztható adatkeret EU roaming helyzetben, valamint készülékkedvezmény és biztosítási díj kedvezmény",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "készülékkedvezmény",
+            "biztosítási díj kedvezmény",
+            "EU-ba nemzetközi hívás",
+            "megosztható EU adatkeret"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 5,
+          "provider": "One",
+          "plan_name": "Tarifa XXL, Megújuló 200 SMS opcióval",
+          "avg_monthly_cost_huf": 17490,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 72.0,
+          "voice_sms_raw": "korlátlan perc belföldön, belföldről az EU-ba, illetve EU roaming helyzetből belföldre vagy az EU-ba, valamint 200 SMS belföldön és 1. roaming díjzónából belföldre",
+          "other_info_raw": "További 10 GB megosztható adatkeret EU roaming helyzetben, valamint készülékkedvezmény és biztosítási díj kedvezmény",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "készülékkedvezmény",
+            "biztosítási díj kedvezmény",
+            "EU-ba nemzetközi hívás",
+            "megosztható EU adatkeret"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 6,
+          "provider": "Yettel",
+          "plan_name": "Yettel Yepp + Megújuló korlátlan perc + Megújuló 50 SMS",
+          "avg_monthly_cost_huf": 18990,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 50.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba és 50 db SMS belföldön, belföldről nemzetközi irányba, EU roaming helyzetből vagy 2. roaming díjzónából belföldre, az EU-ba, vagy a 2. roaming díjzónába",
+          "other_info_raw": "Kizárólag mobil applikációból vásárolható. Hívást indítani és SMS-t küldeni csak a benne foglalt forgalomig lehetséges (nem tartalmaz percdíjas hívást illetve egységdíjas SMS-küldést)",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": true,
+          "no_overage_allowed": true,
+          "has_promo_discount": false,
+          "has_extras": [
+            "EU-ba nemzetközi hívás"
+          ],
+          "caveat_badges": [
+            "App-only plan",
+            "Hard cap (no overage calls/SMS)"
+          ]
+        },
+        {
+          "rank_in_profile": 7,
+          "provider": "Telekom",
+          "plan_name": "Mobil L 2026 + Net L 2026",
+          "avg_monthly_cost_huf": 19243,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "korlátlan perc belföldön, valamint EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 8,
+          "provider": "Telekom",
+          "plan_name": "Mobil L 2026 + Net L 2026, 500 belföldi SMS opcióval",
+          "avg_monthly_cost_huf": 19618,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "korlátlan perc belföldön, valamint EU roaming helyzetből belföldre vagy az EU-ba és 500 SMS belföldön és EU roaming helyzetből belföldre",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 9,
+          "provider": "Yettel",
+          "plan_name": "Yettel Prime L 2026",
+          "avg_monthly_cost_huf": 21190,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 85.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba, valamint 20 perc nemzetközi, normál díjas hívás az ÁSZF-ben felsorolt országokba",
+          "other_info_raw": "Új tarifa vásárlása esetén 3000 Ft/hó kedvezmény az első 6 hónapban.",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": true,
+          "has_extras": [
+            "EU-ba nemzetközi hívás"
+          ],
+          "caveat_badges": [
+            "Includes initial promo discount"
+          ]
+        },
+        {
+          "rank_in_profile": 10,
+          "provider": "Yettel",
+          "plan_name": "Yettel Prime XXL 2026",
+          "avg_monthly_cost_huf": 26990,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 110.0,
+          "voice_sms_raw": "korlátlan perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba, valamint 40 perc nemzetközi, normál díjas hívás az ÁSZF-ben felsorolt országokba",
+          "other_info_raw": "Díjmentesen igényelhető HBO Max és Yettel Netpajzs szolgáltatással. Új tarifa vásárlása esetén 4000 Ft/hó kedvezmény az első 6 hónapban.",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": true,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": true,
+          "has_extras": [
+            "HBO Max",
+            "Netpajzs",
+            "EU-ba nemzetközi hívás"
+          ],
+          "caveat_badges": [
+            "Includes initial promo discount"
+          ]
+        },
+        {
+          "rank_in_profile": 11,
+          "provider": "One",
+          "plan_name": "Tarifa Z, 100 perc lebeszélhetőség opcióval",
+          "avg_monthly_cost_huf": 32258,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 38.0,
+          "voice_sms_raw": "100 perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        {
+          "rank_in_profile": 12,
+          "provider": "Telekom",
+          "plan_name": "Mobil M 2026 + Net L 2026",
+          "avg_monthly_cost_huf": 32759,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "korlátlan perc hálón belül, valamint 30 perc hálón kívüli, EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": true,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": [
+            "On-net unlimited voice only"
+          ]
+        },
+        {
+          "rank_in_profile": 13,
+          "provider": "Telekom",
+          "plan_name": "Mobil M 2026 + Net L 2026, 500 belföldi SMS opcióval",
+          "avg_monthly_cost_huf": 33134,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "korlátlan perc hálón belül, valamint 30 perc hálón kívüli, EU roaming helyzetből belföldre vagy az EU-ba és 500 SMS belföldön és EU roaming helyzetből belföldre",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": true,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": [
+            "On-net unlimited voice only"
+          ]
+        },
+        {
+          "rank_in_profile": 14,
+          "provider": "One",
+          "plan_name": "Tarifa Z",
+          "avg_monthly_cost_huf": 33268,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 38.0,
+          "voice_sms_raw": "nincs",
+          "other_info_raw": "5 Mbit/s letöltési sebességgel",
+          "speed_cap_mbps": 5,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [],
+          "caveat_badges": [
+            "Note: 5 Mbit/s speed limit"
+          ]
+        },
+        {
+          "rank_in_profile": 15,
+          "provider": "Yettel",
+          "plan_name": "Yettel Prime M 2026",
+          "avg_monthly_cost_huf": 47849,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 70.0,
+          "voice_sms_raw": "250 perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba, valamint 5 db nemzetközi, normál díjas SMS, az ÁSZF-ben felsorolt országokba",
+          "other_info_raw": "Új tarifa vásárlása esetén 2000 Ft/hó kedvezmény az első 6 hónapban.",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": true,
+          "has_extras": [],
+          "caveat_badges": [
+            "Includes initial promo discount"
+          ]
+        },
+        {
+          "rank_in_profile": 16,
+          "provider": "Telekom",
+          "plan_name": "Mobil S 2026 + Net L 2026",
+          "avg_monthly_cost_huf": 49282,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "50 perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": []
+        },
+        {
+          "rank_in_profile": 17,
+          "provider": "Telekom",
+          "plan_name": "Mobil S 2026 + Net L 2026, 500 belföldi SMS opcióval",
+          "avg_monthly_cost_huf": 49657,
+          "domestic_data_gb": null,
+          "is_unlimited_data": true,
+          "eu_data_gb": 52.0,
+          "voice_sms_raw": "50 perc belföldön, illetve EU roaming helyzetből belföldre vagy az EU-ba és 500 SMS belföldön és EU roaming helyzetből belföldre",
+          "other_info_raw": "MobilPlusz szolgáltatással",
+          "speed_cap_mbps": null,
+          "is_unlimited_voice": false,
+          "is_on_net_unlimited_only": false,
+          "app_only": false,
+          "no_overage_allowed": false,
+          "has_promo_discount": false,
+          "has_extras": [
+            "MobilPlusz"
+          ],
+          "caveat_badges": []
+        }
+      ]
+    }
+  ]
+}
