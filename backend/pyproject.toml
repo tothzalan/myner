@@ -16,6 +16,9 @@ dependencies = [
   "pydantic-ai-slim[openai]>=2.79.0",
 ]
 
+[project.optional-dependencies]
+banking = ["pyjwt[crypto]>=2.9"]
+
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.7"]
 

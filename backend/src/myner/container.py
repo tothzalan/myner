@@ -8,13 +8,14 @@ from functools import cache
 from pydantic_ai.models import Model
 
 from myner.bank.broker import BankBroker
+from myner.bank.enable_banking import EnableBankingClient, EnableBankingConfig, EnableBankingSource
 from myner.bank.fixture import FixtureBank
 from myner.config import Settings
 from myner.core.agent_db import AgentDbStore
 from myner.core.inbox import Inbox, NotificationGate
 from myner.core.memory import MemoryDbStore
 from myner.llm.router import CircuitBreaker, NamedModel, failover_model
-from myner.ports import BlobStore, EventBus, Machines, Scheduler, SecretStore, StateStore, WakeQueue
+from myner.ports import BankSource, BlobStore, EventBus, Machines, Scheduler, SecretStore, StateStore, WakeQueue
 
 
 @dataclass
@@ -27,7 +28,7 @@ class Container:
     scheduler: Scheduler
     secrets: SecretStore
     machines: Machines
-    bank: FixtureBank
+    bank: BankSource
     memory_blobs: BlobStore | None = None  # memory.db's own bucket and key; None: the user-data bucket
     models: list[NamedModel] | None = None  # None: built from settings for every wake (tests set fakes)
 
@@ -82,12 +83,35 @@ def build_models(s: Settings, secrets: SecretStore) -> list[NamedModel]:
     return models
 
 
+def build_bank(settings: Settings, blobs: BlobStore, secrets: SecretStore) -> BankSource:
+    """Use Enable Banking when configured; otherwise fall back to the deterministic FixtureBank."""
+    if settings.enable_banking_app_id:
+        pem = settings.enable_banking_pem
+        if not pem and settings.enable_banking_pem_path and settings.enable_banking_pem_path.is_file():
+            pem = settings.enable_banking_pem_path.read_text(encoding="utf-8")
+        if not pem:
+            pem = secrets.get(settings.enable_banking_secret)
+        if pem:
+            cfg = EnableBankingConfig(
+                app_id=settings.enable_banking_app_id,
+                private_key_pem=pem,
+                base_url=settings.enable_banking_base_url,
+                country=settings.enable_banking_country,
+                bank_name=settings.enable_banking_bank,
+                redirect_url=settings.enable_banking_redirect_url,
+                consent_days=settings.enable_banking_consent_days,
+                rules_path=settings.enable_banking_rules_path,
+            )
+            return EnableBankingSource(EnableBankingClient(cfg), blobs)
+    return FixtureBank(settings.fixtures_dir, blobs)
+
+
 def build(settings: Settings) -> Container:
     if settings.env == "memory":
         from myner.adapters import memory as m
         from myner.adapters.sandbox import SubprocessMachines
 
-        blobs, queue = m.MemoryBlobStore(), m.MemoryWakeQueue()
+        blobs, queue, secrets = m.MemoryBlobStore(), m.MemoryWakeQueue(), m.MemorySecretStore()
         return Container(
             settings=settings,
             blobs=blobs,
@@ -95,9 +119,9 @@ def build(settings: Settings) -> Container:
             queue=queue,
             bus=m.MemoryEventBus(queue),
             scheduler=m.MemoryScheduler(),
-            secrets=m.MemorySecretStore(),
+            secrets=secrets,
             machines=SubprocessMachines(),
-            bank=FixtureBank(settings.fixtures_dir, blobs),
+            bank=build_bank(settings, blobs, secrets),
             memory_blobs=m.MemoryBlobStore(),
         )
 
@@ -109,6 +133,7 @@ def build(settings: Settings) -> Container:
     session = boto3.Session(region_name=settings.region)
     blobs = a.S3BlobStore(session, settings.bucket)
     queue = a.SqsWakeQueue(session, settings.wake_queue)
+    secrets = a.SecretsManagerStore(session)
     machines: Machines = (
         DockerMachines(settings.sandbox_image)
         if settings.env == "local"
@@ -121,11 +146,10 @@ def build(settings: Settings) -> Container:
         queue=queue,
         bus=a.EventBridgeBus(session, settings.event_bus),
         scheduler=a.EventBridgeScheduler(session, queue, settings.scheduler_role, settings.scheduler_group),
-        secrets=a.SecretsManagerStore(session),
+        secrets=secrets,
         machines=machines,
         memory_blobs=a.S3BlobStore(session, settings.memory_bucket),
-        # Enable Banking (Person 2) plugs in here as another BankSource; until then the fixture bank.
-        bank=FixtureBank(settings.fixtures_dir, blobs),
+        bank=build_bank(settings, blobs, secrets),
     )
 
 
