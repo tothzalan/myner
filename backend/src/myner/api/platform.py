@@ -274,14 +274,18 @@ def callback(user_id: str, body: CallbackIn, c: Container = Depends(container)) 
     except (KeyError, httpx.HTTPError) as e:
         raise HTTPException(502, f"couldn't read the accounts: {e}") from e
     real = bank_connect.is_real(c)
+    source_id = f"src-{bank_connect.slug(bank['id'])}"
+    previous = store.get(user_id, source_id)
     src = store.put(
         user_id,
         Source(
-            id=f"src-{bank_connect.slug(bank['id'])}",
+            id=source_id,
             bank=bank["id"],
             name=bank["name"],
             accounts=accounts,
             valid_until=consent_until(days=c.settings.enable_banking_consent_days if real else None),
+            connected_at=previous.connected_at if previous else utcnow().isoformat(),
+            last_synced_at=previous.last_synced_at if previous else None,
             mock=not real,
         ),
     )

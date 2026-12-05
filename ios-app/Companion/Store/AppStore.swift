@@ -31,6 +31,8 @@ final class AppStore {
     /// The user's latest pause choice wins over what the last glance said.
     var isPaused: Bool { settings.shown?.paused ?? glance.value?.paused ?? false }
     private(set) var sources: LoadState<[Source]> = .idle
+    private(set) var reconnectingSources: Set<String> = []
+    private(set) var sourceReconnectErrors: [String: String] = [:]
     private(set) var recap: Story?
     /// Reminders Otis set; each is also a pending local notification on this phone.
     private(set) var reminders: LoadState<[Reminder]> = .idle
@@ -194,9 +196,62 @@ final class AppStore {
         do { sources.send(.succeeded(try await api.sources())) } catch { sources.send(.failed(error.localizedDescription)) }
     }
 
+    func reconnectSource(_ source: Source) async {
+        guard reconnectingSources.insert(source.id).inserted else { return }
+        sourceReconnectErrors.removeValue(forKey: source.id)
+        defer { reconnectingSources.remove(source.id) }
+
+        do {
+            let start = try await api.connectSource(bank: source.bank)
+            guard let url = URL(string: start.authUrl) else { throw SourceReconnectError.badConsentLink }
+            let callback: URL
+            if let redirect = start.redirectCatch {
+                callback = try await BankWebView(redirect: redirect).start(url)
+            } else {
+                callback = try await webAuth.start(url)
+            }
+
+            let sessionId: String
+            switch OnboardingMachine.callback(callback, expecting: start.sessionId) {
+            case .approved(let id): sessionId = id
+            case .cancelled: return
+            case .invalid: throw SourceReconnectError.invalidCallback
+            }
+
+            let renewed = try await api.completeSource(sessionId: sessionId)
+            guard renewed.id == source.id else { throw SourceReconnectError.unexpectedSource }
+            var list = sources.value ?? []
+            if let index = list.firstIndex(where: { $0.id == renewed.id }) {
+                list[index] = renewed
+            } else {
+                list.append(renewed)
+            }
+            sources.send(.start)
+            sources.send(.succeeded(list))
+        } catch WebAuth.Failure.cancelled {
+            return
+        } catch {
+            sourceReconnectErrors[source.id] = error.localizedDescription
+        }
+    }
+
     /// The weekly recap banner on Home: only while it is unseen.
     func loadRecap() async {
         recap = try? await api.latestStory(.recap)
+    }
+
+    private enum SourceReconnectError: LocalizedError {
+        case badConsentLink
+        case invalidCallback
+        case unexpectedSource
+
+        var errorDescription: String? {
+            switch self {
+            case .badConsentLink: "The bank returned an invalid consent link."
+            case .invalidCallback: "The bank returned an unexpected response. Please try again."
+            case .unexpectedSource: "The bank returned a different account connection. Please try again."
+            }
+        }
     }
 
     func markSeen(_ story: Story) async {

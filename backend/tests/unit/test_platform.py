@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
 from myner.api import app as api
 from myner.core import activity, loop
-from myner.core.product import GlanceIn, GlanceStore, SettingsStore
+from myner.core.product import GlanceIn, GlanceStore, SettingsStore, SourceStore
 from myner.core.proposals import Conflict, Proposal, ProposalStore
 from myner.core.watchers import ContractError, parse_output
 from myner.devclock import enqueue_sync, fire, inject_salary
@@ -306,6 +306,23 @@ def test_connect_flow_with_the_mock_bank(c, client):
     # It ends with what Otis now believes, so the user can correct it before he builds on it.
     noticed = {n["label"]: n["value"] for n in story["noticed"]}
     assert noticed["Payday"] == "around the 10th" and noticed["City Flats Ltd"] == "€1,100.00 a month"
+
+    previous = SourceStore(c.state).get("alice", listed["id"])
+    assert previous
+    SourceStore(c.state).put(
+        "alice", previous.model_copy(update={"valid_until": (date.today() - timedelta(days=1)).isoformat()})
+    )
+    (listed,) = client.get("/users/alice/sources").json()
+    assert listed["status"] == "expired"
+
+    start = client.post("/users/alice/sources/connect", json={"bank": "ing"}).json()
+    sid = start["session_id"]
+    client.get(f"/mock-bank/approve?session={sid}", follow_redirects=False)
+    renewed = client.post("/users/alice/sources/callback", json={"session_id": sid}).json()
+    assert renewed["id"] == listed["id"]
+    assert renewed["connected_at"] == listed["connected_at"]
+    assert renewed["last_synced_at"] == listed["last_synced_at"]
+    assert renewed["valid_until"] > listed["valid_until"]
 
 
 def test_first_story_and_recap(c, client):

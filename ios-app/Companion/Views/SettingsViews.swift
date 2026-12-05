@@ -44,7 +44,7 @@ private struct SourceRow: View {
                     Text(subtitle).font(.caption).foregroundStyle(Theme.mute)
                 }
                 Spacer()
-                Pill(text: source.status == .active ? "Active" : "Reconfirm", tone: source.status == .active ? .good : .attention)
+                Pill(text: statusTitle, tone: source.status == .active ? .good : .attention)
             }
             ForEach(source.accounts) { a in
                 HStack {
@@ -54,9 +54,43 @@ private struct SourceRow: View {
                 }
                 .padding(.leading, 48)
             }
+            if source.status != .active {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(source.status == .expired
+                         ? "Bank access expired. Reconnect to resume updates."
+                         : "Reconnect by \(source.validUntil ?? "the expiry date") to keep updates running.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.warn)
+                    Button {
+                        Task { await store.reconnectSource(source) }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if store.reconnectingSources.contains(source.id) { ProgressView() }
+                            Text(store.reconnectingSources.contains(source.id) ? "Connecting…" : "Reconnect bank")
+                        }
+                    }
+                    .disabled(store.reconnectingSources.contains(source.id))
+                    if let error = store.sourceReconnectErrors[source.id] {
+                        Text("I couldn't reconnect. \(error)")
+                            .font(.caption)
+                            .foregroundStyle(Theme.warn)
+                    }
+                }
+                .padding(.leading, 48)
+            }
         }
         .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
+    }
+
+    @Environment(AppStore.self) private var store
+
+    private var statusTitle: String {
+        switch source.status {
+        case .active: "Active"
+        case .reconfirm: "Reconnect soon"
+        case .expired: "Expired"
+        }
     }
 
     private var subtitle: String {
