@@ -2,7 +2,8 @@
 
 The gate is the agent's only way to reach the user unprompted, so it is strict:
 fixed templates, length limits, no links, per-user daily/weekly budgets, dedupe, mute,
-and back-off after repeated dismissals. Chat replies bypass the budget: the user asked.
+back-off after repeated dismissals, and silence after two unanswered messages in a row (one follow-up,
+then wait for the user). Chat replies bypass the budget: the user asked.
 """
 
 from __future__ import annotations
@@ -28,8 +29,14 @@ MAX_BODY = 600
 URL_RE = re.compile(r"(https?://|www\.|\b[a-z0-9-]+\.(com|net|org|io|app|ly|me|co|hu|de|eu)\b)", re.I)
 DISMISS_BACKOFF = 3  # dismissals of one template within 14 days mute it for the agent
 DAY = 86_400
+UNANSWERED_LIMIT = 2  # proactive messages in a row with no reaction: then wait for the user
 
 Feedback = Literal["opened", "dismissed", "muted"]
+
+
+def mark_active(state: StateStore, user_id: str) -> None:
+    """The user did something (answered a card, gave feedback, chatted): unanswered messages reset."""
+    state.put({"pk": _pk(user_id), "sk": "active", "at": time.time()})
 
 
 def _pk(user_id: str) -> str:
@@ -55,6 +62,7 @@ class Inbox:
             raise KeyError(item_id)
         row["status"] = action
         self.state.put(row)
+        mark_active(self.state, user_id)
         template = row.get("template")
         if template:
             now = int(time.time())
@@ -108,6 +116,12 @@ class NotificationGate:
         dismissals = self.state.get(pk, f"dismiss#{template}#{now // (14 * DAY)}")
         if dismissals and dismissals.get("n", 0) >= DISMISS_BACKOFF:
             return GateDecision(False, f"the user dismissed recent '{template}' notifications; backing off")
+        if template != "alert" and self._unanswered(user_id) >= UNANSWERED_LIMIT:
+            return GateDecision(
+                False,
+                "the user has not reacted to your last two messages; stay quiet until they do "
+                "(save it for the weekly recap)",
+            )
         dedupe_sk = f"dedupe#{dedupe_key[:120]}"
         if self.state.get(pk, dedupe_sk):
             return GateDecision(False, "duplicate: already sent with this dedupe_key recently")
@@ -141,3 +155,14 @@ class NotificationGate:
             )
         )
         return GateDecision(True, "delivered to the user's inbox", item.id)
+
+    def _unanswered(self, user_id: str) -> int:
+        """Proactive messages since the user last did anything, none of them opened or answered."""
+        active = self.state.get(_pk(user_id), "active")
+        since = float(active["at"]) if active else 0.0
+        items = [
+            i
+            for i in self.inbox.list(user_id, limit=200)
+            if i.kind == "notification" and i.created_at.timestamp() > since
+        ]
+        return 0 if any(i.status != "new" for i in items) else len(items)

@@ -12,6 +12,7 @@ from typing import Any
 
 from myner.container import Container
 from myner.core.activity import recent as recent_activity
+from myner.core.inbox import Inbox, mark_active
 from myner.core.machine import home_key
 from myner.core.product import SettingsStore, SourceStore
 from myner.core.proposals import Decision, Proposal, ProposalStore
@@ -34,6 +35,7 @@ def decide(c: Container, user_id: str, pid: str, decision: Decision) -> Proposal
     """Record the user's answer, then do the platform's part. Raises KeyError / proposals.Conflict."""
     props = ProposalStore(c.state)
     p = props.decide(user_id, pid, decision)
+    _answered(c, user_id, pid)
     ws = watchers(c)
     if p.kind == "watcher" and p.watcher_id:
         w = ws.get(user_id, p.watcher_id)
@@ -253,6 +255,11 @@ def ensure_first_look(c: Container, user_id: str) -> bool:
         cards.append(StoryCard(headline="Spent in the last 30 days", number=f"€{spent:,.0f}", caption="everything"))
     if not cards:
         cards.append(StoryCard(headline="I'm still reading your history.", caption="I'll tell you what I find."))
+    noticed = []
+    if payday:
+        noticed.append(StoryLine(label="Payday", value=f"around the {_ordinal(payday.day)}"))
+    for r in recurring[:3]:
+        noticed.append(StoryLine(label=str(r[0])[:60], value=f"€{-r[1]:,.2f} a month"))
     open_watchers = [p for p in ProposalStore(c.state).open(user_id) if p.kind == "watcher"]
     stories.add(
         user_id,
@@ -261,7 +268,20 @@ def ensure_first_look(c: Container, user_id: str) -> bool:
             title="First look",
             cards=cards,
             proposal_id=open_watchers[0].id if open_watchers else None,
+            noticed=noticed,
         ),
     )
     log.warning("first look for %s: the agent wrote no story; wrote the plain one", user_id)
     return True
+
+
+def _ordinal(n: int) -> str:
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def _answered(c: Container, user_id: str, pid: str) -> None:
+    """Answering a card is a reaction: reset the unanswered count and mark its notification as opened."""
+    mark_active(c.state, user_id)
+    for item in Inbox(c.state).list(user_id, limit=200):
+        if item.status == "new" and item.data.get("proposal_id") == pid:
+            Inbox(c.state).feedback(user_id, item.id, "opened")

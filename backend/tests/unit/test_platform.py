@@ -303,6 +303,9 @@ def test_connect_flow_with_the_mock_bank(c, client):
     # The scripted agent wrote no story, so the platform's plain first look stands in.
     story = client.get("/users/alice/stories/latest?kind=first_look").json()
     assert story["kind"] == "first_look" and story["cards"][0]["headline"] == "Your next payday"
+    # It ends with what Otis now believes, so the user can correct it before he builds on it.
+    noticed = {n["label"]: n["value"] for n in story["noticed"]}
+    assert noticed["Payday"] == "around the 10th" and noticed["City Flats Ltd"] == "€1,100.00 a month"
 
 
 def test_first_story_and_recap(c, client):
@@ -385,3 +388,39 @@ def test_price_rise_demo_trigger_raises_the_biggest_monthly_charge(c, client):
     finally:
         c.agent_dbs.release(co)
     assert rows[0][0] == r["amount"] and round(rows[1][0] - rows[0][0], 2) == 5.0
+
+
+def test_otis_may_not_ask_for_more_data_unless_a_kept_watcher_needs_it(c, client):
+    connect_with_watcher(c)
+    (p,) = client.get("/users/alice/proposals?status=open").json()
+    client.post(f"/users/alice/proposals/{p['id']}/decision", json={"decision": "approve"})
+    drain(c)
+    ask = dict(
+        title="Connect your savings account",
+        because="I could see more of your money.",
+        action="Connect it",
+        effect="I'd read it too. Nothing changes at your bank.",
+        kind="question",
+        dedupe_key="more-data",
+    )
+
+    def agent(msgs):
+        if "kind=finding" not in _first_user(msgs) or any(m.role == "tool" for m in msgs):
+            return answer("ok")
+        return call("propose", **ask)
+
+    llm = with_llm(c, ScriptedModel(steps=[agent] * 10))
+    inject_salary(c, "alice", 3240)
+    enqueue_sync(c, "alice")
+    drain(c)
+    results = [m.content for msgs in llm.calls for m in msgs if m.role == "tool"]
+    assert any("don't ask for more data" in r for r in results), results
+    assert client.get("/users/alice/proposals?status=open").json() == []
+
+    # With a kept watcher that needs it, named and explained, the question is allowed.
+    ask.update(watcher_id="count-check", dedupe_key="more-data-2")
+    llm = with_llm(c, ScriptedModel(steps=[agent] * 10))
+    inject_salary(c, "alice", 3260)
+    enqueue_sync(c, "alice")
+    drain(c)
+    assert [x["title"] for x in client.get("/users/alice/proposals?status=open").json()] == [ask["title"]]

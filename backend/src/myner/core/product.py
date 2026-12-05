@@ -178,6 +178,9 @@ class Story(BaseModel):
     title: str = Field(max_length=60)
     cards: list[StoryCard] = Field(min_length=1, max_length=5)
     proposal_id: str | None = None
+    # First look only: the facts Otis now believes about the user, shown as "Here's what I noticed"
+    # so the user can correct a wrong one before Otis builds on it.
+    noticed: list[StoryLine] = Field(default_factory=list, max_length=6)
     created_at: str = Field(default_factory=lambda: utcnow().isoformat())
     seen: bool = False
 

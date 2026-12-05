@@ -19,7 +19,7 @@ from myner.api import platform as platform_routes
 from myner.api.deps import container
 from myner.container import Container, get_container
 from myner.core import activity
-from myner.core.inbox import Feedback
+from myner.core.inbox import Feedback, mark_active
 from myner.core.machine import saved_tools
 from myner.devclock import enqueue_sync, fire, inject_salary
 from myner.models import InboxItem, WakeMessage, new_id
@@ -78,6 +78,7 @@ def health(c: Container = Depends(container)) -> dict:
 
 @app.post("/users/{user_id}/chat", status_code=202)
 def chat(user_id: str, body: ChatIn, c: Container = Depends(container)) -> Accepted:
+    mark_active(c.state, user_id)
     message_id = new_id()
     payload = {"message": body.message, "message_id": message_id}
     if body.incognito:

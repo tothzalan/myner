@@ -4,6 +4,7 @@ import pytest
 from pydantic_ai import Agent
 from pydantic_ai.exceptions import FallbackExceptionGroup
 
+from myner.core.inbox import mark_active
 from myner.llm.pseudonymise import Pseudonymiser
 from myner.llm.router import AllProvidersDown, CircuitBreaker, ProviderDown, failover_model, provider_of
 from tests.conftest import ScriptedModel, answer, down
@@ -16,7 +17,9 @@ def notify(
 
 
 def test_gate_budget_dedupe_and_links(c):
-    assert notify(c, "a").sent
+    first = notify(c, "a")
+    assert first.sent
+    c.inbox.feedback("alice", first.item_id, "opened")
     dup = notify(c, "a")
     assert not dup.sent and "duplicate" in dup.reason
     assert not notify(c, "b", body="Check www.example.com for a deal").sent
@@ -71,3 +74,15 @@ def test_pseudonymiser_roundtrip():
     assert "Alice" not in masked and "HU42" not in masked and "DE89" not in masked
     assert "ACCT_1" in masked and "PERSON_1" in masked and "ACCT_2" in masked
     assert p.unmask(masked) == "Alice Example paid from HU42117730161111101800000000 to DE89370400440532013000"
+
+
+def test_gate_sends_one_follow_up_then_waits_for_the_user(c):
+    c.settings.notify_daily_budget = 10
+    c.settings.notify_weekly_budget = 10
+    assert notify(c, "n1", template="insight").sent
+    assert notify(c, "n2", template="insight").sent  # the one follow-up
+    quiet = notify(c, "n3", template="insight")
+    assert not quiet.sent and "not reacted" in quiet.reason
+    assert notify(c, "n4", template="alert").sent  # money about to leave still gets through
+    mark_active(c.state, "alice")  # the user answered a card or chatted
+    assert notify(c, "n5", template="insight").sent

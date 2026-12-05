@@ -7,13 +7,14 @@ real receipts) and hand it to the platform, which owns scheduling, caps and chan
 
 from __future__ import annotations
 
+import re
 import shlex
 from datetime import timedelta
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from myner.core.product import SettingsStore, Story, StoryCard, StoryStore
+from myner.core.product import SettingsStore, Story, StoryCard, StoryLine, StoryStore
 from myner.core.proposals import Conflict, Proposal, ProposalStore, notify_proposal
 from myner.core.tools import ToolContext, ToolError
 from myner.core.watchers import (
@@ -192,6 +193,16 @@ class ProposeArgs(BaseModel):
     expires_in_days: int = Field(14, ge=1, le=30)
 
 
+_MORE_DATA = re.compile(
+    r"\b(connect|link|add|share)\b.{0,40}\b(account|bank|card|source|app|wallet|broker|pension)s?\b", re.I
+)
+
+
+def _asks_for_more_data(text: str) -> bool:
+    """A proposal asking the user to hand over another data source (Muse's 'suggestion as a pretext' trap)."""
+    return bool(_MORE_DATA.search(text))
+
+
 def _known_ids(ctx: ToolContext, ids: list[str]) -> set[str]:
     if not ids:
         return set()
@@ -213,6 +224,13 @@ def propose(ctx: ToolContext, a: ProposeArgs) -> dict[str, Any]:
     if unknown:
         raise ToolError(f"unknown transaction ids {unknown[:5]}; use bank_transactions.id from readonly/bank.db")
     text = {k: ctx.pseudo.unmask(getattr(a, k)) for k in ("title", "because", "action", "effect")}
+    if _asks_for_more_data(text["title"] + " " + text["action"]):
+        w = WatcherStore(ctx.state, ctx.scheduler).get(ctx.user_id, a.watcher_id) if a.watcher_id else None
+        if w is None or w.state != "active":
+            raise ToolError(
+                "don't ask for more data (another bank, card or app) unless a watcher the user kept needs it; "
+                "pass that watcher_id and say in because why it can't work without it"
+            )
     p = Proposal(
         kind=a.kind,
         evidence=evidence,
@@ -252,6 +270,15 @@ class StoryArgs(BaseModel):
         max_length=5,
     )
     proposal_id: str | None = Field(None, description="The one decision this story ends on, if any")
+    noticed: list[StoryLine] = Field(
+        default_factory=list,
+        max_length=6,
+        description=(
+            "first_look only: 3-5 facts you now believe and will build on, as {label, value}, e.g. "
+            "{'label': 'Payday', 'value': 'the 10th'}, {'label': 'Rent', 'value': '€1,100 on the 1st'}. "
+            "The user can say one is wrong."
+        ),
+    )
 
 
 def tell_story(ctx: ToolContext, a: StoryArgs) -> dict[str, Any]:
@@ -268,8 +295,20 @@ def tell_story(ctx: ToolContext, a: StoryArgs) -> dict[str, Any]:
         cards.append(StoryCard.model_validate(data))
     if a.proposal_id and ProposalStore(ctx.state).get(ctx.user_id, a.proposal_id) is None:
         raise ToolError(f"no proposal {a.proposal_id!r}")
+    noticed = (
+        [StoryLine(label=ctx.pseudo.unmask(n.label)[:60], value=ctx.pseudo.unmask(n.value)[:30]) for n in a.noticed]
+        if a.kind == "first_look"
+        else []
+    )
     story = StoryStore(ctx.state).add(
-        ctx.user_id, Story(kind=a.kind, title=ctx.pseudo.unmask(a.title), cards=cards, proposal_id=a.proposal_id)
+        ctx.user_id,
+        Story(
+            kind=a.kind,
+            title=ctx.pseudo.unmask(a.title),
+            cards=cards,
+            proposal_id=a.proposal_id,
+            noticed=noticed,
+        ),
     )
     notified = False
     if a.kind == "recap" and SettingsStore(ctx.state).get(ctx.user_id).frequency != "urgent":
