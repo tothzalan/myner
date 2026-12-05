@@ -91,6 +91,7 @@ struct Proposal: Codable, Hashable, Sendable, Identifiable {
     let urgency: Urgency
     var status: Status
     let watcherId: String?
+    var dashboard: String? = nil
     let createdAt: String
     let expiresAt: String?
     var decidedAt: String?
@@ -280,4 +281,124 @@ struct Reminder: Codable, Hashable, Identifiable, Sendable {
 struct TopicEdit: Codable, Equatable, Sendable {
     let description: String
     let content: String
+}
+
+// MARK: Money Insights (GET /users/{id}/insights)
+
+enum InsightPeriod: String, Codable, CaseIterable, Sendable, Identifiable {
+    case cycle
+    case thirtyDays = "30d"
+    case ninetyDays = "90d"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .cycle: "This cycle"
+        case .thirtyDays: "30 days"
+        case .ninetyDays: "3 months"
+        }
+    }
+}
+
+struct UpcomingBill: Codable, Hashable, Sendable, Identifiable {
+    let date: String
+    let counterparty: String
+    let amount: Double
+
+    var id: String { "\(date)-\(counterparty)-\(amount)" }
+}
+
+struct RunwayPoint: Codable, Hashable, Sendable, Identifiable {
+    let date: String
+    let balance: Double
+    let projected: Bool
+    let low: Double?
+    let high: Double?
+    let event: String?
+
+    var id: String { "\(projected ? "p" : "h")-\(date)" }
+}
+
+struct RunwaySeries: Codable, Hashable, Sendable {
+    let currency: String
+    let currentBalance: Double
+    let safeToSpend: Double?
+    let low: Double?
+    let high: Double?
+    let payday: String?
+    let daysToPayday: Int?
+    let history: [RunwayPoint]
+    let projection: [RunwayPoint]
+    let upcomingBills: [UpcomingBill]
+}
+
+struct PacePoint: Codable, Hashable, Sendable, Identifiable {
+    let day: Int
+    let date: String
+    let label: String
+    let actual: Double?
+    let usual: Double
+
+    var id: Int { day }
+}
+
+struct PaceSeries: Codable, Hashable, Sendable {
+    enum BucketKind: String, LenientEnum {
+        case dailyCumulative = "daily_cumulative"
+        case weekly
+        static let fallback = BucketKind.dailyCumulative
+    }
+
+    let bucketKind: BucketKind
+    let periodLabel: String
+    let spentSoFar: Double
+    let usualAtThisPoint: Double?
+    let delta: Double?
+    let points: [PacePoint]
+}
+
+struct MerchantTotal: Codable, Hashable, Sendable, Identifiable {
+    let name: String
+    let amount: Double
+    let count: Int
+
+    var id: String { name }
+}
+
+struct CategorySlice: Codable, Hashable, Sendable, Identifiable {
+    enum Kind: String, LenientEnum {
+        case fixed, everyday
+        static let fallback = Kind.everyday
+    }
+
+    let key: String
+    let label: String
+    let kind: Kind
+    let amount: Double
+    let share: Double
+    let usualAmount: Double?
+    let delta: Double?
+    let topMerchants: [MerchantTotal]
+
+    var id: String { key }
+}
+
+struct CategoryBreakdown: Codable, Hashable, Sendable {
+    let periodLabel: String
+    let totalSpent: Double
+    let fixedTotal: Double
+    let everydayTotal: Double
+    let categories: [CategorySlice]
+}
+
+struct MoneyInsights: Codable, Hashable, Sendable {
+    let period: String
+    let currency: String
+    let asOf: String
+    let hasData: Bool
+    let paused: Bool
+    let runway: RunwaySeries
+    let pace: PaceSeries
+    let breakdown: CategoryBreakdown
 }

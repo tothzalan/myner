@@ -46,6 +46,7 @@ class ToolContext:
     memory: Memory | None = None  # memory.db, opened for this run
     policy: Policy = field(default_factory=Policy)
     notified: list[str] = field(default_factory=list)
+    saved_dashboards: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -106,7 +107,16 @@ class ScheduleArgs(BaseModel):
 class SaveDashboardArgs(BaseModel):
     name: str = Field(description="Slug: lowercase letters, digits, dashes")
     title: str = Field(max_length=100)
-    spec: dict[str, Any] | None = Field(None, description="Vega-Lite JSON spec with inline data")
+    spec: dict[str, Any] | None = Field(
+        None,
+        description=(
+            "Native Myner Chart v1 JSON ({'$schema': 'https://myner.app/schema/chart/v1.json', "
+            "'template': 'bar'|'line'|'comparison'|'forecast', 'currency': 'EUR', 'subtitle': '...', "
+            "'reference_value': 120, 'reference_label': 'Usual', "
+            "'points': [{'label': 'Netflix', 'value': 13.99, 'highlight': false}]}) "
+            "or Vega-Lite v5 JSON spec with inline data.values"
+        ),
+    )
     from_file: str | None = Field(
         None, description="Instead of spec: a .json file on your machine, e.g. out/chart.json"
     )
@@ -278,10 +288,24 @@ def save_dashboard(ctx: ToolContext, a: SaveDashboardArgs) -> dict[str, Any]:
         except json.JSONDecodeError as e:
             raise ToolError(f"{a.from_file} is not JSON: {e}") from e
     assert spec is not None
-    if "vega-lite" not in str(spec.get("$schema", "")):
-        raise ToolError("spec must be Vega-Lite: set $schema to https://vega.github.io/schema/vega-lite/v5.json")
+    schema_url = str(spec.get("$schema", ""))
+    is_chart_v1 = "myner.app/schema/chart/v1" in schema_url
+    if "vega-lite" not in schema_url and not is_chart_v1:
+        raise ToolError(
+            "spec must be Vega-Lite (set $schema to https://vega.github.io/schema/vega-lite/v5.json) "
+            "or Myner Chart v1 (https://myner.app/schema/chart/v1.json)"
+        )
     if _has_url(spec):
-        raise ToolError("data must be inline (data.values); 'url' is not allowed")
+        raise ToolError("data must be inline (data.values or points); 'url' is not allowed")
+    if is_chart_v1:
+        template = spec.get("template")
+        if template not in ("bar", "line", "comparison", "forecast"):
+            raise ToolError("Myner Chart v1 needs template in ('bar', 'line', 'comparison', 'forecast')")
+        pts = spec.get("points")
+        if not isinstance(pts, list) or not pts or not all(
+            isinstance(p, dict) and "label" in p and isinstance(p.get("value"), (int, float)) for p in pts
+        ):
+            raise ToolError("Myner Chart v1 needs a non-empty 'points' list of {'label': str, 'value': number}")
     blob = json.dumps(spec).encode()
     if len(blob) > 1_000_000:
         raise ToolError("spec too large (max 1 MB); aggregate the data first")
@@ -298,6 +322,8 @@ def save_dashboard(ctx: ToolContext, a: SaveDashboardArgs) -> dict[str, Any]:
             "updated_at": utcnow().isoformat(),
         }
     )
+    if a.name not in ctx.saved_dashboards:
+        ctx.saved_dashboards.append(a.name)
     return {"saved": a.name, "bytes": len(spec_text)}
 
 
@@ -406,7 +432,8 @@ TOOLS: dict[str, Tool] = {
         ),
         Tool(
             "save_dashboard",
-            "Save a Vega-Lite chart the iOS app shows on the user's dashboard (replaces one with the same name).",
+            "Save a native chart (Myner Chart v1 template or Vega-Lite v5) the iOS app renders in Swift Charts "
+            "(inline in chat replies, on watchers, on proposals, and under Your Money; replaces same name).",
             SaveDashboardArgs,
             save_dashboard,
         ),

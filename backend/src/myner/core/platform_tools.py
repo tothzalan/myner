@@ -193,6 +193,9 @@ class ProposeArgs(BaseModel):
         "soon", description="now: money leaves or falls short within 48 h; soon: this week; whenever"
     )
     watcher_id: str | None = None
+    dashboard: str | None = Field(
+        None, description="Name of a chart you saved with save_dashboard to show on the approval card, if any"
+    )
     dedupe_key: str = Field(description="Stable key, e.g. 'storytel-renewal-2026-12'; the same key is never re-asked")
     expires_in_days: int = Field(14, ge=1, le=30)
 
@@ -235,6 +238,8 @@ def propose(ctx: ToolContext, a: ProposeArgs) -> dict[str, Any]:
                 "don't ask for more data (another bank, card or app) unless a watcher the user kept needs it; "
                 "pass that watcher_id and say in because why it can't work without it"
             )
+    if a.dashboard and ctx.blobs.get(f"users/{ctx.user_id}/dashboards/{a.dashboard}.json") is None:
+        raise ToolError(f"no saved dashboard {a.dashboard!r}; call save_dashboard first")
     p = Proposal(
         kind=a.kind,
         evidence=evidence,
@@ -242,6 +247,7 @@ def propose(ctx: ToolContext, a: ProposeArgs) -> dict[str, Any]:
         confidence=a.confidence,
         urgency=a.urgency,
         watcher_id=a.watcher_id,
+        dashboard=a.dashboard,
         dedupe_key=a.dedupe_key,
         expires_at=(utcnow() + timedelta(days=a.expires_in_days)).isoformat(),
         wake_id=ctx.wake.id,

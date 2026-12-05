@@ -39,7 +39,7 @@ struct RootView: View {
                     Text("I can't reach the server right now.").font(Theme.otis(24)).foregroundStyle(Theme.ink)
                     Text(reason).font(.footnote).foregroundStyle(Theme.mute).lineLimit(4)
                     Button("Try again") { Task { await store.checkSources() } }.buttonStyle(PrimaryButtonStyle())
-                    Button("Look around anyway") { store.continueWithoutSources() }
+                    Button("Look around anyway") { Task { await store.lookAround() } }
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }

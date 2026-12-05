@@ -131,6 +131,7 @@ struct ProposalDetailSheet: View {
                             labeled("What changes", whatChanges)
                         }
                     }
+                    chartSection
                     watcherSection
                     receiptsSection
                     Button {
@@ -178,6 +179,24 @@ struct ProposalDetailSheet: View {
 
     /// For a new watcher: exactly what it will do, from its spec (when it runs, what it reads,
     /// when it may message you, what it never does).
+    @ViewBuilder private var chartSection: some View {
+        if let dashName = proposal.dashboard ?? watcher?.dashboard {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel(text: "Chart")
+                box(fill: Theme.card) {
+                    DashboardChart(name: dashName, compact: true)
+                }
+            }
+        } else if let historySpec = ChartDecoder.receiptHistory(receipts.value ?? []) {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel(text: "Charge history")
+                box(fill: Theme.card) {
+                    OtisChartView(spec: historySpec, compact: true)
+                }
+            }
+        }
+    }
+
     @ViewBuilder private var watcherSection: some View {
         if let w = watcher {
             VStack(alignment: .leading, spacing: 8) {

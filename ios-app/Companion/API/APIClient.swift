@@ -119,6 +119,10 @@ struct APIClient: Sendable {
 
     func glance() async throws -> Glance { try await get("users/\(userId)/glance") }
 
+    func insights(period: InsightPeriod = .cycle) async throws -> MoneyInsights {
+        try await get("users/\(userId)/insights", query: [URLQueryItem(name: "period", value: period.rawValue)])
+    }
+
     /// The newest story of a kind, or nil when there is none yet (404).
     func latestStory(_ kind: Story.Kind) async throws -> Story? {
         do {
@@ -160,6 +164,10 @@ struct APIClient: Sendable {
     // Dev triggers for the platform demo.
 
     func devReset() async throws { try await sendEmpty("dev/users/\(userId)/reset", method: "POST") }
+
+    /// Seeds disclosed mock data (fixture bank, forecast, proposals, watcher, story) so the app is
+    /// explorable before a real bank is connected. Served only when the backend is not in the cloud.
+    func devSampleData() async throws { try await sendEmpty("dev/users/\(userId)/sample-data", method: "POST") }
     func devPriceRise() async throws { try await sendEmpty("dev/users/\(userId)/price-rise", method: "POST") }
     func devRecap() async throws { try await sendEmpty("dev/users/\(userId)/recap", method: "POST") }
     func devRunWatcher(_ id: String) async throws { try await sendEmpty("dev/users/\(userId)/watchers/\(id)/run", method: "POST") }

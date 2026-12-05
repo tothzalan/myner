@@ -6,6 +6,7 @@ carrying out an approved proposal, remembering a "never", writing the weekly rec
 
 from __future__ import annotations
 
+import json
 import logging
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -206,6 +207,27 @@ def ensure_first_look(c: Container, user_id: str) -> bool:
     finally:
         c.agent_dbs.release(co)
     money = _money_format(cur_row[0] if cur_row else "EUR")
+    currency_code = (cur_row[0] if cur_row else "EUR").upper()
+    if recurring and c.blobs.get(f"users/{user_id}/dashboards/subscriptions.json") is None:
+        dash_key = f"users/{user_id}/dashboards/subscriptions.json"
+        dash_spec = {
+            "$schema": "https://myner.app/schema/chart/v1.json",
+            "template": "bar",
+            "currency": currency_code,
+            "subtitle": "Detected from your bank history",
+            "points": [{"label": str(r[0])[:40], "value": round(-float(r[1]), 2)} for r in recurring[:6]],
+        }
+        c.blobs.put(dash_key, json.dumps(dash_spec).encode())
+        c.state.put(
+            {
+                "pk": f"user#{user_id}",
+                "sk": "dash#subscriptions",
+                "name": "subscriptions",
+                "title": "Regular monthly payments",
+                "key": dash_key,
+                "updated_at": utcnow().isoformat(),
+            }
+        )
     cards = []
     if payday:
         days = (payday - date.today()).days
