@@ -11,7 +11,7 @@ Nothing here returns secrets: LLM providers and the bank are reported by name on
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -133,6 +133,10 @@ class TxnPatch(BaseModel):
     booking_date: date | None = None
 
 
+class SourceExpiryIn(BaseModel):
+    days_until_expiry: int = Field(default=6, ge=-1, le=85)
+
+
 def _bank_call(fn, *args) -> dict[str, Any]:
     try:
         return fn(*args)
@@ -178,6 +182,19 @@ def clear_demo(user_id: str, c: Container = Depends(admin)) -> dict[str, Any]:
 @router.post("/dev/users/{user_id}/admin/sync", status_code=202)
 def sync(user_id: str, c: Container = Depends(admin)) -> dict[str, Any]:
     return {"wake_id": enqueue_sync(c, user_id).id}
+
+
+@router.post("/dev/users/{user_id}/admin/sources/{sid}/expiry")
+def set_source_expiry(user_id: str, sid: str, body: SourceExpiryIn, c: Container = Depends(admin)) -> dict[str, Any]:
+    store = SourceStore(c.state)
+    source = store.get(user_id, sid)
+    if source is None:
+        raise HTTPException(404, "no such source")
+    if not source.mock:
+        raise HTTPException(409, "expiry simulation is only available for fixture sources")
+    valid_until = (date.today() + timedelta(days=body.days_until_expiry)).isoformat()
+    updated = source.model_copy(update={"valid_until": valid_until})
+    return store.put(user_id, updated).model_dump()
 
 
 @router.get("/dev/admin/scenarios")

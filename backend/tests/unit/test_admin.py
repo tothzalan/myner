@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from myner.api import admin as admin_routes
 from myner.api import app as api
+from myner.core.product import Source, SourceStore, consent_until
 from tests.conftest import ScriptedModel, answer, call, with_llm
 from tests.unit.test_platform import connect_with_watcher
 from tests.unit.test_wake_and_api import drain
@@ -40,6 +41,28 @@ def test_scenarios_need_bank_data(c, client):
     assert client.post("/dev/users/alice/admin/scenarios/nope").status_code == 404
     names = [s["name"] for s in client.get("/dev/admin/scenarios").json()]
     assert names == ["salary", "price_rise", "hidden_fee", "impulse_spree"]
+
+
+def test_expiry_simulator_only_changes_fixture_sources(c, client):
+    missing = client.post("/dev/users/alice/admin/sources/src-ing/expiry", json={"days_until_expiry": 6})
+    assert missing.status_code == 404
+    source = SourceStore(c.state).put(
+        "alice", Source(id="src-ing", bank="ing", name="ING", valid_until=consent_until(), mock=True)
+    )
+    SourceStore(c.state).put(
+        "alice", Source(id="src-real", bank="revolut", name="Revolut", valid_until=consent_until(), mock=False)
+    )
+    real = client.post("/dev/users/alice/admin/sources/src-real/expiry", json={"days_until_expiry": 6})
+    assert real.status_code == 409
+
+    soon = client.post(f"/dev/users/alice/admin/sources/{source.id}/expiry", json={"days_until_expiry": 6})
+    assert soon.status_code == 200 and soon.json()["status"] == "reconfirm"
+
+    expired = client.post(f"/dev/users/alice/admin/sources/{source.id}/expiry", json={"days_until_expiry": -1})
+    assert expired.status_code == 200 and expired.json()["status"] == "expired"
+
+    stored = SourceStore(c.state).get("alice", source.id)
+    assert stored and stored.status == "expired"
 
 
 def test_salary_scenario_arrives_as_new_bank_data_and_clears_out(c, client):

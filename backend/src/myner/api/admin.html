@@ -294,6 +294,9 @@
           <button id="pauseBtn">…</button></div>
         <div class="card"><b>Bank sync</b><p>Pull the bank again, with the demo overlay on top. New rows wake Otis.</p>
           <button id="syncNow2">Sync now</button></div>
+        <div class="card"><b>Consent expiry demo</b><p>Fixture sources only. Set consent six days from expiry to show the warning, or expire it now. Real bank connections are never changed.</p>
+          <div class="form"><select id="expirySource" aria-label="Fixture bank source"></select>
+            <button id="reconfirmExpiry">Set warning</button><button id="expireSource" class="danger">Expire now</button></div></div>
         <div class="card"><b>Reset user</b><p>Forget everything about this user (memory, watchers, cards, Otis's machine) so onboarding starts fresh. The bank connection and demo rows stay.</p>
           <button class="danger" id="resetBtn">Reset…</button></div>
       </div>
@@ -387,6 +390,13 @@ async function loadOverview() {
     $("#toolBadge").textContent = o.counts.tools;
     $("#pauseBtn").textContent = o.settings.paused ? "Resume the agent" : "Pause the agent";
     $("#pauseBtn").className = o.settings.paused ? "primary" : "";
+    const expirySource = $("#expirySource");
+    const selectedSource = expirySource.value;
+    const fixtures = o.sources.filter((s) => s.mock);
+    expirySource.innerHTML = fixtures.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+    if (fixtures.some((s) => s.id === selectedSource)) expirySource.value = selectedSource;
+    $("#reconfirmExpiry").disabled = fixtures.length === 0;
+    $("#expireSource").disabled = fixtures.length === 0;
   } catch (e) {
     $("#envChips").innerHTML = `<span class="chip bad">${esc(e.message)}</span>`;
   }
@@ -619,6 +629,16 @@ $("#addBtn").addEventListener("click", async () => {
 const syncNow = () => act("Bank sync queued", () => api(D("/admin/sync"), { method: "POST" })).then(() => setTimeout(loadBank, 2500));
 $("#syncNow").addEventListener("click", syncNow);
 $("#syncNow2").addEventListener("click", syncNow);
+async function setSourceExpiry(days) {
+  const sourceId = $("#expirySource").value;
+  if (!sourceId) { toast("Connect the fixture bank in the app first.", true); return; }
+  if (await act(days < 0 ? "Fixture consent expired" : "Reconnect warning enabled", () =>
+    api(D(`/admin/sources/${encodeURIComponent(sourceId)}/expiry`), { method: "POST", body: { days_until_expiry: days } }))) {
+    loadOverview();
+  }
+}
+$("#reconfirmExpiry").addEventListener("click", () => setSourceExpiry(6));
+$("#expireSource").addEventListener("click", () => setSourceExpiry(-1));
 $("#clearDemo").addEventListener("click", async () => {
   if (!confirm("Take every demo row and edit out, back to the real bank data?")) return;
   await act("Demo data cleared", () => api(D("/admin/bank/demo"), { method: "DELETE" }));

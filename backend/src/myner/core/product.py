@@ -248,15 +248,25 @@ class SourceStore:
         self.state = state
 
     def list(self, user_id: str) -> list[Source]:
-        out = [Source.model_validate(_strip(r)) for r in self.state.query(_pk(user_id), "src#", limit=50)]
-        for s in out:
-            days_left = (date.fromisoformat(s.valid_until) - date.today()).days
-            s.status = "expired" if days_left < 0 else "reconfirm" if days_left <= 7 else "active"
-        return out
+        return [
+            self._with_status(Source.model_validate(_strip(r)))
+            for r in self.state.query(_pk(user_id), "src#", limit=50)
+        ]
+
+    def get(self, user_id: str, sid: str) -> Source | None:
+        item = self.state.get(_pk(user_id), f"src#{sid}")
+        return self._with_status(Source.model_validate(_strip(item))) if item else None
 
     def put(self, user_id: str, s: Source) -> Source:
+        self._with_status(s)
         self.state.put({"pk": _pk(user_id), "sk": f"src#{s.id}", **s.model_dump()})
         return s
+
+    @staticmethod
+    def _with_status(source: Source) -> Source:
+        days_left = (date.fromisoformat(source.valid_until) - date.today()).days
+        source.status = "expired" if days_left < 0 else "reconfirm" if days_left <= 7 else "active"
+        return source
 
     def delete(self, user_id: str, sid: str) -> None:
         self.state.delete(_pk(user_id), f"src#{sid}")
