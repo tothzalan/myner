@@ -92,6 +92,11 @@ def test_watcher_waits_for_keep_it_then_runs_on_schedule_without_the_model(c, cl
     assert w["state"] == "active" and w["next_run_at"]
     assert client.post(f"/users/alice/proposals/{p['id']}/decision", json={"decision": "approve"}).status_code == 409
 
+    # Keeping it runs it once straight away (glance shows up now, not tomorrow), without the LLM.
+    with_llm(c, ScriptedModel(steps=[]))
+    assert [(m.kind, o.status) for m, o in drain(c)] == [("watch", "done")]
+    assert len(client.get("/users/alice/watchers/count-check").json()["runs"]) == 2
+
     # The scheduled run: no LLM steps left, so any model call would fail the wake. Nothing new -> quiet.
     with_llm(c, ScriptedModel(steps=[]))
     fired = fire(c, user="alice")
@@ -159,6 +164,7 @@ def test_a_failing_script_is_retried_then_marked_broken_and_the_agent_asked_to_f
     connect_with_watcher(c)
     (p,) = client.get("/users/alice/proposals?status=open").json()
     client.post(f"/users/alice/proposals/{p['id']}/decision", json={"decision": "approve"})
+    drain(c)  # keeping it runs it once
     home = loop.watchers(c)
     # break the script on the machine
     from myner.core.machine import UserMachine
@@ -251,6 +257,7 @@ def test_paused_users_are_left_alone(c, client):
     connect_with_watcher(c)
     (p,) = client.get("/users/alice/proposals?status=open").json()
     client.post(f"/users/alice/proposals/{p['id']}/decision", json={"decision": "approve"})
+    drain(c)  # keeping it runs it once
     client.patch("/users/alice/settings", json={"paused": True})
     with_llm(c, ScriptedModel(steps=[]))
     fire(c, user="alice")

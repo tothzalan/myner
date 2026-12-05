@@ -72,7 +72,7 @@ is answered or expires (default expiry 14 days).
 ```
 
 - `kind: "watcher"` is a new watcher waiting for approval ("New trick"): `title` is its name, `because`
-  why Otis built it, `effect` its promise, `action` is "Keep it". Approving it makes the watcher active.
+  why Otis built it, `effect` its promise, `action` is "Keep it". Approving it makes the watcher active and runs it once right away (so its glance shows up within seconds).
 - `kind: "question"` is a low-confidence finding phrased as a question; `action` is the yes answer.
 - `GET /users/{id}/proposals?status=open` → `[Proposal]` (open ones first by urgency, then newest).
   Without `status`: every proposal from the last 30 days, newest first.
