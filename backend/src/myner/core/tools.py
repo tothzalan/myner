@@ -478,6 +478,30 @@ TOOLS.update(
                 _pt.RemindArgs,
                 _pt.remind,
             ),
+            Tool(
+                "compare_bank_account_fees",
+                "Compare Hungarian retail bank account packages (official MNB benchmarks) for the user's age, "
+                "monthly net salary (HUF), monthly card purchase spending (HUF), and current monthly bank/card "
+                "fees (HUF). Returns the cheapest and top-5 packages plus monthly/annual HUF savings.",
+                _pt.CompareBankFeesArgs,
+                _pt.compare_bank_account_fees,
+            ),
+            Tool(
+                "compare_mobile_tariffs",
+                "Compare Hungarian mobile phone tariffs (official NMHH benchmarks across One, Yettel, Telekom) "
+                "for 'unlimited_data', 'unlimited_call', or 'both' against the user's current monthly bill (HUF). "
+                "Returns cheapest overall, cheapest unthrottled (no speed cap), per-provider plans, and savings.",
+                _pt.CompareMobileTariffsArgs,
+                _pt.compare_mobile_tariffs,
+            ),
+            Tool(
+                "find_cheapest_eu_subscription_country",
+                "Given a list of the user's digital subscriptions (e.g. ['Spotify', 'YouTube Premium', 'Netflix']), "
+                "find the single cheapest EU/EEA country for that bundle and calculate monthly and annual savings "
+                "in USD and estimated HUF compared to Hungary baseline prices.",
+                _pt.CompareSubscriptionsArgs,
+                _pt.find_cheapest_eu_subscription_country,
+            ),
         ]
     }
 )

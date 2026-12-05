@@ -31,6 +31,9 @@ TOOL_LABELS = {
     "propose": "Writing you a suggestion",
     "tell_story": "Putting together what I found",
     "remind": "Setting a reminder on your phone",
+    "compare_bank_account_fees": "Comparing bank account fees",
+    "compare_mobile_tariffs": "Checking mobile phone plans",
+    "find_cheapest_eu_subscription_country": "Comparing subscription prices",
 }
 
 
