@@ -14,7 +14,7 @@ from myner.core.agent_db import AgentDbStore
 from myner.core.inbox import Inbox, NotificationGate
 from myner.core.memory import MemoryDbStore
 from myner.llm.router import CircuitBreaker, NamedModel, failover_model
-from myner.ports import BlobStore, EventBus, Sandbox, Scheduler, SecretStore, StateStore, WakeQueue
+from myner.ports import BlobStore, EventBus, Machines, Scheduler, SecretStore, StateStore, WakeQueue
 
 
 @dataclass
@@ -26,8 +26,9 @@ class Container:
     bus: EventBus
     scheduler: Scheduler
     secrets: SecretStore
-    sandbox: Sandbox
+    machines: Machines
     bank: FixtureBank
+    memory_blobs: BlobStore | None = None  # memory.db's own bucket and key; None: the user-data bucket
     models: list[NamedModel] | None = None  # None: built from settings for every wake (tests set fakes)
 
     @property
@@ -36,7 +37,7 @@ class Container:
 
     @property
     def memory_dbs(self) -> MemoryDbStore:
-        return MemoryDbStore(self.blobs)
+        return MemoryDbStore(self.memory_blobs or self.blobs)
 
     @property
     def broker(self) -> BankBroker:
@@ -84,7 +85,7 @@ def build_models(s: Settings, secrets: SecretStore) -> list[NamedModel]:
 def build(settings: Settings) -> Container:
     if settings.env == "memory":
         from myner.adapters import memory as m
-        from myner.adapters.sandbox import SubprocessSandbox
+        from myner.adapters.sandbox import SubprocessMachines
 
         blobs, queue = m.MemoryBlobStore(), m.MemoryWakeQueue()
         return Container(
@@ -95,22 +96,23 @@ def build(settings: Settings) -> Container:
             bus=m.MemoryEventBus(queue),
             scheduler=m.MemoryScheduler(),
             secrets=m.MemorySecretStore(),
-            sandbox=SubprocessSandbox(),
+            machines=SubprocessMachines(),
             bank=FixtureBank(settings.fixtures_dir, blobs),
+            memory_blobs=m.MemoryBlobStore(),
         )
 
     import boto3
 
     from myner.adapters import aws as a
-    from myner.adapters.sandbox import CodeInterpreterSandbox, DockerSandbox
+    from myner.adapters.sandbox import CodeInterpreterMachines, DockerMachines
 
     session = boto3.Session(region_name=settings.region)
     blobs = a.S3BlobStore(session, settings.bucket)
     queue = a.SqsWakeQueue(session, settings.wake_queue)
-    sandbox: Sandbox = (
-        DockerSandbox(settings.sandbox_image)
+    machines: Machines = (
+        DockerMachines(settings.sandbox_image)
         if settings.env == "local"
-        else CodeInterpreterSandbox(session, settings.code_interpreter_id)
+        else CodeInterpreterMachines(session, settings.code_interpreter_id)
     )
     return Container(
         settings=settings,
@@ -120,7 +122,8 @@ def build(settings: Settings) -> Container:
         bus=a.EventBridgeBus(session, settings.event_bus),
         scheduler=a.EventBridgeScheduler(session, queue, settings.scheduler_role, settings.scheduler_group),
         secrets=a.SecretsManagerStore(session),
-        sandbox=sandbox,
+        machines=machines,
+        memory_blobs=a.S3BlobStore(session, settings.memory_bucket),
         # Enable Banking (Person 2) plugs in here as another BankSource; until then the fixture bank.
         bank=FixtureBank(settings.fixtures_dir, blobs),
     )

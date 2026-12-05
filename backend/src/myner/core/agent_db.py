@@ -1,4 +1,4 @@
-"""Per-user SQLite files in S3: agent.db (the agent's workspace and tool shelf) and memory.db (core/memory.py).
+"""Per-user SQLite files in S3: agent.db (synced bank data and run log) and memory.db (core/memory.py).
 
 Sync protocol (one writer at a time, enforced by S3 conditional writes):
   checkout  download only if the ETag changed since the cached copy; work on a private copy
@@ -27,10 +27,6 @@ CREATE TABLE IF NOT EXISTS bank_transactions (
   counterparty TEXT, description TEXT, category TEXT, synced_at TEXT
 );
 CREATE INDEX IF NOT EXISTS bank_transactions_date ON bank_transactions(booking_date);
-CREATE TABLE IF NOT EXISTS tools (
-  name TEXT PRIMARY KEY, description TEXT NOT NULL, code TEXT NOT NULL,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-);
 CREATE TABLE IF NOT EXISTS runs (
   wake_id TEXT PRIMARY KEY, kind TEXT, reason TEXT, started_at TEXT, summary TEXT
 );

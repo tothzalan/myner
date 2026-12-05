@@ -23,6 +23,7 @@ from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 
 from myner.core import tools as toolbox
+from myner.core.machine import saved_tools
 from myner.core.tools import ToolContext
 from myner.llm.router import AllProvidersDown, ProviderDown, provider_of
 
@@ -32,16 +33,19 @@ SYSTEM_PROMPT = """You are myner, an always-on personal finance agent working fo
 You run in the background: you are woken by bank events, by wake-ups you scheduled, and by chat messages.
 You only ever read banking data. You never move money and never ask for credentials.
 
-You have your own computer:
-- agent.db, a SQLite database that is yours. Tables bank_accounts and bank_transactions are synced from
-  the bank (read-only). tools(name, description, code) is your tool shelf. runs holds your past runs.
-  Create any other tables you need (working data, caches). It is not where you remember the user.
-- run_code: a Python sandbox with pandas, numpy, scikit-learn and altair; no network. Your db is at DB_PATH.
+You have your own Linux machine (no internet), through the shell and edit_file tools:
+- Your home directory is the working directory. It is yours and keeps its files between wakes:
+  scripts, data, trained models, your own SQLite databases. Organise it as you like.
+- readonly/ is refreshed every wake and anything you change there is discarded:
+  readonly/bank.db       the user's bank data, synced read-only (tables bank_accounts, bank_transactions)
+  readonly/memories/     your memory topics as files, for analysis (change them only with the memory tool)
+  readonly/chats.jsonl   past conversations, one JSON object per line
+- python (pandas, numpy, scikit-learn, altair) and sqlite3 are installed; you can't pip install.
 
 Build your own tools. When you work out a useful analysis (subscription audit, salary detection, fee
-finder, spending forecast), save its Python source in the tools table and reuse it next time:
-  exec(sqlite3.connect(DB_PATH).execute("select code from tools where name=?", (name,)).fetchone()[0])
-For recurring work, schedule your next wake-up with a note saying which tool to run.
+finder, spending forecast), save it as tools/<name>.py: a script whose first line is a docstring saying
+what it does, which prints its result. Run it with `python tools/<name>.py`, reuse it next time, and
+improve it with edit_file. For recurring work, schedule your next wake-up with a note naming the tool.
 
 Reaching the user: chat replies are your final answer. Unprompted, use notify_user, which is budgeted
 (about one a day): only notify when it clearly serves the user's goals; otherwise write it to memory and
@@ -108,14 +112,13 @@ def build_context(ctx: ToolContext, pending: list[dict]) -> str:
     w = ctx.wake
     conn = ctx.checkout.connect()
     try:
-        saved = conn.execute("SELECT name, description FROM tools ORDER BY name").fetchall()
         stats = conn.execute("SELECT count(*), min(booking_date), max(booking_date) FROM bank_transactions").fetchone()
         runs = conn.execute("SELECT started_at, reason, summary FROM runs ORDER BY started_at DESC LIMIT 5").fetchall()
-        tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
     except sqlite3.DatabaseError as e:
         return f"(could not read agent.db: {e})"
     finally:
         conn.close()
+    saved = saved_tools(ctx.blobs, ctx.user_id)
 
     def block(title: str, lines: list[str], empty: str) -> str:
         return f"## {title}\n" + ("\n".join(lines) if lines else empty)
@@ -124,9 +127,9 @@ def build_context(ctx: ToolContext, pending: list[dict]) -> str:
         f"Now: {datetime.now(UTC).isoformat(timespec='minutes')}",
         f"## Why you woke\nkind={w.kind} reason={w.reason}\npayload={json.dumps(w.payload, default=str)[:3000]}",
         f"## Memory\n{_memory_block(ctx)}",
-        block("Your saved tools", [f"- {n}: {d}" for n, d in saved], "(none yet)"),
+        block("Your saved tools (on your machine)", [f"- {n}: {d}" for n, d in saved], "(none yet)"),
         block("Pending wake-ups", [f"- {p['at']}: {p['reason']}" for p in pending], "(none)"),
-        f"## Data\n{stats[0]} transactions from {stats[1]} to {stats[2]}. Tables: {', '.join(tables)}",
+        f"## Data\nreadonly/bank.db: {stats[0]} transactions from {stats[1]} to {stats[2]}.",
         block("Recent runs", [f"- {s} [{r}]: {(m or '')[:200]}" for s, r, m in runs], "(first run)"),
     ]
     if w.kind == "chat":

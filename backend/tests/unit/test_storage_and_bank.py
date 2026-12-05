@@ -14,13 +14,13 @@ def test_agent_db_roundtrip_and_conflict(c):
     co = store.checkout("alice")
     assert co.etag is None
     with co.connect() as conn:
-        conn.execute("INSERT INTO tools(name, description, code) VALUES ('goal', 'retire early', '')")
+        conn.execute("INSERT INTO runs(wake_id, kind, summary) VALUES ('w1', 'chat', 'retire early')")
     etag = store.commit(co)
     store.release(co)
 
     a, b = store.checkout("alice"), store.checkout("alice")
     assert a.etag == b.etag == etag
-    assert a.connect().execute("SELECT description FROM tools").fetchone()[0] == "retire early"
+    assert a.connect().execute("SELECT summary FROM runs").fetchone()[0] == "retire early"
     store.commit(a)
     with pytest.raises(ConflictError):  # b checked out the old version: its write must lose
         store.commit(b)

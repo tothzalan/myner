@@ -97,6 +97,7 @@ def main() -> None:
     ch.add_argument("message")
     ch.add_argument("--incognito", action="store_true")
     sub.add_parser("memory").add_argument("user")
+    sub.add_parser("tools").add_argument("user")
     sub.add_parser("llm-check")
     a = p.parse_args()
     c = get_container()
@@ -118,6 +119,13 @@ def main() -> None:
         msg = WakeMessage(user_id=a.user, kind="chat", reason="user message", payload=payload)
         c.queue.send(msg)
         print(msg.id)
+    elif a.cmd == "tools":
+        from myner.core.machine import saved_tools
+
+        tools = saved_tools(c.blobs, a.user)
+        for name, description in tools:
+            print(f"{name}  {description}")
+        print(f"{len(tools)} tools on {a.user}'s machine")
     elif a.cmd == "memory":
         from myner.api.memory import read
 

@@ -1,4 +1,4 @@
-"""The platform tools. Everything else the agent builds itself, in its sandbox and its agent.db.
+"""The platform tools. Everything else the agent builds itself, on its own machine (core/machine.py).
 
 The worker binds every call to the user being served (ToolContext); the model never passes a user id.
 Arguments arrive pseudonymised and are unmasked here; results are masked before they go back.
@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import json
 import re
-import sqlite3
+import shlex
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -19,12 +19,12 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from myner.config import Settings
 from myner.core.agent_db import Checkout
 from myner.core.inbox import TEMPLATES, NotificationGate
+from myner.core.machine import UserMachine
 from myner.core.memory import Memory, MemoryRefused, Policy
 from myner.llm.pseudonymise import Pseudonymiser
 from myner.models import WakeMessage, sortable_id, utcnow
-from myner.ports import BlobStore, ConflictError, Sandbox, Scheduler, StateStore
+from myner.ports import BlobStore, ConflictError, Scheduler, StateStore
 
-MAX_ROWS = 200
 MAX_PENDING_SCHEDULES = 20
 MIN_SCHEDULE_AHEAD = timedelta(minutes=1)
 MAX_SCHEDULE_AHEAD = timedelta(days=90)
@@ -37,7 +37,7 @@ class ToolContext:
     wake: WakeMessage
     checkout: Checkout
     settings: Settings
-    sandbox: Sandbox
+    machine: UserMachine
     scheduler: Scheduler
     state: StateStore
     blobs: BlobStore
@@ -45,8 +45,6 @@ class ToolContext:
     pseudo: Pseudonymiser
     memory: Memory | None = None  # memory.db, opened for this run
     policy: Policy = field(default_factory=Policy)
-    files: dict[str, bytes] = field(default_factory=dict)  # from the last run_code calls, for save_dashboard
-    db_dirty: bool = False
     notified: list[str] = field(default_factory=list)
 
 
@@ -71,24 +69,20 @@ class ToolError(Exception):
 # ---------- argument models (their JSON Schema is what the model sees) ----------
 
 
-class RunCodeArgs(BaseModel):
-    code: str = Field(description="Python 3.12 source. Globals DB_PATH and OUT_DIR are predefined.")
+class ShellArgs(BaseModel):
+    command: str = Field(description="A bash command, run in your home directory, e.g. 'python tools/audit.py'")
     timeout_s: int = Field(60, ge=1, le=120)
 
 
-class SqlArgs(BaseModel):
-    query: str = Field(description="One SQLite statement. bank_* tables are read-only.")
-    params: list[Any] = Field(default_factory=list, description="Values for ? placeholders")
-
-
-class GetTransactionsArgs(BaseModel):
-    since: date | None = Field(None, description="Inclusive, YYYY-MM-DD")
-    until: date | None = Field(None, description="Inclusive, YYYY-MM-DD")
-    category: str | None = None
-    counterparty_contains: str | None = None
-    min_amount: float | None = Field(None, description="Negative = outgoing")
-    max_amount: float | None = None
-    limit: int = Field(100, ge=1, le=500)
+class EditFileArgs(BaseModel):
+    command: Literal["view", "create", "str_replace", "insert"]
+    path: str = Field(description="Relative to your home directory, e.g. tools/salary_nudge.py; '.' lists it")
+    file_text: str | None = Field(None, description="create: the whole file")
+    old_str: str | None = Field(None, description="str_replace: exact text to replace; must occur once")
+    new_str: str | None = Field(None, description="str_replace: replacement text (empty deletes old_str)")
+    insert_line: int | None = Field(None, description="insert: line number to insert after (0 = top)")
+    insert_text: str | None = Field(None, description="insert: text to insert")
+    view_range: list[int] | None = Field(None, description="view: [first_line, last_line], -1 for the end")
 
 
 class NotifyArgs(BaseModel):
@@ -113,7 +107,9 @@ class SaveDashboardArgs(BaseModel):
     name: str = Field(description="Slug: lowercase letters, digits, dashes")
     title: str = Field(max_length=100)
     spec: dict[str, Any] | None = Field(None, description="Vega-Lite JSON spec with inline data")
-    from_file: str | None = Field(None, description="Instead of spec: a .json file your run_code wrote to OUT_DIR")
+    from_file: str | None = Field(
+        None, description="Instead of spec: a .json file on your machine, e.g. out/chart.json"
+    )
 
 
 class MemoryArgs(BaseModel):
@@ -143,99 +139,78 @@ class RecentChatsArgs(BaseModel):
 # ---------- implementations ----------
 
 
-def run_code(ctx: ToolContext, a: RunCodeArgs) -> dict[str, Any]:
-    res = ctx.sandbox.run(ctx.user_id, a.code, ctx.checkout.path, timeout_s=a.timeout_s)
-    ctx.db_dirty = ctx.db_dirty or res.db_changed
-    ctx.files.update(res.files)
+MAX_VIEW = 20_000
+
+
+def shell(ctx: ToolContext, a: ShellArgs) -> dict[str, Any]:
+    res = ctx.machine.session().run(a.command, timeout_s=a.timeout_s)
     return {
         "exit_code": res.exit_code,
         "stdout": res.stdout,
         "stderr": res.stderr,
         "duration_s": round(res.duration_s, 2),
-        "db_changed": res.db_changed,
-        "files": {name: len(data) for name, data in res.files.items()},
     }
 
 
-_WRITE_ACTIONS = {
-    sqlite3.SQLITE_INSERT,
-    sqlite3.SQLITE_UPDATE,
-    sqlite3.SQLITE_DELETE,
-    sqlite3.SQLITE_DROP_TABLE,
-    sqlite3.SQLITE_ALTER_TABLE,
-    sqlite3.SQLITE_CREATE_INDEX,
-    sqlite3.SQLITE_DROP_INDEX,
-    sqlite3.SQLITE_CREATE_TRIGGER,
-    sqlite3.SQLITE_DROP_TRIGGER,
-}
+def _home_path(path: str, *, write: bool) -> str:
+    p = path.strip().removeprefix("./").rstrip("/") or "."
+    parts = p.split("/")
+    if p.startswith(("/", "~")) or ".." in parts:
+        raise ToolError("use a path relative to your home directory, without '..'")
+    if write and parts[0] == "readonly":
+        raise ToolError("readonly/ is a fresh copy each wake and can't be changed; use the memory tool for memory")
+    return p
 
 
-def _authorizer(action: int, arg1: str | None, arg2: str | None, db: str | None, src: str | None) -> int:
-    if action in (sqlite3.SQLITE_ATTACH, sqlite3.SQLITE_DETACH):
-        return sqlite3.SQLITE_DENY
-    table = arg1 or ""
-    if action in (
-        sqlite3.SQLITE_CREATE_INDEX,
-        sqlite3.SQLITE_DROP_INDEX,
-        sqlite3.SQLITE_CREATE_TRIGGER,
-        sqlite3.SQLITE_DROP_TRIGGER,
-    ):
-        table = arg2 or ""
-    if action in _WRITE_ACTIONS and table.startswith("bank_"):
-        return sqlite3.SQLITE_DENY
-    return sqlite3.SQLITE_OK
+def _numbered(text: str, view_range: list[int] | None) -> str:
+    lines = text.splitlines()
+    first, last = 1, len(lines)
+    if view_range:
+        if len(view_range) != 2:
+            raise ToolError("view_range must be [first_line, last_line]")
+        first, last = view_range[0], len(lines) if view_range[1] == -1 else view_range[1]
+    out = "\n".join(f"{i:6d}\t{lines[i - 1]}" for i in range(max(first, 1), min(last, len(lines)) + 1))
+    if len(out) > MAX_VIEW:
+        out = out[:MAX_VIEW] + f"\n...[cut at {MAX_VIEW} characters: use view_range]"
+    return out
 
 
-def sql(ctx: ToolContext, a: SqlArgs) -> dict[str, Any]:
-    conn = ctx.checkout.connect()
-    try:
-        conn.set_authorizer(_authorizer)
-        try:
-            cur = conn.execute(a.query, a.params)
-        except sqlite3.DatabaseError as e:
-            raise ToolError(f"SQLite error: {e}") from e
-        rows = cur.fetchmany(MAX_ROWS + 1) if cur.description else []
-        cols = [d[0] for d in cur.description] if cur.description else []
-        changed = conn.total_changes > 0 or not cur.description
-        conn.commit()
-        if changed:
-            ctx.db_dirty = True
-        return {
-            "columns": cols,
-            "rows": [list(r) for r in rows[:MAX_ROWS]],
-            "truncated": len(rows) > MAX_ROWS,
-            "rowcount": cur.rowcount,
-        }
-    finally:
-        conn.close()
-
-
-def get_transactions(ctx: ToolContext, a: GetTransactionsArgs) -> dict[str, Any]:
-    where, params = [], []
-    for clause, value in (
-        ("booking_date >= ?", a.since and a.since.isoformat()),
-        ("booking_date <= ?", a.until and a.until.isoformat()),
-        ("category = ?", a.category),
-        ("counterparty LIKE ?", a.counterparty_contains and f"%{a.counterparty_contains}%"),
-        ("amount >= ?", a.min_amount),
-        ("amount <= ?", a.max_amount),
-    ):
-        if value is not None:
-            where.append(clause)
-            params.append(value)
-    q = (
-        "SELECT id, account_id, booking_date, amount, currency, counterparty, description, category"
-        " FROM bank_transactions"
-    )
-    if where:
-        q += " WHERE " + " AND ".join(where)
-    q += " ORDER BY booking_date DESC LIMIT ?"
-    conn = ctx.checkout.connect()
-    try:
-        rows = [dict(r) for r in conn.execute(q, [*params, a.limit])]
-    finally:
-        conn.close()
-    return {"count": len(rows), "transactions": rows}
+def edit_file(ctx: ToolContext, a: EditFileArgs) -> dict[str, Any]:
+    m = ctx.machine.session()
+    p = _home_path(a.path, write=a.command != "view")
+    if a.command == "view":
+        data = m.read_file(p)
+        if data is None:
+            res = m.run(f"find {shlex.quote(p)} -maxdepth 2 -not -path '*/.*' | sort | head -200", timeout_s=20)
+            if res.exit_code != 0 or not res.stdout.strip():
+                raise ToolError(f"{p} does not exist")
+            return {"listing": res.stdout}
+        return {"content": _numbered(data.decode(errors="replace"), a.view_range)}
+    if a.command == "create":
+        m.write_file(p, _need(a.file_text, "file_text", "create").encode())
+        return {"result": f"wrote {p}"}
+    data = m.read_file(p)
+    if data is None:
+        raise ToolError(f"{p} does not exist; create it first")
+    text = data.decode(errors="replace")
+    if a.command == "str_replace":
+        old = _need(a.old_str, "old_str", "str_replace")
+        n = text.count(old)
+        if n != 1:
+            raise ToolError(
+                f"old_str must occur exactly once in {p}; found {n}: add surrounding lines to make it unique"
+            )
+        text = text.replace(old, a.new_str or "", 1)
+    else:
+        line = _need(a.insert_line, "insert_line", "insert")
+        lines = text.splitlines(keepends=True)
+        if not 0 <= line <= len(lines):
+            raise ToolError(f"insert_line must be between 0 and {len(lines)}")
+        new = _need(a.insert_text, "insert_text", "insert")
+        lines.insert(line, new if new.endswith("\n") else new + "\n")
+        text = "".join(lines)
+    m.write_file(p, text.encode())
+    return {"result": f"edited {p}"}
 
 
 def notify_user(ctx: ToolContext, a: NotifyArgs) -> dict[str, Any]:
@@ -295,10 +270,11 @@ def save_dashboard(ctx: ToolContext, a: SaveDashboardArgs) -> dict[str, Any]:
         raise ToolError("give exactly one of spec or from_file")
     spec = a.spec
     if a.from_file is not None:
-        if a.from_file not in ctx.files:
-            raise ToolError(f"no file {a.from_file!r} from run_code; files: {sorted(ctx.files)}")
+        raw = ctx.machine.session().read_file(_home_path(a.from_file, write=False))
+        if raw is None:
+            raise ToolError(f"no file {a.from_file!r} on your machine")
         try:
-            spec = json.loads(ctx.files[a.from_file])
+            spec = json.loads(raw)
         except json.JSONDecodeError as e:
             raise ToolError(f"{a.from_file} is not JSON: {e}") from e
     assert spec is not None
@@ -399,25 +375,20 @@ TOOLS: dict[str, Tool] = {
     t.name: t
     for t in [
         Tool(
-            "run_code",
-            "Run Python in your private sandbox (no network). pandas, numpy, altair and "
-            "scikit-learn are installed. Your agent.db is at DB_PATH (read-write sqlite3); write files "
-            "to OUT_DIR to get them back. Use it for analysis, models, charts and to run your saved tools.",
-            RunCodeArgs,
-            run_code,
+            "shell",
+            "Run a bash command on your own Linux machine (no internet). The working directory is your home, "
+            "which keeps its files between wakes. readonly/ has fresh copies of bank.db (SQLite), your memory "
+            "topics and the chat history. python (pandas, numpy, scikit-learn, altair) and sqlite3 are installed.",
+            ShellArgs,
+            shell,
         ),
         Tool(
-            "sql",
-            "Run one SQLite statement on your agent.db (create your own tables freely; bank_* "
-            "tables are read-only). Returns up to 200 rows.",
-            SqlArgs,
-            sql,
-        ),
-        Tool(
-            "get_transactions",
-            "Query the user's synced bank transactions (read-only).",
-            GetTransactionsArgs,
-            get_transactions,
+            "edit_file",
+            "View, create and edit files on your machine. Commands: view (a file with line numbers, or a "
+            "directory listing), create (path, file_text), str_replace (path, old_str, new_str), insert "
+            "(path, insert_line, insert_text). Paths are relative to your home directory.",
+            EditFileArgs,
+            edit_file,
         ),
         Tool(
             "notify_user",

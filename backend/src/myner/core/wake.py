@@ -3,8 +3,9 @@
 1. claim the wake id (DynamoDB conditional put), so a redelivered message runs once
 2. check out the user's agent.db from S3
 3. bank_sync: broker pulls the bank into agent.db, publishes bank events (no LLM)
-   otherwise: run the agent loop with the six tools
-4. commit agent.db (If-Match); a lost race raises, and SQS redelivers the wake
+   otherwise: run the agent (Pydantic AI) with the platform tools; its machine opens on first use
+4. save the machine's home, commit memory.db and agent.db (If-Match); a lost race raises, and SQS
+   redelivers the wake
 5. every LLM provider down: requeue with back-off, tell a waiting chat user
 """
 
@@ -19,6 +20,7 @@ from myner.bank.broker import events_for
 from myner.container import Container
 from myner.core.agent import run_agent
 from myner.core.agent_db import Checkout
+from myner.core.machine import MachineTooBig, UserMachine, readonly_copy
 from myner.core.memory import Memory, Policy, migrate_legacy
 from myner.core.tools import ToolContext
 from myner.llm.pseudonymise import Pseudonymiser
@@ -123,6 +125,7 @@ class WakeHandler:
         co = self.c.agent_dbs.checkout(msg.user_id)
         mco = self.c.memory_dbs.checkout(msg.user_id)
         mconn = mco.connect()
+        machine: UserMachine | None = None
         try:
             mem = Memory(mconn)
             legacy = co.connect()
@@ -130,12 +133,13 @@ class WakeHandler:
                 migrate_legacy(mem, legacy)
             finally:
                 legacy.close()
+            machine = UserMachine(msg.user_id, self.c.machines, self.c.blobs, lambda: readonly_copy(co, mem))
             ctx = ToolContext(
                 user_id=msg.user_id,
                 wake=msg,
                 checkout=co,
                 settings=s,
-                sandbox=self.c.sandbox,
+                machine=machine,
                 scheduler=self.c.scheduler,
                 state=self.c.state,
                 blobs=self.c.blobs,
@@ -179,12 +183,18 @@ class WakeHandler:
                     mem.add_turn("user", msg.payload.get("message", ""), msg.id)
                     mem.add_turn("assistant", result.text, msg.id)
             mconn.close()
-            # memory.db first: a user editing memory in the app is the likelier race. Either ConflictError
-            # -> handle() releases the claim and SQS redelivers the whole wake.
+            # Any ConflictError below -> handle() releases the claim and SQS redelivers the whole wake.
+            try:
+                machine.save()
+            except MachineTooBig as e:
+                log.warning("wake %s: machine not saved: %s", msg.id, e)
+            # memory.db before agent.db: a user editing memory in the app is the likelier race.
             if mem.dirty:
                 self.c.memory_dbs.commit(mco)
             self.c.agent_dbs.commit(co)
         finally:
+            if machine is not None:
+                machine.close()
             mconn.close()
             self.c.agent_dbs.release(co)
             self.c.memory_dbs.release(mco)

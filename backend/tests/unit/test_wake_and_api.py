@@ -3,9 +3,10 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from myner.api import app as api
+from myner.core.machine import home_key
 from myner.core.memory import Memory
 from myner.core.wake import WakeHandler
-from myner.devclock import fire
+from myner.devclock import fire, inject_salary
 from myner.models import WakeMessage
 from tests.conftest import ScriptedModel, answer, call, down, with_llm
 
@@ -109,3 +110,51 @@ def _tomorrow() -> str:
     from datetime import UTC, datetime, timedelta
 
     return (datetime.now(UTC) + timedelta(days=1)).isoformat()
+
+
+SALARY_TOOL = (
+    '"""Salary-day check: latest salary and how much could go to the retirement goal."""\n'
+    "import sqlite3\n"
+    "db = sqlite3.connect('readonly/bank.db')\n"
+    "amount, day = db.execute(\"select amount, booking_date from bank_transactions where category='salary'"
+    ' order by booking_date desc limit 1").fetchone()\n'
+    "print(f'salary {amount:.0f} on {day}; invest {amount * 0.1:.0f}')\n"
+)
+
+
+def test_demo_salary_lands_agent_builds_a_tool_and_nudges_once(c):
+    """The demo loop: salary -> the agent writes a script on its machine, runs it, keeps it, nudges once."""
+    with_llm(c, ScriptedModel(steps=[answer("connected")]))
+    c.queue.send(WakeMessage(user_id="alice", kind="bank_sync", reason="connect"))
+    drain(c)
+    inject_salary(c, "alice", 3200.0)
+
+    def nudge(msgs):
+        assert "salary 3200" in msgs[-1].content and "invest 320" in msgs[-1].content
+        body = "Your salary landed: move 320 to your retirement fund today?"
+        return call("notify_user", template="reminder", title="Salary day", body=body, dedupe_key="salary-1")
+
+    llm = with_llm(
+        c,
+        ScriptedModel(
+            steps=[
+                call("edit_file", command="create", path="tools/salary_check.py", file_text=SALARY_TOOL),
+                call("shell", command="python tools/salary_check.py"),
+                nudge,
+                answer("Saved tools/salary_check.py and nudged once."),
+            ]
+        ),
+    )
+    c.queue.send(WakeMessage(user_id="alice", kind="bank_sync", reason="salary"))
+    outcomes = drain(c)
+    assert [(m.reason, o.status) for m, o in outcomes] == [("salary", "done"), ("salary.detected", "done")]
+    assert "salary.detected" in llm.calls[0][1].content
+    assert [i.title for i in c.inbox.list("alice")] == ["Salary day"]
+    assert c.blobs.get(home_key("alice")) is not None
+
+    # Next salary: the tool is still on the machine, and listed in the agent's context.
+    llm = with_llm(c, ScriptedModel(steps=[call("shell", command="python tools/salary_check.py"), answer("ok")]))
+    c.queue.send(WakeMessage(user_id="alice", kind="event", reason="salary.detected"))
+    drain(c)
+    assert "tools/salary_check.py: Salary-day check" in llm.calls[0][1].content
+    assert "invest" in llm.calls[1][-1].content

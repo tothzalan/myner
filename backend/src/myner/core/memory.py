@@ -1,8 +1,8 @@
 """Long-term memory, modelled on Claude's: topic files the agent curates during chats.
 
-memory.db is a second per-user SQLite file in S3, next to agent.db and synced the same way. It is never
-given to the sandbox and the sql tool can't reach it: the agent changes it only through the memory tool,
-so every write passes `check_write` and lands in `memory_history`.
+memory.db is a second per-user SQLite file, in its own S3 bucket and synced like agent.db. The agent's
+machine gets a read-only copy of the topics each wake (core/machine.py) but never the file itself: the
+agent changes memory only through the memory tool, so every write is checked and lands in `memory_history`.
 
   memory_files    /memories/<topic>.md: a one-line description plus short Markdown statements
   memory_history  every change (old and new text, which wake, by whom): "why do you know this?", undo
