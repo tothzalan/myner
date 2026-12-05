@@ -194,3 +194,17 @@ def test_disconnecting_the_bank_stops_reading_it_and_forgets_its_data(c, client,
     client.post("/users/alice/bank/sync")
     drain(c)
     assert bank_rows() == 0
+
+
+def test_sample_data_works_before_a_real_bank_is_connected(c, client, fake):  # noqa: F811
+    """With Enable Banking configured and no session yet, "Look around with sample data" reads the fixture
+    bank (it used to fail with a 500); once the user connects, syncs read the real bank."""
+    from myner.bank.sample import SampleOrRealBank
+
+    r = client.post("/dev/users/alice/sample-data")
+    assert r.status_code == 200 and r.json()["transactions"] > 0
+    bank = c.overlay.inner
+    assert isinstance(bank, SampleOrRealBank) and bank._pick("alice")[0] is bank.fixture
+    assert bank._pick("carol")[0] is bank.real  # no sample flag: still the real bank
+    c.bank.save_session("alice", {"session_id": "s1", "accounts": []})
+    assert bank._pick("alice")[0] is bank.real

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import shlex
+import sqlite3
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -23,7 +24,7 @@ from myner.bank.enable_banking import EnableBankingSource
 from myner.container import Container
 from myner.core import loop
 from myner.core.activity import Activity
-from myner.core.agent import run_agent
+from myner.core.agent import FORECAST_REASON, run_agent
 from myner.core.agent_db import Checkout
 from myner.core.machine import MachineTooBig, UserMachine, readonly_copy
 from myner.core.memory import Memory, Policy, migrate_legacy
@@ -31,9 +32,9 @@ from myner.core.product import GlanceIn, GlanceStore, SettingsStore, SourceStore
 from myner.core.tools import ToolContext
 from myner.core.trace import Trace
 from myner.core.watchers import MAX_FAILS, ContractError, Watcher, WatcherStore, parse_output
-from myner.llm.pseudonymise import Pseudonymiser
+from myner.llm.pseudonymise import Pseudonymiser, looks_like_person, name_variants
 from myner.llm.router import AllProvidersDown
-from myner.models import InboxItem, WakeMessage, utcnow
+from myner.models import InboxItem, Transaction, WakeMessage, utcnow
 from myner.ports import ConflictError
 
 log = logging.getLogger(__name__)
@@ -141,6 +142,9 @@ class WakeHandler:
                 if msg.kind == "event" and msg.reason == "bank.connected":
                     # Turn limit or outage: never leave onboarding waiting. A later agent story supersedes it.
                     loop.ensure_first_look(self.c, msg.user_id)
+                if msg.kind == "event" and msg.reason == "bank.connected" and outcome.status != "requeued":
+                    # The story is out; the forecast behind the Home glance is built in its own run.
+                    self.c.queue.send(WakeMessage(user_id=msg.user_id, kind="event", reason=FORECAST_REASON))
         except BaseException:
             self._release(msg)  # let SQS redeliver
             raise
@@ -163,6 +167,9 @@ class WakeHandler:
                     purge(conn)
                 else:
                     result = self.c.broker.sync(msg.user_id, conn)
+                    if msg.payload.get("announce") and not result.first_sync:
+                        seen = {t.id for t in result.new}
+                        result.new = [*result.new, *_announced(conn, msg.payload["announce"], seen)]
             conn.close()
             self.c.agent_dbs.commit(co)
         except BaseException:
@@ -299,9 +306,20 @@ class WakeHandler:
                 )
             )
             transaction_ids = [r[0] for r in conn.execute("SELECT id FROM bank_transactions ORDER BY id")]
+            # People the user pays or is paid by (not card shops): their names are no merchant data.
+            people = [
+                r[0]
+                for r in conn.execute(
+                    "SELECT DISTINCT counterparty FROM bank_transactions WHERE counterparty IS NOT NULL "
+                    "AND category IN ('income', 'internal', 'topup', 'spend', 'savings', 'investment')"
+                )
+                if looks_like_person(str(r[0]))
+            ]
         finally:
             conn.close()
         names = [n for n in [mem.setting("display_name")] if n]
+        names += [v for n in self._owner_names(co.user_id) for v in name_variants(n)]
+        names += people
         return Pseudonymiser(
             ibans=ibans,
             names=names,
@@ -309,6 +327,14 @@ class WakeHandler:
             transaction_ids=transaction_ids,
             scope=co.user_id,
         )
+
+    def _owner_names(self, user_id: str) -> list[str]:
+        """The account holder's legal name, as the bank gives it (never fails a wake)."""
+        try:
+            name = self.c.bank.display_name(user_id)
+        except Exception:  # no session or fixture for this user yet
+            return []
+        return [name] if name and name.strip() else []
 
     @staticmethod
     def _policy(msg: WakeMessage, mem: Memory) -> Policy:
@@ -477,6 +503,20 @@ class WakeHandler:
         return Outcome("requeued", why)
 
 
+def _announced(conn: sqlite3.Connection, ids: list[str], already: set[str]) -> list[Transaction]:
+    """Demo rows that went into agent.db quietly, read back so this sync can announce them as new."""
+    wanted = [i for i in ids if i not in already]
+    if not wanted:
+        return []
+    rows = conn.execute(
+        "SELECT id, account_id, booking_date, amount, currency, counterparty, description, category "
+        f"FROM bank_transactions WHERE id IN ({','.join('?' * len(wanted))})",
+        wanted,
+    ).fetchall()
+    keys = ("id", "account_id", "booking_date", "amount", "currency", "counterparty", "description", "category")
+    return [Transaction.model_validate(dict(zip(keys, r, strict=True))) for r in rows]
+
+
 def _brief(w: Watcher) -> dict[str, Any]:
     return {"id": w.id, "title": w.title, "promise": w.promise, "script": w.script}
 
@@ -485,6 +525,6 @@ def _builds(msg: WakeMessage) -> bool:
     """Wakes that set things up (first look, recap, fixing a watcher) get a bigger turn budget."""
     return (
         msg.kind == "recap"
-        or (msg.kind == "event" and msg.reason == "bank.connected")
+        or (msg.kind == "event" and msg.reason in ("bank.connected", FORECAST_REASON, "salary.detected"))
         or (msg.kind == "finding" and "broken" in msg.payload)
     )

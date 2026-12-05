@@ -18,6 +18,8 @@ dependencies = [
 
 [project.optional-dependencies]
 banking = ["pyjwt[crypto]>=2.9"]
+# The agent's machine when it runs on this computer (MYNER_ENV=memory): same as docker/sandbox.Dockerfile.
+machine = ["pandas==2.2.3", "numpy==2.2.6", "scikit-learn==1.6.1", "altair==5.5.0"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.7"]

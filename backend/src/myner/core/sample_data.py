@@ -13,6 +13,7 @@ import logging
 import sqlite3
 from typing import Any
 
+from myner.bank.sample import mark_sample
 from myner.container import Container
 from myner.core import loop
 from myner.core.machine import UserMachine, readonly_copy
@@ -48,6 +49,7 @@ print(json.dumps({"summary": f"{len(rows)} subscriptions at {total:.2f} a month"
 
 def seed_sample_data(c: Container, user_id: str) -> dict[str, Any]:
     """Seed disclosed mock data and return what changed. Safe to call again (idempotent)."""
+    mark_sample(c.state, user_id)  # until a real bank is connected, syncs read the fixture bank
     bank = _sync_bank(c, user_id)
     _write_forecast(c, user_id, bank["currency"], bank["balance"], bank["payday"])
     source_added = _ensure_source(c, user_id, bank["accounts"])

@@ -318,6 +318,8 @@ class StoryArgs(BaseModel):
     cards: list[StoryCard] = Field(
         description=(
             "2-4 cards, one number each: {headline, number, caption, lines:[{label, value}], evidence}. "
+            "Limits: headline at most 90 characters, number 24, caption 160, up to 6 lines with label 60 and "
+            "value 30; longer text is cut off, so keep within them. "
             "Every figure on a card must come from your script's output and agree with the others "
             "(counts in the caption add up to the lines)."
         ),
@@ -331,7 +333,7 @@ class StoryArgs(BaseModel):
         description=(
             "first_look only: 3-5 facts you now believe and will build on, as {label, value}, e.g. "
             "{'label': 'Payday', 'value': 'the 10th'}, {'label': 'Rent', 'value': '€1,100 on the 1st'}. "
-            "The user can say one is wrong."
+            "Label at most 60 characters, value 30 (longer text is cut off). The user can say one is wrong."
         ),
     )
 
@@ -347,11 +349,12 @@ def tell_story(ctx: ToolContext, a: StoryArgs) -> dict[str, Any]:
                 data[k] = ctx.pseudo.unmask(data[k])
         for line in data["lines"]:
             line["label"] = ctx.pseudo.unmask(line["label"])
+            line["value"] = ctx.pseudo.unmask(line["value"])
         cards.append(StoryCard.model_validate(data))
     if a.proposal_id and ProposalStore(ctx.state).get(ctx.user_id, a.proposal_id) is None:
         raise ToolError(f"no proposal {a.proposal_id!r}")
     noticed = (
-        [StoryLine(label=ctx.pseudo.unmask(n.label)[:60], value=ctx.pseudo.unmask(n.value)[:30]) for n in a.noticed]
+        [StoryLine(label=ctx.pseudo.unmask(n.label), value=ctx.pseudo.unmask(n.value)) for n in a.noticed]
         if a.kind == "first_look"
         else []
     )

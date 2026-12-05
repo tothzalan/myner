@@ -193,13 +193,21 @@ def set_source_expiry(user_id: str, sid: str, body: SourceExpiryIn, c: Container
     return store.put(user_id, updated).model_dump()
 
 
+@router.post("/dev/users/{user_id}/admin/wake", status_code=202)
+def wake_otis(user_id: str, c: Container = Depends(admin)) -> dict[str, Any]:
+    """Wake Otis about the scenario rows he has quietly: they arrive as new payments, events and all."""
+    return _bank_call(demo.wake_otis, c, user_id)
+
+
 @router.get("/dev/admin/scenarios")
 def scenarios(c: Container = Depends(admin)) -> list[dict[str, str]]:
     return [{"name": k, "description": v} for k, v in demo.SCENARIOS.items()]
 
 
 @router.post("/dev/users/{user_id}/admin/scenarios/{name}", status_code=202)
-def run_scenario(user_id: str, name: str, c: Container = Depends(admin)) -> dict[str, Any]:
+def run_scenario(user_id: str, name: str, wake: bool = False, c: Container = Depends(admin)) -> dict[str, Any]:
+    """Add a scenario's demo rows to Otis's data without waking him (POST .../admin/wake does), unless
+    wake=true."""
     if name not in demo.SCENARIOS:
         raise HTTPException(404, "no such scenario")
-    return _bank_call(demo.run_scenario, c, user_id, name)
+    return _bank_call(demo.run_scenario, c, user_id, name, wake)

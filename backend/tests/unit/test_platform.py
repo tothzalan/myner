@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from myner.api import app as api
-from myner.core import activity, loop
+from myner.core import activity, insights, loop
 from myner.core.product import (
     GlanceIn,
     GlanceStore,
@@ -63,6 +63,7 @@ def connect_with_watcher(c, script: str = COUNT_SCRIPT, **watch) -> ScriptedMode
                     **watch,
                 ),
                 answer("Set up a watcher."),
+                answer("Forecast built."),  # the follow-up forecast wake
             ]
         ),
     )
@@ -92,7 +93,7 @@ def test_payday_demo_without_bank_account_returns_actionable_conflict(c, client,
 
 def test_watcher_waits_for_keep_it_then_runs_on_schedule_without_the_model(c, client):
     llm = connect_with_watcher(c)
-    tool_results = [m.content for m in llm.calls[-1] if m.role == "tool"]
+    tool_results = [m.content for m in llm.calls[-2] if m.role == "tool"]  # [-1] is the forecast wake
     assert any('"state": "preview"' in t for t in tool_results), tool_results
 
     (w,) = client.get("/users/alice/watchers").json()
@@ -293,9 +294,11 @@ def test_propose_needs_real_receipts_and_is_not_for_chat(c, client):
             ]
         ),
     )
+    before = len(client.get("/users/alice/proposals").json())
     client.post("/users/alice/chat", json={"message": "hi"})
     drain(c)
-    assert any("just ask the user" in m.content for m in chat.calls[-1] if m.role == "tool")
+    # Chat isn't offered propose at all (Otis just asks), so a call to it makes no card.
+    assert len(client.get("/users/alice/proposals").json()) == before and chat.calls
 
 
 def test_paused_users_are_left_alone(c, client):
@@ -664,3 +667,48 @@ def test_run_now_runs_an_automation_that_is_on_and_logs_who_started_it(c, client
     assert after["next_run_at"] == planned  # the schedule stays as it was
     assert ws.get("alice", "count-check").last_event_run_at is None  # not counted against "less often"
     assert client.post("/users/alice/watchers/nope/run").status_code == 404
+
+
+def test_first_look_ends_at_the_story_and_the_forecast_runs_next(c, client):
+    """The waiting user gets the story as soon as it's told; the forecast is built in its own wake."""
+    long_value = "€1,100 on the 1st of every month, by transfer"
+    llm = with_llm(
+        c,
+        ScriptedModel(
+            steps=[
+                call(
+                    "tell_story",
+                    kind="first_look",
+                    title="First look",
+                    cards=[{"headline": "Your rent " + "is due " * 20, "number": "€1,100", "lines": []}],
+                    noticed=[{"label": "Rent", "value": long_value}],
+                ),
+                answer("Forecast built."),
+            ]
+        ),
+    )
+    enqueue_sync(c, "alice")
+    outcomes = drain(c)
+    assert [(m.reason, o.detail) for m, o in outcomes[1:]] == [
+        ("bank.connected", "story"),
+        ("first_look.forecast", "answer"),
+    ]
+    assert len(llm.calls) == 2 and "## Forecast" in llm.calls[1][1].content
+    story = client.get("/users/alice/stories/latest?kind=first_look").json()
+    # Over-long text is trimmed at a word, not refused.
+    assert len(story["cards"][0]["headline"]) <= 90 and story["cards"][0]["headline"].endswith("…")
+    (rent,) = story["noticed"]
+    assert len(rent["value"]) <= 30 and rent["value"].startswith("€1,100 on the 1st")
+
+
+def test_data_brief_names_recurring_charges_and_payday(c):
+    with_llm(c, ScriptedModel(steps=[answer("ok"), answer("ok")]))
+    enqueue_sync(c, "alice")
+    drain(c)
+    co = c.agent_dbs.checkout("alice")
+    try:
+        brief = insights.data_brief(co.connect(), today=date.today())
+    finally:
+        c.agent_dbs.release(co)
+    assert "Likely recurring charges in" in brief and "Sum of these per month" in brief
+    assert "Likely payday: day " in brief and "Balances:" in brief

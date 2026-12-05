@@ -9,9 +9,9 @@ from __future__ import annotations
 import sqlite3
 import uuid
 from datetime import date, datetime, timedelta
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, Field, field_validator
 
 from myner.models import sortable_id, utcnow
 from myner.ports import StateStore
@@ -259,17 +259,38 @@ def headline(m: str, open_proposals: int) -> str:
 # ---------- stories ----------
 
 
+def clip_text(text: str, limit: int) -> str:
+    """Shorten to the limit at a word boundary, with an ellipsis. Story text that runs long is trimmed, not
+    refused: a refused story costs the waiting user another model turn."""
+    text = " ".join(str(text).split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    space = cut.rfind(" ")
+    if space >= limit // 2:
+        cut = cut[:space]
+    return cut.rstrip(" ,;:-·") + "…"
+
+
+def _clipped(limit: int) -> Any:
+    return BeforeValidator(lambda v: clip_text(v, limit) if isinstance(v, str) else v)
+
+
+def _at_most(n: int) -> Any:
+    return BeforeValidator(lambda v: v[:n] if isinstance(v, list) else v)
+
+
 class StoryLine(BaseModel):
-    label: str = Field(max_length=60)
-    value: str = Field(max_length=30)
+    label: Annotated[str, _clipped(60)] = Field(max_length=60)
+    value: Annotated[str, _clipped(30)] = Field(max_length=30)
 
 
 class StoryCard(BaseModel):
-    headline: str = Field(max_length=90)
-    number: str | None = Field(None, max_length=24)
-    caption: str | None = Field(None, max_length=160)
-    lines: list[StoryLine] = Field(default_factory=list, max_length=6)
-    evidence: list[str] = Field(default_factory=list, max_length=40)
+    headline: Annotated[str, _clipped(90)] = Field(max_length=90)
+    number: Annotated[str | None, _clipped(24)] = Field(None, max_length=24)
+    caption: Annotated[str | None, _clipped(160)] = Field(None, max_length=160)
+    lines: Annotated[list[StoryLine], _at_most(6)] = Field(default_factory=list, max_length=6)
+    evidence: Annotated[list[str], _at_most(40)] = Field(default_factory=list, max_length=40)
 
 
 class Story(BaseModel):
@@ -280,7 +301,7 @@ class Story(BaseModel):
     proposal_id: str | None = None
     # First look only: the facts Otis now believes about the user, shown as "Here's what I noticed"
     # so the user can correct a wrong one before Otis builds on it.
-    noticed: list[StoryLine] = Field(default_factory=list, max_length=6)
+    noticed: Annotated[list[StoryLine], _at_most(6)] = Field(default_factory=list, max_length=6)
     created_at: str = Field(default_factory=lambda: utcnow().isoformat())
     seen: bool = False
 
