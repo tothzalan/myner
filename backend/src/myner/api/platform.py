@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import html
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -85,6 +85,24 @@ def delete_watcher(user_id: str, wid: str, c: Container = Depends(container)) ->
         if p.watcher_id == wid and p.kind == "watcher" and p.status in ("open", "queued"):
             ProposalStore(c.state).decide(user_id, p.id, "not_now")
     return Response(status_code=204)
+
+
+RUN_NOW_GAP = timedelta(seconds=60)
+
+
+@router.post("/users/{user_id}/watchers/{wid}/run", status_code=202)
+def run_watcher_now(user_id: str, wid: str, c: Container = Depends(container)) -> dict:
+    """The app's "Run now": one extra run of an automation that is on. The schedule stays as it was."""
+    w = loop.watchers(c).get(user_id, wid)
+    if w is None:
+        raise HTTPException(404, "no such watcher")
+    if w.state != "active":
+        raise HTTPException(409, "turn this automation on first")
+    if w.last_run_at and utcnow() - datetime.fromisoformat(w.last_run_at) < RUN_NOW_GAP:
+        raise HTTPException(429, "it just ran; try again in a minute")
+    msg = WakeMessage(user_id=user_id, kind="watch", reason=wid, payload={"watcher": wid, "event": "manual"})
+    c.queue.send(msg)
+    return {"wake_id": msg.id}
 
 
 @router.post("/dev/users/{user_id}/watchers/{wid}/run", status_code=202)

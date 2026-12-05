@@ -81,7 +81,7 @@ private struct OtisHeadline: View {
         case .idle, .loading(previous: nil):
             OtisSays(mood: .thinking, avatar: 52, text: "Let me look…").redacted(reason: .placeholder)
         case .failed(_, previous: nil):
-            OtisSays(mood: .calm, avatar: 52, text: store.needsYou.isEmpty ? "All calm. Nothing needs you." : "A few things need you.")
+            OtisSays(mood: .calm, avatar: 52, text: store.needsYou.isEmpty ? ProposalList.calm : "A few things need you.")
         default:
             if let g = store.glance.value {
                 OtisSays(mood: OtisView.Mood(g.mood), avatar: 52, text: g.headline)
@@ -90,7 +90,7 @@ private struct OtisHeadline: View {
     }
 }
 
-/// "Your money": one number (safe to spend, or today's balance until the forecast helper is on), one
+/// "Your money": one number (safe to spend, or today's balance until the forecast automation is on), one
 /// sentence on where it is heading, and the runway sparkline with labelled ends. Opens `MoneyOverviewView`.
 private struct GlanceCard: View {
     @Environment(AppStore.self) private var store
@@ -163,10 +163,17 @@ private struct GlanceCard: View {
     }
 }
 
-/// "Your call": up to three cards, or a calm Otis.
+/// "Your call": up to three cards, or a calm Otis (unless Otis's headline already says all is calm).
 private struct NeedsYouSection: View {
     @Environment(AppStore.self) private var store
     let open: (Proposal) -> Void
+
+    /// What `OtisHeadline` is showing, or nil while it loads.
+    private var headline: String? {
+        if let g = store.glance.value { return g.headline }
+        if case .failed = store.glance { return store.needsYou.isEmpty ? ProposalList.calm : nil }
+        return nil
+    }
 
     var body: some View {
         let list = store.needsYou
@@ -177,11 +184,11 @@ private struct NeedsYouSection: View {
             Card { RetryNote(text: "I couldn't fetch what needs you.", detail: error) { await store.loadProposals() } }
         default:
             if list.isEmpty {
-                if !store.activity.isBusy && !store.isPaused {
+                if !store.activity.isBusy && !store.isPaused && ProposalList.showsCalmCard(headline: headline) {
                     Card(fill: Theme.peach) {
                         HStack(spacing: 12) {
                             OtisView(mood: .calm, size: 64)
-                            Text("All calm. Nothing needs you.")
+                            Text(ProposalList.calm)
                                 .font(Theme.otis(18))
                                 .foregroundStyle(Theme.ink)
                         }

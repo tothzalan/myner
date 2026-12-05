@@ -40,7 +40,7 @@ class Proposal(BaseModel):
     # The amount's currency (from the payments behind it, else the user's main one), so the app never
     # guesses a symbol.
     currency: str | None = None
-    # A new helper's first result in one line ("Safe to spend: 412,000 HUF until 10 Dec"), so the card
+    # A new automation's first result in one line ("Safe to spend: 412,000 HUF until 10 Dec"), so the card
     # shows what turning it on gets you.
     preview: str | None = None
     confidence: Literal["high", "medium", "low"] = "medium"

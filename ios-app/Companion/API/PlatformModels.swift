@@ -22,6 +22,8 @@ struct WatcherRun: Codable, Hashable, Sendable {
     let at: String
     let result: Watcher.Result
     let summary: String
+    /// What started it: "schedule", "event", "manual" (Run now) or "setup" (the first run). Nil on older runs.
+    var trigger: String? = nil
 
     var date: Date? { ISO8601.parse(at) }
 }
@@ -48,6 +50,8 @@ struct Watcher: Codable, Hashable, Sendable, Identifiable {
     let dashboard: String?
     /// Why Otis built it, from the user's data, in his words.
     var because: String? = nil
+    /// What it does each time, without the timing: the card's "Then" line.
+    var does: String? = nil
 
     var lastRunDate: Date? { lastRunAt.flatMap(ISO8601.parse) }
     var recentRuns: [WatcherRun] { runs ?? [] }
@@ -96,7 +100,7 @@ struct Proposal: Codable, Hashable, Sendable, Identifiable {
     var dashboard: String? = nil
     /// The amount's currency, from the payments behind it (older cards have none).
     var currency: String? = nil
-    /// A new helper's first result, e.g. "Safe to spend: 412,000 HUF until 10 Dec".
+    /// A new automation's first result, e.g. "Safe to spend: 412,000 HUF until 10 Dec".
     var preview: String? = nil
     let createdAt: String
     let expiresAt: String?

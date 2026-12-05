@@ -302,8 +302,10 @@ def save_dashboard(ctx: ToolContext, a: SaveDashboardArgs) -> dict[str, Any]:
         if template not in ("bar", "line", "comparison", "forecast"):
             raise ToolError("Myner Chart v1 needs template in ('bar', 'line', 'comparison', 'forecast')")
         pts = spec.get("points")
-        if not isinstance(pts, list) or not pts or not all(
-            isinstance(p, dict) and "label" in p and isinstance(p.get("value"), (int, float)) for p in pts
+        if (
+            not isinstance(pts, list)
+            or not pts
+            or not all(isinstance(p, dict) and "label" in p and isinstance(p.get("value"), (int, float)) for p in pts)
         ):
             raise ToolError("Myner Chart v1 needs a non-empty 'points' list of {'label': str, 'value': number}")
     blob = json.dumps(spec).encode()
@@ -477,7 +479,7 @@ TOOLS.update(
                 '{"safe_to_spend": 212.0, "low": 180, "high": 240, "payday": "YYYY-MM-DD"} (optional)}. '
                 "Quiet runs cost nothing; new findings (by key) wake you to decide what to tell the user. "
                 "create test-runs the script first. New watchers wait for the user's 'Turn on' on a New "
-                "helper card that shows the summary as the payoff. "
+                "automation card that shows the summary as the payoff. "
                 "Commands: create, update, pause, resume, remove, list.",
                 _pt.WatchArgs,
                 _pt.watch,

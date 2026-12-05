@@ -79,7 +79,7 @@ import Testing
 
     @Test func toastsSayWhatHappensNextAndCanBeDismissed() {
         let watcher = Fixtures.proposal("w", kind: "watcher")
-        #expect(DecisionBook.confirmation(watcher, .approve) == "Done. Storytel renews Friday is on. You'll find it in Helpers.")
+        #expect(DecisionBook.confirmation(watcher, .approve) == "Done. Storytel renews Friday is on. You'll find it in Automations.")
         #expect(DecisionBook.confirmation(p, .notNow) == "Okay, I'll leave it for now.")
         #expect(DecisionBook.confirmation(p, .never).contains("fewer like this"))
         var book = DecisionBook()
@@ -181,7 +181,7 @@ import Testing
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         var w = try decoder.decode(Watcher.self, from: Data(json.utf8))
         let rows = WatcherCopy.details(w, frequency: .weekly)
-        #expect(rows.map(\.label) == ["Checks", "Reads", "May message you", "Never", "Turn it off"])
+        #expect(rows.map(\.label) == ["Runs", "Reads", "May message you", "Never", "Turn it off"])
         #expect(rows[0].value == "Every morning and when your salary lands and when new payments come in")
         #expect(rows[2].value.contains("Sunday recap"))
         #expect(WatcherCopy.details(w, frequency: .urgent)[2].value.hasPrefix("Only if money"))
@@ -222,7 +222,7 @@ import Testing
 @Suite struct CardCopyTests {
     @Test func eachKindHasItsOwnTag() {
         #expect(CardCopy.tag(Fixtures.proposal("a")).text == "Heads-up")
-        #expect(CardCopy.tag(Fixtures.proposal("w", kind: "watcher")).text == "New helper")
+        #expect(CardCopy.tag(Fixtures.proposal("w", kind: "watcher")).text == "New automation")
         #expect(CardCopy.tag(Fixtures.proposal("q", kind: "question")).text == "Quick question")
     }
 
@@ -236,10 +236,20 @@ import Testing
         #expect(CardCopy.moneyLine(Fixtures.proposal("c"), fallbackCurrency: "EUR") == nil)
     }
 
-    @Test func aNewHelperShowsWhatItGivesYouRightNow() {
+    @Test func aNewAutomationShowsWhatItGivesYouRightNow() {
         let helper = Fixtures.proposal("w", kind: "watcher", action: "Keep it", extra: #""preview": "Safe to spend: 412,000 HUF until 10 Dec", "#)
         #expect(CardCopy.moneyLine(helper, fallbackCurrency: "HUF") == "Right now: Safe to spend: 412,000 HUF until 10 Dec")
         #expect(CardCopy.moneyLine(Fixtures.proposal("x", kind: "watcher"), fallbackCurrency: "HUF") == nil)
         #expect(DecisionCopy.label(.approve, proposal: helper) == "Turn on")  // older cards said "Keep it"
+    }
+}
+
+
+@Suite struct CalmCardTests {
+    @Test func theCalmLineIsNeverShownTwice() {
+        #expect(!ProposalList.showsCalmCard(headline: "All calm. Nothing needs you."))
+        #expect(!ProposalList.showsCalmCard(headline: " All calm. Nothing needs you. "))
+        #expect(ProposalList.showsCalmCard(headline: "Payday in 5 days"))
+        #expect(ProposalList.showsCalmCard(headline: nil))
     }
 }

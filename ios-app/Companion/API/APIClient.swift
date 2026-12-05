@@ -103,6 +103,9 @@ struct APIClient: Sendable {
 
     func deleteWatcher(_ id: String) async throws { try await sendEmpty("users/\(userId)/watchers/\(id)", method: "DELETE") }
 
+    /// Run now: one extra run of an automation that is on. 409 when it is off, 429 if it ran in the last minute.
+    func runWatcher(_ id: String) async throws { try await sendEmpty("users/\(userId)/watchers/\(id)/run", method: "POST") }
+
     /// Open proposals (at most three, ordered by urgency then newest), or every recent one.
     func proposals(openOnly: Bool = true) async throws -> [Proposal] {
         try await get("users/\(userId)/proposals", query: openOnly ? [URLQueryItem(name: "status", value: "open")] : [])

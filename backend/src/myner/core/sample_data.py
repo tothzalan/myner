@@ -184,7 +184,8 @@ def _ensure_watcher(c: Container, user_id: str) -> bool:
     w = Watcher(
         id=SAMPLE_WATCHER_ID,
         title="Subscription check",
-        promise="Every Monday I compare your subscriptions with last month and tell you if a price changes.",
+        promise="Once a week I compare your subscriptions with last month and tell you if a price changes.",
+        does="Compare your subscriptions with last month and tell you if a price changes",
         script="tools/subscription_check.py",
         schedule="weekly",
         because="You have a few subscriptions at steady prices; I watch for any change.",
