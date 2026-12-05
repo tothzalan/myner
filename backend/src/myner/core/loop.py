@@ -9,13 +9,15 @@ from __future__ import annotations
 import json
 import logging
 from datetime import UTC, date, datetime, timedelta
+from statistics import median
 from typing import Any
 
 from myner.container import Container
 from myner.core.activity import recent as recent_activity
 from myner.core.inbox import Inbox, mark_active
+from myner.core.insights import FIXED_CATEGORIES
 from myner.core.machine import home_key
-from myner.core.product import SettingsStore, SourceStore
+from myner.core.product import GlanceStore, SettingsStore, SourceStore
 from myner.core.proposals import Decision, Proposal, ProposalStore
 from myner.core.watchers import WatcherStore
 from myner.models import WakeMessage, sortable_id, utcnow
@@ -176,6 +178,87 @@ def reset_user(c: Container, user_id: str) -> None:
 
 def sources(c: Container) -> SourceStore:
     return SourceStore(c.state)
+
+
+# ---------- regular payments chart ----------
+
+
+def regular_payments_dashboards(c: Container, user_id: str) -> dict[str, dict[str, Any]]:
+    """Build per-currency charts from repeated, categorized bills, not merchant repetition alone."""
+    co = c.agent_dbs.checkout(user_id)
+    try:
+        conn = co.connect()
+        try:
+            rows = conn.execute(
+                "SELECT booking_date, amount, currency, counterparty, category "
+                "FROM bank_transactions ORDER BY booking_date ASC, id ASC"
+            ).fetchall()
+        finally:
+            conn.close()
+    finally:
+        c.agent_dbs.release(co)
+
+    currency_counts: dict[str, int] = {}
+    bills: dict[tuple[str, str], dict[str, Any]] = {}
+    today = date.today()
+    for row in rows:
+        currency = str(row[2] or "EUR").upper()
+        currency_counts[currency] = currency_counts.get(currency, 0) + 1
+        if float(row[1]) >= 0:
+            continue
+        category = str(row[4] or "").strip().lower()
+        payee = str(row[3] or "").strip()
+        if category not in FIXED_CATEGORIES or not payee:
+            continue
+        try:
+            booked = date.fromisoformat(str(row[0])[:10])
+        except ValueError:
+            continue
+        if booked > today:
+            continue
+        key = (currency, payee)
+        item = bills.setdefault(key, {"months": {}, "last_date": booked})
+        month = (booked.year, booked.month)
+        item["months"][month] = item["months"].get(month, 0.0) - float(row[1])
+        item["last_date"] = max(item["last_date"], booked)
+
+    forecast = GlanceStore(c.state).forecast(user_id)
+    primary_currency = str(forecast["currency"]).upper() if forecast and forecast.get("currency") else None
+    points_by_currency: dict[str, list[dict[str, Any]]] = {}
+    for (bill_currency, payee), item in bills.items():
+        months = sorted(item["months"])
+        if len(months) < 2:
+            continue
+        span = (months[-1][0] - months[0][0]) * 12 + months[-1][1] - months[0][1] + 1
+        if len(months) / span < 0.75 or (today - item["last_date"]).days > 62:
+            continue
+        points_by_currency.setdefault(bill_currency, []).append(
+            {"label": payee[:60], "value": round(median(item["months"].values()), 2)}
+        )
+
+    if not points_by_currency:
+        return {}
+    if primary_currency not in points_by_currency:
+        primary_currency = max(
+            points_by_currency,
+            key=lambda cur: (currency_counts.get(cur, 0), cur),
+        )
+
+    dashboards = {}
+    for currency, points in points_by_currency.items():
+        points.sort(key=lambda point: (-point["value"], point["label"].casefold()))
+        primary = currency == primary_currency
+        dashboards["subscriptions" if primary else f"subscriptions-{currency.lower()}"] = {
+            "title": "Regular monthly payments" if primary else f"Regular monthly payments ({currency})",
+            "spec": {
+                "$schema": "https://myner.app/schema/chart/v1.json",
+                "template": "bar",
+                "currency": currency,
+                "subtitle": "Recurring payments in bill categories; everyday purchases excluded",
+                "points": points,
+            },
+        }
+    return dashboards
 
 
 # ---------- first look safety net ----------

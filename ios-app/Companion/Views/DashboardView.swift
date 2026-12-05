@@ -171,6 +171,9 @@ struct OtisChartView: View {
                     .foregroundStyle(Theme.ink)
             }
         }
+        .chartPlotStyle { plotArea in
+            plotArea.padding(.leading, 8)
+        }
         .chartLegend(.hidden)
         .frame(height: totalHeight)
     }

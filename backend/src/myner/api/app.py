@@ -19,11 +19,11 @@ from myner.api import memory as memory_routes
 from myner.api import platform as platform_routes
 from myner.api.deps import admin, container
 from myner.container import Container, get_container
-from myner.core import activity
+from myner.core import activity, loop
 from myner.core.inbox import Feedback, mark_active
 from myner.core.machine import saved_tools
 from myner.devclock import NoBankAccount, enqueue_sync, fire, inject_salary
-from myner.models import InboxItem, WakeMessage, new_id
+from myner.models import InboxItem, WakeMessage, new_id, utcnow
 
 log = logging.getLogger("myner.api")
 
@@ -108,11 +108,17 @@ def recent_activity(user_id: str, limit: int = 5, c: Container = Depends(contain
 @app.get("/users/{user_id}/dashboards")
 def dashboards(user_id: str, c: Container = Depends(container)) -> list[Dashboard]:
     rows = c.state.query(f"user#{user_id}", "dash#", newest_first=False)
-    return [Dashboard(name=r["name"], title=r["title"], updated_at=r["updated_at"]) for r in rows]
+    listed = {r["name"]: Dashboard(name=r["name"], title=r["title"], updated_at=r["updated_at"]) for r in rows}
+    for name, chart in loop.regular_payments_dashboards(c, user_id).items():
+        listed.setdefault(name, Dashboard(name=name, title=chart["title"], updated_at=utcnow().isoformat()))
+    return list(listed.values())
 
 
 @app.get("/users/{user_id}/dashboards/{name}")
 def dashboard(user_id: str, name: str, c: Container = Depends(container)) -> Response:
+    current = loop.regular_payments_dashboards(c, user_id).get(name)
+    if current is not None:
+        return Response(json.dumps(current["spec"]).encode(), media_type="application/json")
     got = c.blobs.get(f"users/{user_id}/dashboards/{name}.json")
     if got is None:
         raise HTTPException(404, "no such dashboard")
