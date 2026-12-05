@@ -53,6 +53,14 @@ struct RootView: View {
                     Tab("Automations", systemImage: "clock.arrow.circlepath") { WatchingView() }
                     Tab("You", systemImage: "person.crop.circle") { YouView() }
                 }
+                .fullScreenCover(
+                    isPresented: Binding(
+                        get: { store.isAddingSource },
+                        set: { if !$0 { store.cancelAddingSource() } }
+                    )
+                ) {
+                    OnboardingView()
+                }
             }
         }
         .animation(.snappy, value: store.gate)

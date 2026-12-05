@@ -126,7 +126,14 @@ private struct BankPickerScreen: View {
         .searchable(text: $query, prompt: banks.isEmpty ? "Search banks" : "Search \(banks.count) banks")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Back") { store.onboardingBack() }.disabled(busyBank != nil)
+                Button(store.isAddingSource ? "Cancel" : "Back") {
+                    if store.isAddingSource {
+                        store.cancelAddingSource()
+                    } else {
+                        store.onboardingBack()
+                    }
+                }
+                .disabled(busyBank != nil)
             }
         }
         .safeAreaInset(edge: .bottom) {

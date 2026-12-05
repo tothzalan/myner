@@ -27,6 +27,19 @@ private func authorizing() -> OnboardingMachine {
 }
 
 @Suite struct OnboardingMachineTests {
+    @Test @MainActor func cancellingAddedSourceKeepsTheCurrentLaunchGate() {
+        let store = AppStore()
+        let initialGate = store.gate
+
+        store.addSource()
+        #expect(store.isAddingSource)
+        #expect(store.gate == initialGate)
+
+        store.cancelAddingSource()
+        #expect(!store.isAddingSource)
+        #expect(store.gate == initialGate)
+    }
+
     @Test func happyPathToHome() {
         var m = OnboardingMachine()
         #expect(m.step == .explainer)
@@ -181,8 +194,6 @@ private func authorizing() -> OnboardingMachine {
         var h = LaunchGate.checking
         h.send(.launchDataLoaded(hasProfile: true, hasSources: true))
         #expect(h == .ready)
-        h.send(.addSource)
-        #expect(h == .onboarding)
     }
 
     @Test func existingBankSkipsBankSetupAfterQuestionnaireAndResetStartsOver() {
