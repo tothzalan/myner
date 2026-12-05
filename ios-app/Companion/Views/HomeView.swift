@@ -90,35 +90,38 @@ private struct OtisHeadline: View {
     }
 }
 
-/// "Safe to spend until payday · about €212 · 8 days ≈ €26 a day", with a native runway sparkline
-/// that opens `MoneyOverviewView` ("Your money").
+/// "Your money": one number (safe to spend, or today's balance until the forecast helper is on), one
+/// sentence on where it is heading, and the runway sparkline with labelled ends. Opens `MoneyOverviewView`.
 private struct GlanceCard: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
         if let g = store.glance.value {
-            if let spend = GlanceCopy.spend(g) {
+            let runway = store.insights.value.flatMap { $0.hasData && !$0.paused ? $0.runway : nil }
+            if let head = MoneyCopy.headline(g, runway: runway) {
                 NavigationLink {
                     MoneyOverviewView()
                 } label: {
                     Card {
                         HStack {
-                            Text(spend.title).font(.subheadline).foregroundStyle(Theme.mute)
+                            Text(head.label).font(.subheadline).foregroundStyle(Theme.mute)
                             Spacer()
                             HStack(spacing: 3) {
-                                Text("Your money")
+                                Text("See what's coming")
                                 Image(systemName: "chevron.right")
                             }
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Theme.primary)
                         }
                         HStack(alignment: .firstTextBaseline) {
-                            Text(spend.amount)
+                            Text(head.amount)
                                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                                 .foregroundStyle(Theme.ink)
+                                .minimumScaleFactor(0.7)
+                                .lineLimit(1)
                                 .privacySensitive()
                             Spacer()
-                            if let detail = spend.detail {
+                            if let detail = head.detail {
                                 Text(detail)
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(Theme.primary)
@@ -126,51 +129,26 @@ private struct GlanceCard: View {
                                     .privacySensitive()
                             }
                         }
-                        if let ins = store.insights.value, ins.hasData, !ins.paused {
-                            RunwaySparkline(runway: ins.runway)
-                                .padding(.top, 2)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint("Opens your money charts")
-            } else if !g.paused, let days = GlanceCopy.daysToPayday(g.daysToPayday) {
-                NavigationLink {
-                    MoneyOverviewView()
-                } label: {
-                    Card {
-                        HStack {
-                            Image(systemName: "calendar").foregroundStyle(Theme.primary)
-                            Text(days).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
-                            Spacer()
-                            HStack(spacing: 3) {
-                                Text("Your money")
-                                Image(systemName: "chevron.right")
+                        if let runway {
+                            if let line = MoneyCopy.takeaway(runway) {
+                                Text(line)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Theme.ink)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .privacySensitive()
                             }
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.primary)
-                        }
-                        if let ins = store.insights.value, ins.hasData, !ins.paused {
-                            RunwaySparkline(runway: ins.runway)
+                            RunwaySparkline(runway: runway)
                                 .padding(.top, 2)
+                            let ends = MoneyCopy.ends(runway)
+                            HStack {
+                                Text(ends.start)
+                                Spacer()
+                                if let end = ends.end { Text(end) }
+                            }
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(Theme.mute)
+                            .privacySensitive()
                         }
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint("Opens your money charts")
-            } else if !g.paused, let ins = store.insights.value, ins.hasData {
-                NavigationLink {
-                    MoneyOverviewView()
-                } label: {
-                    Card {
-                        HStack {
-                            Text("Your money").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.mute)
-                        }
-                        RunwaySparkline(runway: ins.runway)
                     }
                 }
                 .buttonStyle(.plain)
@@ -185,7 +163,7 @@ private struct GlanceCard: View {
     }
 }
 
-/// "Needs you · n of 3" with up to three cards, or a calm Otis.
+/// "Your call": up to three cards, or a calm Otis.
 private struct NeedsYouSection: View {
     @Environment(AppStore.self) private var store
     let open: (Proposal) -> Void

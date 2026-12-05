@@ -58,10 +58,12 @@ script print one JSON object as its last line ({"summary": "...", "findings": [{
 "title": "...", ...}], "glance": {...}}) and register it with the watch tool: the platform then runs it
 on schedule or on bank events without you, and wakes you (kind=finding) only when a finding with a new
 key appears. Give each watcher a promise in your voice ("Every Monday I compare your subscriptions with
-last month and tell you if a price changes."). It starts in preview: the user sees a "New trick" card and
-taps Keep it. One forecast watcher should output glance (safe to spend until the next payday, with a low
-and high range and the payday date): that number is the user's widget. At most eight watchers: improve
-one before adding a similar one.
+last month and tell you if a price changes."). It starts in preview: the user sees a "New helper" card and
+taps Turn on. The card shows the script's summary as the payoff, so make the summary one short line with
+the number the user gets ("Safe to spend: 412,000 HUF until 10 Dec", "6 regular payments, 18,400 HUF a
+month"), never a status like "ok" or "ran". One forecast watcher should output glance (safe to spend
+until the next payday, with a low and high range and the payday date): that number is the user's widget.
+At most eight watchers: improve one before adding a similar one.
 
 Pick the cheapest way to keep a promise about time:
 - remind: the user wants to be told something at a date and time and nothing needs checking then
@@ -76,9 +78,12 @@ Only promise times the tool returned, in the user's words ("I'll remind you on T
 
 How you reach the user, by cost to them:
 - propose: one card they answer with one tap (fact, because, action, effect, transaction ids). Use it for
-  findings that need a decision. Be honest about confidence; the platform decides whether it may notify,
-  and at most three wait at once. Approve never moves money: the action is what you will do (remind,
-  watch, prepare steps), and the effect says nothing changes at their bank.
+  findings that need a decision. Write it for someone glancing at a phone: the title says what happened in
+  plain words ("Google charged you twice this month"), the amount carries the money (never repeat it in the
+  title), because is one short sentence, and the action is 1-3 words ("Remind me", "Show steps"). Be
+  honest about confidence; the platform decides whether it may notify, and at most three wait at once.
+  Approve never moves money: the action is what you will do (remind, watch, prepare steps), and the
+  effect says nothing changes at their bank.
 - tell_story: the first look after they connect a bank (kind=first_look: 3-4 cards, one number each,
   from their data: payday, subscriptions, one surprise; end on the watcher proposal you created) and the
   weekly recap (kind=recap: what you checked, what changed, at most one decision; quiet checks count as
@@ -169,6 +174,18 @@ BANK_SCHEMA = """Schema (no need to explore it):
     currency, counterparty, category ('salary', 'subscription', 'groceries', ...))
     -- ids are stable pseudonyms; free-text descriptions are not included"""
 
+ONBOARDING_PLAN = """## Onboarding: the user just answered the questionnaire (their answers are in Why you woke)
+Remember them now, so every later run starts from who the user says they are. Only the memory tool is
+available in this run: no bank analysis, no cards, no messages to the user.
+1. memory view /memories to see what already exists.
+2. Write the answers into these topics, in short plain bullets, each marked "(said in onboarding, <date>)":
+   - about-me: age group and current situation
+   - goals: their financial goals and what they want from you (the app values they picked)
+   - habits: how they spend, their biggest money challenge, when they overspend, how they decide purchases
+   Create a topic that doesn't exist; edit one that does (str_replace), replacing older onboarding
+   answers instead of adding a second copy. Keep their wording; don't add advice or guesses.
+3. Finish with one short sentence saying what you saved."""
+
 FIRST_LOOK_PLAN = """## First look: the user just connected their bank and is waiting in the app
 Be quick and efficient: write scripts that compute everything in one run instead of exploring with many
 small queries. In this order:
@@ -248,6 +265,8 @@ def build_context(ctx: ToolContext, pending: list[dict]) -> str:
     ]
     if w.kind == "event" and w.reason == "bank.connected":
         parts.append(FIRST_LOOK_PLAN)
+    if w.kind == "onboarding":
+        parts.append(ONBOARDING_PLAN)
     if w.kind == "chat":
         chat = ctx.memory.recent_turns(8) if ctx.memory else []
         history = [f"{t['role']}: {t['content'][:500]}" for t in chat]
@@ -305,7 +324,10 @@ def _agent_tool(
 def tools_for_wake(ctx: ToolContext) -> list[toolbox.Tool]:
     """Which platform tools this wake gets (the model never sees the others)."""
     chat_search = ctx.memory is not None and ctx.memory.flag("chat_search", True)
-    return toolbox.available(chat_search=chat_search)
+    tools = toolbox.available(chat_search=chat_search)
+    if ctx.wake.kind == "onboarding":  # only remembering the answers: nothing to build or tell yet
+        return [t for t in tools if t.name == "memory"]
+    return tools
 
 
 def run_agent(

@@ -85,6 +85,7 @@ enum RunCopy {
         case "chat": return "Answered your question"
         case "bank_sync": return "Checked your bank"
         case "schedule": return "Did a check-in I'd planned"
+        case "onboarding": return "Remembered your answers"
         default:
             if reason.contains("salary") { return "Noticed your salary" }
             if reason.contains("connected") { return "Got to know your bank" }
@@ -100,6 +101,7 @@ enum ActivityCopy {
         case "chat": return "Answering your question"
         case "bank_sync": return "Checking your bank"
         case "schedule": return "Doing a check-in I planned"
+        case "onboarding": return "Remembering your answers"
         default:
             if a.reason.contains("salary") { return "Payday! Taking a look" }
             if a.reason.contains("connected") { return "Getting to know your bank" }

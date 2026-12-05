@@ -70,7 +70,7 @@ def patch_watcher(user_id: str, wid: str, body: WatcherPatch, c: Container = Dep
     if w is None:
         raise HTTPException(404, "no such watcher")
     if body.state == "active" and w.state == "preview":
-        raise HTTPException(409, "this watcher waits for its Keep it card")
+        raise HTTPException(409, "this watcher waits for its Turn on card")
     if body.state:
         w.state = body.state
     if body.frequency:
@@ -81,7 +81,7 @@ def patch_watcher(user_id: str, wid: str, body: WatcherPatch, c: Container = Dep
 @router.delete("/users/{user_id}/watchers/{wid}", status_code=204)
 def delete_watcher(user_id: str, wid: str, c: Container = Depends(container)) -> Response:
     loop.watchers(c).delete(user_id, wid)
-    for p in ProposalStore(c.state).all(user_id):  # its Keep it card goes too
+    for p in ProposalStore(c.state).all(user_id):  # its Turn on card goes too
         if p.watcher_id == wid and p.kind == "watcher" and p.status in ("open", "queued"):
             ProposalStore(c.state).decide(user_id, p.id, "not_now")
     return Response(status_code=204)
@@ -295,10 +295,14 @@ def callback(user_id: str, body: CallbackIn, c: Container = Depends(container)) 
     if not sess.get("approved"):
         raise HTTPException(409, "the bank has not approved this session")
     bank = bank_by_id(sess["bank"]) or {"id": sess["bank"], "name": sess["bank"]}
+    eb = bank_connect.enable_banking(c)
     try:
+        # A real bank's account list comes from the saved session (no balance calls), so the app
+        # leaves its "connecting" screen quickly; the sync reads balances right after.
+        listed = eb.listed_accounts(user_id) if eb else c.bank.accounts(user_id)
         accounts = [
             {"id": a.id, "name": a.name, "iban_last4": a.iban.replace(" ", "")[-4:], "currency": a.currency}
-            for a in c.bank.accounts(user_id)
+            for a in listed
         ]
     except (KeyError, httpx.HTTPError) as e:
         raise HTTPException(502, f"couldn't read the accounts: {e}") from e
@@ -413,7 +417,15 @@ def get_onboarding_profile(user_id: str, c: Container = Depends(container)) -> O
 def put_onboarding_profile(
     user_id: str, body: OnboardingProfileIn, c: Container = Depends(container)
 ) -> OnboardingProfile:
-    return OnboardingProfileStore(c.state).put(user_id, body)
+    store = OnboardingProfileStore(c.state)
+    before = store.get(user_id)
+    saved = store.put(user_id, body)
+    if before is None or OnboardingProfileIn.model_validate(before.model_dump()) != body:
+        # New or changed answers: Otis writes them into memory now, before the bank is even connected,
+        # so the first look and every later run already know the user's goals and habits.
+        answers = body.model_dump(mode="json")
+        c.queue.send(WakeMessage(user_id=user_id, kind="onboarding", reason="onboarding completed", payload=answers))
+    return saved
 
 
 @router.patch("/users/{user_id}/settings")

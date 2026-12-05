@@ -88,7 +88,9 @@ def test_watcher_waits_for_keep_it_then_runs_on_schedule_without_the_model(c, cl
     (w,) = client.get("/users/alice/watchers").json()
     assert w["state"] == "preview" and w["next_run_at"] is None and w["last_result"] == "finding"
     (p,) = client.get("/users/alice/proposals?status=open").json()
-    assert p["kind"] == "watcher" and p["watcher_id"] == "count-check" and p["action"] == "Keep it"
+    assert p["kind"] == "watcher" and p["watcher_id"] == "count-check" and p["action"] == "Turn on"
+    # The card shows what turning it on gets you: the script's first result.
+    assert p["preview"].endswith("payments, nothing odd")
     assert client.patch("/users/alice/watchers/count-check", json={"state": "active"}).status_code == 409
 
     decided = client.post(f"/users/alice/proposals/{p['id']}/decision", json={"decision": "approve"}).json()
@@ -152,6 +154,8 @@ def test_new_findings_wake_the_agent_once_and_it_proposes(c, client):
     opened = client.get("/users/alice/proposals?status=open").json()
     assert [x["title"] for x in opened] == ["Salary landed early"]
     assert opened[0]["evidence"] and opened[0]["status"] == "open"
+    # The amount comes with the currency of the payment behind it, so the app never guesses a symbol.
+    assert opened[0]["amount"] == 150 and opened[0]["currency"] == c.bank.accounts("alice")[0].currency
     inbox = client.get("/users/alice/inbox").json()
     assert any(i["data"].get("proposal_id") == opened[0]["id"] for i in inbox)  # high + soon -> notified
     finding_wakes = {_first_user(m) for m in llm.calls if "kind=finding" in _first_user(m)}
@@ -245,6 +249,30 @@ def test_propose_needs_real_receipts_and_is_not_for_chat(c, client):
     drain(c)
     results = [m.content for m in llm.calls[-1] if m.role == "tool"]
     assert any("needs evidence" in r for r in results) and any("unknown transaction ids" in r for r in results)
+
+    # A button label too long for a phone button goes back to the model instead of being cut off in the app.
+    wordy = with_llm(
+        c,
+        ScriptedModel(
+            steps=[
+                call(
+                    "propose",
+                    title="x",
+                    because="y",
+                    action="Remind me to check it again",
+                    effect="e",
+                    kind="question",
+                    dedupe_key="k4",
+                ),
+                answer("done"),
+            ]
+        ),
+    )
+    client.post("/dev/users/alice/salary", json={"amount": 3000})
+    drain(c)
+    sent_back = [m.content for m in wordy.calls[-1] if m.role != "user"]
+    assert any("18" in r and "action" in r for r in sent_back), sent_back
+    assert not any(p["action"].startswith("Remind me to") for p in client.get("/users/alice/proposals").json())
 
     chat = with_llm(
         c,
@@ -391,6 +419,52 @@ def test_onboarding_profile_is_saved_once_and_validated(c, client):
         "app_values": ["Find ways to save money", "Track subscriptions", "Investment guidance", "More"],
     }
     assert client.put("/users/alice/onboarding-profile", json=invalid).status_code == 422
+
+
+def test_finishing_onboarding_wakes_otis_to_remember_the_answers(c, client):
+    profile = {
+        "age_group": "25-34",
+        "current_situation": "Early Career Professional",
+        "spending_habits": "I try to budget but often exceed it",
+        "biggest_challenge": "Saving money",
+        "financial_goals": ["Build an emergency fund"],
+        "overspending_triggers": ["Online shopping"],
+        "purchase_decisions": "I research before buying",
+        "app_values": ["Find ways to save money"],
+    }
+    llm = with_llm(
+        c,
+        ScriptedModel(
+            steps=[
+                call("memory", command="view", path="/memories"),
+                call(
+                    "memory",
+                    command="create",
+                    path="/memories/goals.md",
+                    description="What the user wants to reach",
+                    file_text="- Build an emergency fund (said in onboarding, 5 Dec 2026)",
+                ),
+                answer("Saved your goals."),
+            ]
+        ),
+    )
+    assert client.put("/users/alice/onboarding-profile", json=profile).status_code == 200
+    ran = drain(c)
+    assert [(m.kind, o.status) for m, o in ran] == [("onboarding", "done")]
+    assert ran[0][0].payload["financial_goals"] == ["Build an emergency fund"]
+    # Only the memory tool, the plan and the answers; and the run may write the user's topics.
+    assert set(llm.tools[0]) == {"memory"}
+    context = next(m.content for m in llm.calls[0] if m.role == "user")
+    assert "Onboarding: the user just answered" in context and "Build an emergency fund" in context
+    assert [t["path"] for t in client.get("/users/alice/memory").json()["topics"]] == ["/memories/goals.md"]
+
+    # The same answers again: nothing new to remember, so no wake. Changed answers wake Otis again.
+    assert client.put("/users/alice/onboarding-profile", json=profile).status_code == 200
+    assert drain(c) == []
+    changed = {**profile, "financial_goals": ["Save for a home"]}
+    with_llm(c, ScriptedModel(steps=[answer("Updated.")]))
+    assert client.put("/users/alice/onboarding-profile", json=changed).status_code == 200
+    assert [m.kind for m, _ in drain(c)] == ["onboarding"]
 
 
 def test_onboarding_profile_is_removed_by_dev_reset(client):
