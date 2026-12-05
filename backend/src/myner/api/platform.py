@@ -5,10 +5,11 @@ from __future__ import annotations
 import html
 from datetime import date, timedelta
 from typing import Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from myner.api.deps import container
 from myner.container import Container
@@ -28,6 +29,7 @@ from myner.core.product import (
     mood,
 )
 from myner.core.proposals import Conflict, ProposalStore
+from myner.core.reminders import ReminderStore
 from myner.devclock import enqueue_sync
 from myner.models import WakeMessage, utcnow
 
@@ -310,6 +312,18 @@ class SettingsPatch(BaseModel):
     paused: bool | None = None
     lock_screen_amounts: bool | None = None
     tone: Literal["warm", "direct"] | None = None
+    timezone: str | None = None
+
+    @field_validator("timezone")
+    @classmethod
+    def _zone(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        try:
+            ZoneInfo(v)
+        except (ZoneInfoNotFoundError, ValueError) as e:
+            raise ValueError(f"unknown timezone {v!r}") from e
+        return v
 
 
 @router.get("/users/{user_id}/settings")
@@ -324,6 +338,22 @@ def patch_settings(user_id: str, body: SettingsPatch, c: Container = Depends(con
     if after.frequency != before.frequency and SourceStore(c.state).list(user_id):
         loop.schedule_recap(c, user_id)
     return after
+
+
+# ---------- reminders ----------
+
+
+@router.get("/users/{user_id}/reminders")
+def list_reminders(user_id: str, c: Container = Depends(container)) -> list[dict]:
+    """Scheduled reminders, soonest first. The app schedules each as a local notification."""
+    return [r.public() for r in ReminderStore(c.state).upcoming(user_id)]
+
+
+@router.delete("/users/{user_id}/reminders/{rid}", status_code=204)
+def cancel_reminder(user_id: str, rid: str, c: Container = Depends(container)) -> Response:
+    if ReminderStore(c.state).cancel(user_id, rid) is None:
+        raise HTTPException(404, "no such reminder")
+    return Response(status_code=204)
 
 
 # ---------- dev ----------

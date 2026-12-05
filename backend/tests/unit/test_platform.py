@@ -359,6 +359,7 @@ def test_settings_and_reset(c, client):
         "paused": False,
         "lock_screen_amounts": False,
         "tone": "direct",
+        "timezone": "UTC",
     }
     connect_with_watcher(c)
     assert client.get("/users/alice/watchers").json()

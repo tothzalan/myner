@@ -34,6 +34,8 @@ class UserSettings(BaseModel):
     paused: bool = False
     lock_screen_amounts: bool = False
     tone: Literal["warm", "direct"] = "warm"
+    # IANA name sent by the app (TimeZone.current), so reminder times are the user's wall-clock times.
+    timezone: str = "UTC"
 
 
 class SettingsStore:

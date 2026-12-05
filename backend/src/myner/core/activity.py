@@ -23,13 +23,14 @@ TTL_S = 86_400
 
 TOOL_LABELS = {
     "notify_user": "Writing you a note",
-    "schedule_wakeup": "Setting myself a reminder",
+    "schedule_wakeup": "Planning to check back later",
     "save_dashboard": "Drawing a chart",
     "search_chats": "Looking back at what we talked about",
     "recent_chats": "Looking back at what we talked about",
     "watch": "Setting up something to watch for you",
     "propose": "Writing you a suggestion",
     "tell_story": "Putting together what I found",
+    "remind": "Setting a reminder on your phone",
 }
 
 

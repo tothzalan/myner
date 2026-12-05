@@ -1,4 +1,4 @@
-# Otis platform API (watchers, proposals, glance, sources, settings, stories)
+# Otis platform API (watchers, proposals, glance, sources, settings, stories, reminders)
 
 The contract between the backend platform and the iOS app for the "Glance, Tap, Done" concept.
 The agent composes (it decides what to watch, writes the scripts, words the proposals); the platform
@@ -177,13 +177,48 @@ What the widget and the top of Home show. Never needs a model at read time.
   "frequency": "weekly",           // "urgent" | "weekly" | "few" | "daily"
   "paused": false,
   "lock_screen_amounts": false,
-  "tone": "warm"                   // "warm" | "direct"
+  "tone": "warm",                  // "warm" | "direct"
+  "timezone": "Europe/Budapest"    // IANA name; the app sends TimeZone.current at launch. Default "UTC"
 }
 ```
 
 - `GET /users/{id}/settings`, `PATCH /users/{id}/settings` (any subset) → `Settings`
 - `paused`: the worker skips every wake for this user except chat; watchers keep their schedule but
-  do not run; the widget shows a sleeping Otis.
+  do not run; the widget shows a sleeping Otis. Reminders still fire (see below).
+- `timezone`: unknown names are refused with 422. Reminder times and the agent's "Now" use it.
+
+## Reminders
+
+A reminder is a dated note the phone delivers by itself. When the user asks to be told something at a
+time and nothing needs checking then ("remind me on the 18th to cancel Netflix"), the agent calls its
+`remind` tool instead of waking itself later. The app lists reminders and schedules each as a local
+notification (`UNCalendarNotificationTrigger`), so it fires on time even when the phone is offline or the
+backend is down, costs no model run and is not counted against the notification budget.
+
+```json
+{
+  "id": "01JF...",
+  "title": "Cancel Netflix today",     // ≤ 60 chars, the notification title
+  "body": "It renews tomorrow.",       // ≤ 180 chars
+  "fire_at": "2026-12-17T09:00:00+01:00",
+  "timezone": "Europe/Budapest",       // the zone it was set in
+  "because": "You asked me in chat.",
+  "watcher_id": null,
+  "status": "scheduled",
+  "created_at": "2026-12-05T10:12:00+00:00"
+}
+```
+
+- `GET /users/{id}/reminders` → `[Reminder]`, scheduled ones soonest first, including ones that fired
+  in the last two days. The app treats this list as the truth: it adds local notifications for new
+  ones and removes pending ones that are no longer listed.
+- `DELETE /users/{id}/reminders/{rid}` → 204 (404 if unknown). Cancels it; the app removes the
+  pending notification.
+- Limits: 1-5 per tool call, at most 20 upcoming, between 1 minute and a year ahead.
+- Which tool keeps which promise: `remind` for a time with nothing to check, `watch` for checks on the
+  user's data, `schedule_wakeup` only when the agent itself must do work later.
+- Decision: reminders fire even while Otis is paused, because the user asked for them explicitly.
+  Cancelling one is the way to stop it.
 
 ## Dev
 

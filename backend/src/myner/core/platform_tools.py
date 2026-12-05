@@ -1,4 +1,5 @@
-"""Agent tools for the product loop: watch (keep a promise), propose (ask the user once), tell_story.
+"""Agent tools for the product loop: watch (keep a promise), propose (ask the user once), tell_story,
+remind (a dated note the phone delivers by itself).
 
 The agent decides what to watch, writes the script and words the proposal. These tools check what it
 wrote (a watcher script must run and follow the output contract; a proposal must carry its reason and
@@ -16,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from myner.core.product import SettingsStore, Story, StoryCard, StoryLine, StoryStore
 from myner.core.proposals import Conflict, Proposal, ProposalStore, notify_proposal
+from myner.core.reminders import Reminder, ReminderStore, parse_local, user_zone
 from myner.core.tools import ToolContext, ToolError
 from myner.core.watchers import (
     EVENTS,
@@ -324,3 +326,64 @@ def tell_story(ctx: ToolContext, a: StoryArgs) -> dict[str, Any]:
         )
         notified = decision.sent
     return {"story": story.id, "cards": len(cards), "notified": notified}
+
+
+# ---------- remind ----------
+
+
+class ReminderIn(BaseModel):
+    at: str = Field(description="The user's local time, 'YYYY-MM-DD HH:MM' (their timezone is in your context)")
+    title: str = Field(description="Lock-screen title, e.g. 'Cancel Netflix today'", max_length=60)
+    body: str = Field(
+        description="One line, e.g. 'Your plan renews tomorrow. Settings › Membership › Cancel.'", max_length=180
+    )
+
+
+class RemindArgs(BaseModel):
+    command: Literal["create", "list", "cancel"]
+    reminders: list[ReminderIn] = Field(
+        default_factory=list, description="create: 1-5 reminders (several dates for one promise is fine)"
+    )
+    because: str = Field("", description="create: why, in the user's words, e.g. 'you asked on 3 Dec'", max_length=160)
+    watcher_id: str | None = Field(None, description="create: the watcher this belongs to, if any")
+    id: str | None = Field(None, description="cancel: the reminder id")
+
+
+def _local(r: Reminder) -> str:
+    return r.when.strftime("%a %d %b %Y %H:%M")
+
+
+def remind(ctx: ToolContext, a: RemindArgs) -> dict[str, Any]:
+    store = ReminderStore(ctx.state)
+    if a.command == "list":
+        return {"reminders": [{"id": r.id, "at": _local(r), "title": r.title} for r in store.active(ctx.user_id)]}
+    if a.command == "cancel":
+        if not a.id or store.cancel(ctx.user_id, a.id) is None:
+            raise ToolError(f"no reminder {a.id!r}; use command=list")
+        return {"cancelled": a.id}
+    if not a.reminders:
+        raise ToolError("create needs at least one reminder")
+    zone = user_zone(ctx.state, ctx.user_id)
+    items = []
+    for r in a.reminders:
+        when = parse_local(r.at, zone)
+        items.append(
+            Reminder(
+                title=ctx.pseudo.unmask(r.title)[:60],
+                body=ctx.pseudo.unmask(r.body)[:180],
+                fire_at=when.isoformat(),
+                timezone=zone.key,
+                because=ctx.pseudo.unmask(a.because)[:160],
+                watcher_id=a.watcher_id,
+                wake_id=ctx.wake.id,
+            )
+        )
+    try:
+        created = store.add(ctx.user_id, items)
+    except ValueError as e:
+        raise ToolError(str(e)) from e
+    return {
+        "created": [{"id": r.id, "at": _local(r), "title": r.title} for r in created],
+        "timezone": zone.key,
+        "delivery": "the user's phone shows these at those times, even offline; you are not woken",
+    }

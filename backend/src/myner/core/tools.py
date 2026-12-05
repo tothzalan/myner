@@ -399,7 +399,8 @@ TOOLS: dict[str, Tool] = {
         ),
         Tool(
             "schedule_wakeup",
-            "Wake yourself up later (one-shot). For recurring work, schedule the next wake-up each time you run.",
+            "Wake yourself up later (one-shot) to do work then: re-check data, follow up on a decision. "
+            "Not for reminders (use remind) and not for repeated checks (use watch).",
             ScheduleArgs,
             schedule_wakeup,
         ),
@@ -467,6 +468,15 @@ TOOLS.update(
                 "connect a bank, or the weekly recap. It may end on one proposal (give its id).",
                 _pt.StoryArgs,
                 _pt.tell_story,
+            ),
+            Tool(
+                "remind",
+                "Set a reminder the user's phone shows at a date and time, even offline, without waking "
+                "you: for anything that needs no check at the time ('remind me on the 18th to cancel "
+                "Netflix'). Times are the user's local time. Several dates at once are fine. Commands: "
+                "create, list, cancel. Only promise the dates it returns.",
+                _pt.RemindArgs,
+                _pt.remind,
             ),
         ]
     }
