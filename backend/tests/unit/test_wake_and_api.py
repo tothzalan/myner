@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from myner.api import app as api
+from myner.core import activity
 from myner.core.machine import home_key
 from myner.core.memory import Memory
 from myner.core.wake import WakeHandler
@@ -82,6 +83,23 @@ def test_all_providers_down_requeues_with_backoff(c):
     assert WakeHandler(c).handle(msg).status == "requeued"
     assert c.queue.pending() == 1
     assert c.state.get(f"wake#{msg.id}", "claim") is None  # released, so the retry can run
+    (act,) = activity.recent(c.state, "bob")
+    assert act["phase"] == "waiting"
+
+
+def test_tool_labels_hide_arguments():
+    assert (
+        activity.tool_label("shell", '{"command": "sqlite3 readonly/bank.db \'select 1\'"}')
+        == "Reading your transactions"
+    )
+    assert activity.tool_label("shell", '{"command": "python tools/salary.py"}') == "Using one of my helpers"
+    assert activity.tool_label("edit_file", '{"command": "create", "path": "tools/x.py"}') == "Building a helper"
+    assert activity.tool_label("memory", '{"command": "create", "path": "/memories/goals.md"}') == (
+        "Remembering something about you"
+    )
+    assert activity.tool_label("memory", '{"command": "view"}') == "Checking what I know about you"
+    assert activity.tool_label("shell", "not json") == "Crunching the numbers"
+    assert activity.tool_label("mystery") == "Working on it"
 
 
 def test_api_chat_roundtrip(c):
@@ -102,6 +120,16 @@ def test_api_chat_roundtrip(c):
         fb = client.post(f"/users/alice/inbox/{items[0]['id']}/feedback", json={"action": "opened"})
         assert fb.json()["status"] == "opened"
         assert client.get("/users/alice/chats").json()[-1]["content"] == "About 300 a month."
+
+        acts = client.get("/users/alice/activity").json()
+        chat_act = acts[0]
+        assert chat_act["kind"] == "chat" and chat_act["phase"] == "done"
+        assert chat_act["message_id"] == r.json()["message_id"]
+        assert [(s["label"], s["status"]) for s in chat_act["steps"]] == [
+            ("Looking back at what we talked about", "done")
+        ]
+        sync_act = next(a for a in acts if a["kind"] == "bank_sync")
+        assert sync_act["phase"] == "done" and sync_act["steps"][0]["label"] == "Checking your bank"
     finally:
         api.app.dependency_overrides.clear()
 

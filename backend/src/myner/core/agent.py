@@ -23,6 +23,7 @@ from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 
 from myner.core import tools as toolbox
+from myner.core.activity import Activity, tool_label
 from myner.core.machine import saved_tools
 from myner.core.tools import ToolContext
 from myner.llm.router import AllProvidersDown, ProviderDown, provider_of
@@ -155,7 +156,9 @@ class RepeatGuard:
         return self.seen[key] <= self.max_repeats
 
 
-def _agent_tool(spec: toolbox.Tool, guard: RepeatGuard, calls: list[dict]) -> Tool[ToolContext]:
+def _agent_tool(
+    spec: toolbox.Tool, guard: RepeatGuard, calls: list[dict], activity: Activity | None = None
+) -> Tool[ToolContext]:
     """Expose one platform tool to Pydantic AI. Our toolbox validates, unmasks, runs and masks, as before."""
 
     async def call(run: RunContext[ToolContext], **args: Any) -> str:
@@ -163,7 +166,11 @@ def _agent_tool(spec: toolbox.Tool, guard: RepeatGuard, calls: list[dict]) -> To
             output, is_error = json.dumps({"error": "same call repeated too often; change approach"}), True
         else:
             started = time.monotonic()
-            output, is_error = toolbox.execute(run.deps, spec.name, json.dumps(args, default=str))
+            raw = json.dumps(args, default=str)
+            step = activity.step_started(tool_label(spec.name, raw), spec.name) if activity else -1
+            output, is_error = toolbox.execute(run.deps, spec.name, raw)
+            if activity:
+                activity.step_finished(step, error=is_error)
             log.info("tool %s %s in %.2fs", spec.name, "error" if is_error else "ok", time.monotonic() - started)
         calls.append({"name": spec.name, "error": is_error})
         return output
@@ -187,6 +194,7 @@ def run_agent(
     deadline_s: float,
     max_repeats: int,
     pending: list[dict] | None = None,
+    activity: Activity | None = None,
 ) -> RunResult:
     """Run one wake's agent. Raises AllProvidersDown when no LLM provider answers."""
     result = RunResult(text="", turns=0, stopped="answer")
@@ -195,7 +203,7 @@ def run_agent(
         model,
         deps_type=ToolContext,
         instructions=SYSTEM_PROMPT,
-        tools=[_agent_tool(t, guard, result.tool_calls) for t in tools_for_wake(ctx)],
+        tools=[_agent_tool(t, guard, result.tool_calls, activity) for t in tools_for_wake(ctx)],
         retries=3,  # malformed tool arguments go back to the model this many times
     )
     messages: list[ModelMessage] = []
@@ -208,8 +216,9 @@ def run_agent(
             timeout=deadline_s,
         ) as run:
             try:
-                async for _ in run:
-                    pass
+                async for node in run:
+                    if activity and Agent.is_model_request_node(node):
+                        activity.set_phase("thinking")
             finally:
                 messages.extend(run.all_messages())
                 u = run.usage

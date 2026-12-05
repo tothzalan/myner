@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 
 from myner.bank.broker import events_for
 from myner.container import Container
+from myner.core.activity import Activity
 from myner.core.agent import run_agent
 from myner.core.agent_db import Checkout
 from myner.core.machine import MachineTooBig, UserMachine, readonly_copy
@@ -90,14 +91,22 @@ class WakeHandler:
         return outcome
 
     def _bank_sync(self, msg: WakeMessage) -> Outcome:
+        act = Activity(self.c.state, msg)
+        step = act.step_started("Checking your bank")
         co = self.c.agent_dbs.checkout(msg.user_id)
         try:
             with co.connect() as conn:
                 result = self.c.broker.sync(msg.user_id, conn)
             conn.close()
             self.c.agent_dbs.commit(co)
+        except BaseException:
+            act.finish("failed", "Couldn't reach your bank")
+            raise
         finally:
             self.c.agent_dbs.release(co)
+        act.step_finished(step)
+        n = len(result.new)
+        act.finish("done", f"{n} new transaction{'s' if n != 1 else ''}" if n else "Nothing new")
         for detail_type, detail in events_for(msg.user_id, result):
             self.c.bus.publish("myner.bank", detail_type, detail)
         return Outcome("done", f"{len(result.new)} new transactions")
@@ -121,6 +130,22 @@ class WakeHandler:
         return Policy(wake_id=msg.id, notes_only=msg.kind != "chat")
 
     def _agent(self, msg: WakeMessage) -> Outcome:
+        act = Activity(self.c.state, msg)
+        act.set_phase("starting")
+        try:
+            outcome = self._agent_run(msg, act)
+        except BaseException:
+            act.finish("failed", "Something went wrong; I'll try again")
+            raise
+        if outcome.status == "requeued":
+            act.finish("waiting", "My AI helpers are busy. I'll retry shortly")
+        elif outcome.status == "gave_up":
+            act.finish("failed", "I couldn't reach my AI helpers")
+        else:
+            act.finish("done")
+        return outcome
+
+    def _agent_run(self, msg: WakeMessage, act: Activity) -> Outcome:
         s = self.c.settings
         co = self.c.agent_dbs.checkout(msg.user_id)
         mco = self.c.memory_dbs.checkout(msg.user_id)
@@ -160,6 +185,7 @@ class WakeHandler:
                     deadline_s=s.run_timeout_s,
                     max_repeats=s.max_tool_repeats,
                     pending=pending,
+                    activity=act,
                 )
             except AllProvidersDown as e:
                 return self._requeue(msg, str(e))
