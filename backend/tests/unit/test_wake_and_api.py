@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from myner.api import app as api
+from myner.core.memory import Memory
 from myner.core.wake import WakeHandler
 from myner.devclock import fire
 from myner.llm.types import ProviderError
@@ -23,7 +24,14 @@ def drain(c) -> list:
 def test_bank_connect_wakes_agent_which_remembers_notifies_and_schedules(c):
     llm = ScriptedProvider(
         steps=[
-            call("sql", query="INSERT INTO memory(key, value) VALUES ('salary_day', '10')"),
+            call("memory", command="create", path="/memories/about-me.md", description="x", file_text="- y"),
+            call(
+                "memory",
+                command="create",
+                path="/memories/agent-notes/next.md",
+                description="What to check next",
+                file_text="- Salary arrives around the 10th",
+            ),
             call("notify_user", template="insight", title="Welcome", body="I found 4 subscriptions.", dedupe_key="w1"),
             call("schedule_wakeup", at="2099-01-01T00:00:00+00:00", reason="x"),  # too far: error back to model
             call("schedule_wakeup", at=_tomorrow(), reason="monthly subscription audit", note="run sub_audit"),
@@ -41,7 +49,11 @@ def test_bank_connect_wakes_agent_which_remembers_notifies_and_schedules(c):
 
     co = c.agent_dbs.checkout("alice")
     conn = co.connect()
-    assert conn.execute("SELECT value FROM memory WHERE key='salary_day'").fetchone()[0] == "10"
+    mco = c.memory_dbs.checkout("alice")
+    mem = Memory(mco.connect())
+    assert mem.get("/memories/about-me.md") is None  # background runs can't write user topics
+    assert "10th" in mem.get("/memories/agent-notes/next.md")["content"]
+    assert "agent-notes" in llm.calls[1][-1].content or "background" in llm.calls[1][-1].content
     assert conn.execute("SELECT count(*) FROM runs").fetchone()[0] == 1
     assert [i.title for i in c.inbox.list("alice")] == ["Welcome"]
     assert len(c.state.query("user#alice", "sched#")) == 1
@@ -91,7 +103,7 @@ def test_api_chat_roundtrip(c):
         assert items[0]["kind"] == "chat_reply" and items[0]["body"] == "About 300 a month."
         fb = client.post(f"/users/alice/inbox/{items[0]['id']}/feedback", json={"action": "opened"})
         assert fb.json()["status"] == "opened"
-        assert client.get("/dev/users/alice/agent-db/chat").json()[-1]["content"] == "About 300 a month."
+        assert client.get("/users/alice/chats").json()[-1]["content"] == "About 300 a month."
     finally:
         api.app.dependency_overrides.clear()
 

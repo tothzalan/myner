@@ -65,7 +65,8 @@ def test_run_code_sees_db_and_returns_files(ctx):
         "import sqlite3, json, os\n"
         "con = sqlite3.connect(DB_PATH)\n"
         "n = con.execute('select count(*) from bank_transactions').fetchone()[0]\n"
-        "con.execute(\"insert into memory(key, value) values ('txn_count', ?)\", (str(n),)); con.commit()\n"
+        "con.execute('create table notes(key, value)')\n"
+        "con.execute(\"insert into notes(key, value) values ('txn_count', ?)\", (str(n),)); con.commit()\n"
         "spec = {'$schema': 'https://vega.github.io/schema/vega-lite/v5.json', 'data': {'values': [{'n': n}]},"
         " 'mark': 'bar', 'encoding': {'y': {'field': 'n', 'type': 'quantitative'}}}\n"
         "open(os.path.join(OUT_DIR, 'chart.json'), 'w').write(json.dumps(spec))\n"
@@ -73,7 +74,7 @@ def test_run_code_sees_db_and_returns_files(ctx):
     )
     res, err = run(ctx, "run_code", code=code)
     assert not err and res["exit_code"] == 0 and res["db_changed"] and "chart.json" in res["files"]
-    mem = ctx.checkout.connect().execute("select value from memory where key='txn_count'").fetchone()[0]
+    mem = ctx.checkout.connect().execute("select value from notes where key='txn_count'").fetchone()[0]
     assert mem == res["stdout"].strip()
 
     saved, err = run(ctx, "save_dashboard", name="txn-count", title="Transactions", from_file="chart.json")

@@ -1,4 +1,4 @@
-"""The six platform tools. Everything else the agent builds itself, in its sandbox and its agent.db.
+"""The platform tools. Everything else the agent builds itself, in its sandbox and its agent.db.
 
 The worker binds every call to the user being served (ToolContext); the model never passes a user id.
 Arguments arrive pseudonymised and are unmasked here; results are masked before they go back.
@@ -12,13 +12,14 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from myner.config import Settings
 from myner.core.agent_db import Checkout
 from myner.core.inbox import TEMPLATES, NotificationGate
+from myner.core.memory import Memory, MemoryRefused, Policy
 from myner.llm.openai_compat import parse_arguments
 from myner.llm.pseudonymise import Pseudonymiser
 from myner.llm.types import ToolSpec
@@ -44,6 +45,8 @@ class ToolContext:
     blobs: BlobStore
     gate: NotificationGate
     pseudo: Pseudonymiser
+    memory: Memory | None = None  # memory.db, opened for this run
+    policy: Policy = field(default_factory=Policy)
     files: dict[str, bytes] = field(default_factory=dict)  # from the last run_code calls, for save_dashboard
     db_dirty: bool = False
     notified: list[str] = field(default_factory=list)
@@ -99,6 +102,30 @@ class SaveDashboardArgs(BaseModel):
     title: str = Field(max_length=100)
     spec: dict[str, Any] | None = Field(None, description="Vega-Lite JSON spec with inline data")
     from_file: str | None = Field(None, description="Instead of spec: a .json file your run_code wrote to OUT_DIR")
+
+
+class MemoryArgs(BaseModel):
+    command: Literal["view", "create", "str_replace", "insert", "delete", "rename"]
+    path: str = Field("/memories", description="e.g. /memories/goals.md; /memories lists every topic")
+    description: str | None = Field(
+        None, description="create: one line saying what the topic holds (shown in the index)"
+    )
+    file_text: str | None = Field(None, description="create: the topic's statements, as short Markdown bullets")
+    old_str: str | None = Field(None, description="str_replace: exact text to replace; must occur once")
+    new_str: str | None = Field(None, description="str_replace: replacement text (empty deletes old_str)")
+    insert_line: int | None = Field(None, description="insert: line number to insert after (0 = top)")
+    insert_text: str | None = Field(None, description="insert: text to insert")
+    new_path: str | None = Field(None, description="rename: the topic's new path")
+    view_range: list[int] | None = Field(None, description="view: [first_line, last_line], -1 for the end")
+
+
+class SearchChatsArgs(BaseModel):
+    query: str = Field(description="Keywords, e.g. 'car loan october'; any word may match")
+    limit: int = Field(8, ge=1, le=20)
+
+
+class RecentChatsArgs(BaseModel):
+    limit: int = Field(20, ge=1, le=50, description="How many of the latest chat turns")
 
 
 # ---------- implementations ----------
@@ -286,6 +313,60 @@ def save_dashboard(ctx: ToolContext, a: SaveDashboardArgs) -> dict[str, Any]:
     return {"saved": a.name, "bytes": len(spec_text)}
 
 
+def _need(value: Any, name: str, command: str) -> Any:
+    if value is None:
+        raise ToolError(f"{command} needs {name}")
+    return value
+
+
+def memory(ctx: ToolContext, a: MemoryArgs) -> dict[str, Any]:
+    mem = ctx.memory
+    if mem is None:
+        raise ToolError("memory is not available in this run")
+    try:
+        if a.command == "view":
+            return {"result": mem.view(a.path, a.view_range)}
+        if a.command == "create":
+            out = mem.create(
+                a.path,
+                _need(a.description, "description", "create"),
+                _need(a.file_text, "file_text", "create"),
+                ctx.policy,
+            )
+        elif a.command == "str_replace":
+            out = mem.str_replace(a.path, _need(a.old_str, "old_str", "str_replace"), a.new_str or "", ctx.policy)
+        elif a.command == "insert":
+            out = mem.insert(
+                a.path,
+                _need(a.insert_line, "insert_line", "insert"),
+                _need(a.insert_text, "insert_text", "insert"),
+                ctx.policy,
+            )
+        elif a.command == "delete":
+            out = mem.delete(a.path, ctx.policy)
+        else:
+            out = mem.rename(a.path, _need(a.new_path, "new_path", "rename"), ctx.policy)
+    except MemoryRefused as e:
+        raise ToolError(str(e)) from e
+    return {"result": out}
+
+
+def _turns(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{"at": r["at"], "role": r["role"], "text": r["content"][:600]} for r in rows]
+
+
+def search_chats(ctx: ToolContext, a: SearchChatsArgs) -> dict[str, Any]:
+    if ctx.memory is None:
+        raise ToolError("chat history is not available in this run")
+    return {"matches": _turns(ctx.memory.search_turns(a.query, a.limit))}
+
+
+def recent_chats(ctx: ToolContext, a: RecentChatsArgs) -> dict[str, Any]:
+    if ctx.memory is None:
+        raise ToolError("chat history is not available in this run")
+    return {"turns": _turns(ctx.memory.recent_turns(a.limit))}
+
+
 # ---------- registry ----------
 
 
@@ -345,12 +426,34 @@ TOOLS: dict[str, Tool] = {
             SaveDashboardArgs,
             save_dashboard,
         ),
+        Tool(
+            "memory",
+            "Your long-term memory about the user: topic files under /memories, which you read and keep "
+            "current during conversations. Commands: view (a topic, or /memories for the index), create "
+            "(path, description, file_text), str_replace (path, old_str, new_str), insert (path, insert_line, "
+            "insert_text), delete (path), rename (path, new_path). Every write is checked; a refusal says why.",
+            MemoryArgs,
+            memory,
+        ),
+        Tool(
+            "search_chats",
+            "Search past conversations with the user by keywords (for things said before that are not in memory).",
+            SearchChatsArgs,
+            search_chats,
+        ),
+        Tool(
+            "recent_chats",
+            "The latest turns of your conversations with the user, oldest first.",
+            RecentChatsArgs,
+            recent_chats,
+        ),
     ]
 }
+CHAT_SEARCH_TOOLS = {"search_chats", "recent_chats"}
 
 
-def specs() -> list[ToolSpec]:
-    return [t.spec() for t in TOOLS.values()]
+def specs(*, chat_search: bool = True) -> list[ToolSpec]:
+    return [t.spec() for t in TOOLS.values() if chat_search or t.name not in CHAT_SEARCH_TOOLS]
 
 
 def execute(ctx: ToolContext, name: str, raw_args: str) -> tuple[str, bool]:

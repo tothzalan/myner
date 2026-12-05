@@ -15,6 +15,7 @@ import pytest
 
 from myner.config import Settings
 from myner.container import build
+from myner.core.memory import Memory
 from myner.core.wake import WakeHandler
 from myner.models import WakeMessage, new_id
 from myner.ports import ConflictError
@@ -110,7 +111,13 @@ def test_full_wake_on_emulator_with_scripted_llm(c):
         drain(c, want=100, timeout=1)
         llm = ScriptedProvider(
             steps=[
-                call("sql", query="INSERT INTO memory(key, value) VALUES ('goal', 'emergency fund')"),
+                call(
+                    "memory",
+                    command="create",
+                    path="/memories/agent-notes/plan.md",
+                    description="Plan",
+                    file_text="- emergency fund",
+                ),
                 call("notify_user", template="insight", title="Hello", body="All set up.", dedupe_key="it"),
                 answer("done"),
             ]
@@ -121,9 +128,9 @@ def test_full_wake_on_emulator_with_scripted_llm(c):
         (event,) = drain(c, want=1)
         assert event.reason == "bank.connected"
         assert handler.handle(event).status == "done"
-        co = c.agent_dbs.checkout(user)
-        assert co.connect().execute("select value from memory where key='goal'").fetchone()[0] == "emergency fund"
-        c.agent_dbs.release(co)
+        co = c.memory_dbs.checkout(user)
+        assert Memory(co.connect()).get("/memories/agent-notes/plan.md")["content"] == "- emergency fund"
+        c.memory_dbs.release(co)
         assert [i.title for i in c.inbox.list(user)] == ["Hello"]
     finally:
         (fixtures / f"{user}.json").unlink()

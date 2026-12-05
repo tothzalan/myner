@@ -18,6 +18,7 @@ import json
 from datetime import UTC, date, datetime
 
 from myner.container import Container, get_container
+from myner.core.memory import Memory
 from myner.models import Transaction, WakeMessage, new_id
 
 
@@ -93,6 +94,8 @@ def main() -> None:
     ch = sub.add_parser("chat")
     ch.add_argument("user")
     ch.add_argument("message")
+    ch.add_argument("--incognito", action="store_true")
+    sub.add_parser("memory").add_argument("user")
     sub.add_parser("llm-check")
     a = p.parse_args()
     c = get_container()
@@ -110,9 +113,21 @@ def main() -> None:
         print(inject_salary(c, a.user, a.amount).model_dump_json())
         print(enqueue_sync(c, a.user).id)
     elif a.cmd == "chat":
-        msg = WakeMessage(user_id=a.user, kind="chat", reason="user message", payload={"message": a.message})
+        payload = {"message": a.message, **({"incognito": True} if a.incognito else {})}
+        msg = WakeMessage(user_id=a.user, kind="chat", reason="user message", payload=payload)
         c.queue.send(msg)
         print(msg.id)
+    elif a.cmd == "memory":
+        from myner.api.memory import read
+
+        def show(m: Memory) -> None:
+            print(f"settings: {json.dumps(m.settings())}\n")
+            for t in m.topics():
+                row = m.get(t["path"])
+                print(f"{t['path']}  ({t['description']}; {t['updated_at']})\n{row['content']}\n")
+            print(f"{len(m.recent_turns(10_000))} chat turns")
+
+        read(c, a.user, show)
 
 
 if __name__ == "__main__":

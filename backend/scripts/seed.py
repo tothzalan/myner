@@ -16,6 +16,7 @@ import sys
 
 import boto3
 
+from myner.api import memory as memory_routes
 from myner.config import Settings
 from myner.container import build
 
@@ -132,6 +133,9 @@ def seed_users(s: Settings, *, connect: bool) -> list[tuple[str, str]]:
             c.agent_dbs.commit(co)
         finally:
             c.agent_dbs.release(co)
+        name = c.bank.display_name(user)
+        if name:  # the pseudonymiser masks it before any text reaches an LLM
+            memory_routes.write(c, user, lambda m, n=name: m.set_setting("display_name", n))
         log.append((f"user {user}", f"{len(result.new)} new transactions"))
         if connect:
             c.bus.publish("myner.bank", "bank.connected", {"user_id": user, "transactions": len(result.new)})

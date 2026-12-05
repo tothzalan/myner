@@ -1,7 +1,8 @@
 # myner backend: agent runtime
 
-An always-on personal finance agent. Each user gets an agent with its own SQLite database (memory,
-workspace and tool shelf) and its own code sandbox, plus six platform tools. The platform keeps the
+An always-on personal finance agent. Each user gets an agent with two SQLite databases (`agent.db`:
+workspace and tool shelf; `memory.db`: what it remembers about the user) and its own code sandbox, plus
+nine platform tools. The platform keeps the
 keys, the network exits, the notification budget and the durable state.
 
 Everything runs locally on the official **AWS Emulator** plus a Docker sandbox, using the same boto3
@@ -45,10 +46,10 @@ iOS ──HTTP──▶ API (FastAPI; Lambda via Mangum) ──▶ SQS agent-wak
                                                          ▲           ◀── Scheduler at() (agent's own wake-ups)
                                                          │
                        worker: handle_wake()  ───────────┘
-                         claim wake id (DynamoDB) → check out agent.db (S3, ETag) →
+                         claim wake id (DynamoDB) → check out agent.db + memory.db (S3, ETag) →
                          bank_sync: broker pulls the bank, publishes bank events
-                         otherwise: agent loop (DeepSeek → fallback → Ollama) with the six tools →
-                         commit agent.db (If-Match) → reply / notification to the inbox
+                         otherwise: agent loop (DeepSeek → fallback → Ollama) with the tools →
+                         commit memory.db, agent.db (If-Match) → reply / notification to the inbox
 ```
 
 **Tools.**
@@ -58,6 +59,25 @@ iOS ──HTTP──▶ API (FastAPI; Lambda via Mangum) ──▶ SQS agent-wak
 - `notify_user`: templates, no links, daily and weekly budget, dedupe, mute, back-off after dismissals.
 - `schedule_wakeup`
 - `save_dashboard`: Vega-Lite JSON that the app renders.
+
+- `memory`: view, create, str_replace, insert, delete, rename topic files under `/memories`.
+- `search_chats`, `recent_chats`: keyword search (FTS5) over past conversations.
+
+**Memory** works like Claude's memory: the agent keeps a few topic files about the user (`about-me`,
+`goals`, `income`, `bills`, `preferences`, ...) and updates them during chats. The index and the core
+topics (`about-me`, `goals`) go into every prompt. It lives in `memory.db`, which the sandbox and the
+`sql` tool can't reach, so every write goes through the `memory` tool and its checks
+(`core/memory.py`):
+- no IBANs, card numbers, passwords or instruction-like text;
+- health, religion, sexuality, politics and union topics only after the user opts in;
+- bank events and schedules may write only under `/memories/agent-notes/`, so transaction text can't
+  plant a memory;
+- every change is kept in `memory_history` (old and new text, which wake), so it can be traced and undone.
+
+Incognito chats (`"incognito": true`) are not stored or searchable and can't write memory. The user's
+"What myner knows" screen uses `/users/{id}/memory...`: topics, edit, delete, history, "why do you
+know this?" (`changes/{id}/source`), undo, reset, settings (pause, sensitive topics, chat search),
+export. `DELETE /users/{id}/chats/{wake_id}?forget=true` also undoes what memory learned from that chat.
 
 **Tool shelf.** The agent saves its own tools as Python in the `tools` table of `agent.db` and runs them
 through `run_code`.
@@ -79,9 +99,10 @@ an LLM, and restored on the way back to the user.
 | Command | What it does |
 |---|---|
 | `make fire` | fire every pending scheduled wake-up now (the dev clock) |
-| `make chat MSG="..."` | send a chat message as `USER_ID` (default alice) |
+| `make chat MSG="..."` | send a chat message as `USER_ID` (default alice); `INCOGNITO=1` for incognito |
+| `make memory` | print what `USER_ID`'s agent remembers |
 | `make sync` | enqueue a bank sync |
-| `GET /dev/users/{id}/agent-db/{memory\|tools\|runs\|chat}` | inspect the agent's database |
+| `GET /dev/users/{id}/agent-db/{tools\|runs}` | inspect the agent's database |
 
 ## Tests
 
@@ -107,9 +128,10 @@ src/myner/
   config.py, models.py, ports.py, container.py   settings, shared models, interfaces, wiring per env
   adapters/  memory.py, aws.py, sandbox.py       in-process fakes, boto3, Docker / Code Interpreter
   llm/       types, openai_compat, router, pseudonymise
-  core/      agent.py (loop + prompt), tools.py, inbox.py (gate), agent_db.py, wake.py
+  core/      agent.py (loop + prompt), tools.py, inbox.py (gate), agent_db.py, memory.py, wake.py
   bank/      fixture.py, broker.py
-  api/app.py, worker.py, devclock.py
+  api/       app.py, memory.py (memory routes), deps.py
+  worker.py, devclock.py
 fixtures/    alice.json, bob.json   generated relative to today; sandbox data only
 scripts/     seed.py, start_emulator.sh, emulator_env.sh
 docker/      emulator.Dockerfile, sandbox.Dockerfile

@@ -10,6 +10,7 @@ from myner.bank.fixture import FixtureBank
 from myner.config import Settings
 from myner.core.agent_db import AgentDbStore
 from myner.core.inbox import Inbox, NotificationGate
+from myner.core.memory import MemoryDbStore
 from myner.llm.openai_compat import OpenAICompatProvider
 from myner.llm.router import CircuitBreaker, LLMRouter
 from myner.llm.types import LLMProvider
@@ -33,6 +34,10 @@ class Container:
     @property
     def agent_dbs(self) -> AgentDbStore:
         return AgentDbStore(self.blobs)
+
+    @property
+    def memory_dbs(self) -> MemoryDbStore:
+        return MemoryDbStore(self.blobs)
 
     @property
     def broker(self) -> BankBroker:
