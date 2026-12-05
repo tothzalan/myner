@@ -1,7 +1,7 @@
 """HTTP API for the iOS app. Chat is asynchronous: POST returns 202, the reply lands in the inbox.
 
 Local: `uvicorn myner.api.app:app`. Cloud: API Gateway HTTP API -> Lambda (`handler`, via Mangum).
-Auth for the hackathon: an optional shared token (MYNER_API_TOKEN, header X-Myner-Token).
+No authentication: a hackathon demo (see api/deps.py).
 """
 
 from __future__ import annotations
@@ -124,7 +124,7 @@ def bank_sync(user_id: str, c: Container = Depends(container)) -> Accepted:
     return Accepted(wake_id=enqueue_sync(c, user_id).id)
 
 
-# ---- dev and demo triggers (in the cloud only with MYNER_ADMIN_TOKEN, see deps.admin) ----
+# ---- dev and demo triggers ----
 
 
 class SalaryIn(BaseModel):

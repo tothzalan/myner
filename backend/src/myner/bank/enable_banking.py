@@ -158,6 +158,10 @@ class EnableBankingSource:
     def save_session(self, user_id: str, session: dict[str, Any]) -> None:
         self.blobs.put(_session_key(user_id), json.dumps(session, indent=2).encode("utf-8"))
 
+    def forget(self, user_id: str) -> None:
+        """The user disconnected: drop the stored session so nothing can read their bank again."""
+        self.blobs.delete(_session_key(user_id))
+
     def load_session(self, user_id: str) -> dict[str, Any]:
         got = self.blobs.get(_session_key(user_id))
         if got is None:
@@ -244,10 +248,13 @@ class EnableBankingSource:
             str((a.get("account_id") or {}).get("iban")) for a in accounts if (a.get("account_id") or {}).get("iban")
         }
         raw_txns = self.client.get_transactions(account_id, since)
+        this = next((a for a in accounts if str(a.get("uid")) == account_id), {})
+        iban = str((this.get("account_id") or {}).get("iban") or "").replace(" ", "")
         return parse_transactions(
             raw_txns,
             account_id,
             owners=owners,
             own_ibans=own_ibans,
             rules=self.rules,
+            account_key=iban or None,
         )

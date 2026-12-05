@@ -8,16 +8,6 @@ Parameters:
   AlertEmail:
     Type: String
     Description: Where AWS Budgets sends the $10 / $25 / $50 alerts
-  ApiToken:
-    Type: String
-    NoEcho: true
-    Default: ""
-    Description: Shared token the iOS app sends as X-Myner-Token (empty = no auth)
-  AdminToken:
-    Type: String
-    NoEcho: true
-    Default: ""
-    Description: Turns on /admin, the /dev routes, demo data and run traces; the page sends it as X-Myner-Token (empty = off)
 
 Globals:
   Function:
@@ -35,8 +25,6 @@ Globals:
         MYNER_EVENT_BUS: !Ref Events
         MYNER_SCHEDULER_ROLE: !GetAtt SchedulerRole.Arn
         MYNER_FIXTURES_DIR: /var/task/fixtures
-        MYNER_API_TOKEN: !Ref ApiToken
-        MYNER_ADMIN_TOKEN: !Ref AdminToken
         DEEPSEEK_SECRET: !Ref DeepSeekKey
 
 Resources:

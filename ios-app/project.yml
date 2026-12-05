@@ -96,4 +96,3 @@ schemes:
       environmentVariables:
         MYNER_SERVER: http://127.0.0.1:8000
         MYNER_USER: alice
-        MYNER_TOKEN: ""

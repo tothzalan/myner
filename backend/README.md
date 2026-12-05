@@ -36,7 +36,6 @@ every entry point (API, worker, seed, devclock, tests), and variables already se
 | `FALLBACK_BASE_URL`, `FALLBACK_MODEL`, `FALLBACK_API_KEY` | any OpenAI-compatible provider, used when DeepSeek fails |
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | local model tried last (never in the cloud) |
 | `LLM_FORCE_FAIL=deepseek` | fail a provider on purpose to demo failover |
-| `MYNER_API_TOKEN` | shared token the iOS app sends as `X-Myner-Token` |
 
 `make seed` copies the DeepSeek key into the emulator's Secrets Manager. After deploying,
 `make set-key` copies it into the real secret. Keys never enter the machine.
@@ -213,16 +212,8 @@ under `users/<id>/bank/`). Neither the bank nor its data is changed. The broker 
 overlay, so Otis sees demo rows as bank data and new ones fire the usual bank events. Demo row ids start
 with `demo-`. A user reset keeps the overlay, like the bank connection.
 
-**Locally** the page and the `/dev` routes are always on. **In the cloud** they are off (404) unless
-`MYNER_ADMIN_TOKEN` is set:
-
-```bash
-make deploy ALERT_EMAIL=you@example.com   # passes MYNER_ADMIN_TOKEN from .env as the AdminToken parameter
-```
-
-With the token set, open `https://<api>/admin` and paste the token into the header field. The page sends
-it as `X-Myner-Token` and keeps it in the browser's local storage. The admin token also opens the app's own
-routes, which the page reads. While the admin page is on, run traces are saved
+The page and the `/dev` routes are always on, locally and in the cloud (`https://<api>/admin`). Run traces
+are saved for every agent wake
 (`users/<id>/traces/<wake id>.json`, the newest 60 per user). They hold the same real data as `agent.db`,
 in the same bucket.
 
@@ -250,8 +241,11 @@ AWS. Check it once after the first deploy.
   standing in for the bank's sign-in. Sources made this way carry `mock: true`.
 - **Bank with Enable Banking configured**: real accounts, balances and transactions (see above).
 - **Demo data from the admin page**: overlay rows labelled demo, on top of whichever bank is connected
-  (see Admin page). Locally always available; in the cloud only with `MYNER_ADMIN_TOKEN`.
+  (see Admin page).
 - **Recap and watcher schedules locally**: fired by the dev clock ticker (memory env) or `make fire`.
+- **No authentication** (hackathon demo): every route is open and the user is whoever the URL names
+  (`/users/alice/...`). Anyone who knows the API URL can read or change any user's data, including real
+  bank data. Fine for a demo with test users; add real sign-in before real users.
 - **Tests**: a scripted fake LLM (`tests/conftest.py`) and an unisolated subprocess machine.
 - **Code Interpreter**: written to the API shapes, not yet run on AWS.
 - **agent.db stays in the worker**, not on the machine: the machine gets bank data as a read-only copy,

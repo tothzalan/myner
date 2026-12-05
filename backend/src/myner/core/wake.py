@@ -18,7 +18,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from myner.bank.broker import events_for
+from myner.bank.broker import events_for, purge
+from myner.bank.enable_banking import EnableBankingSource
 from myner.container import Container
 from myner.core import loop
 from myner.core.activity import Activity
@@ -39,6 +40,7 @@ log = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 5
 LEASE_S = 600
+LOCK_WAIT_S = 30  # how long a wake waits for the same user's running wake before going back to the queue
 DONE_TTL_S = 7 * 86_400
 
 
@@ -80,11 +82,49 @@ class WakeHandler:
     def _release(self, msg: WakeMessage) -> None:
         self.c.state.delete(f"wake#{msg.id}", "claim")
 
+    # ---- one wake per user at a time ----
+    # Two wakes for one user at once (a chat during a bank sync, two Lambdas) both check out agent.db; the
+    # slower one loses the If-Match commit and is re-run from the queue, repeating its notifications,
+    # reminders and chat turns. A per-user lease makes them take turns instead.
+
+    def _lock_user(self, msg: WakeMessage) -> bool:
+        deadline = time.monotonic() + LOCK_WAIT_S
+        while True:
+            try:
+                self.c.state.put(
+                    {
+                        "pk": f"user#{msg.user_id}",
+                        "sk": "lock",
+                        "wake_id": msg.id,
+                        "expires_at": int(time.time()) + LEASE_S,
+                    },
+                    if_absent=True,
+                )
+                return True
+            except ConflictError:
+                if time.monotonic() >= deadline:
+                    return False
+                time.sleep(0.5)
+
+    def _unlock_user(self, msg: WakeMessage) -> None:
+        item = self.c.state.get(f"user#{msg.user_id}", "lock")
+        if item and item.get("wake_id") == msg.id:
+            self.c.state.delete(f"user#{msg.user_id}", "lock")
+
     # ---- entry point ----
 
     def handle(self, msg: WakeMessage) -> Outcome:
         if not self._claim(msg):
             return Outcome("duplicate")
+        if not self._lock_user(msg):
+            self._release(msg)
+            raise WakeBusy(msg.id)
+        try:
+            return self._handle_locked(msg)
+        finally:
+            self._unlock_user(msg)
+
+    def _handle_locked(self, msg: WakeMessage) -> Outcome:
         try:
             if msg.kind != "chat" and SettingsStore(self.c.state).get(msg.user_id).paused:
                 outcome = self._skip_paused(msg)
@@ -112,11 +152,17 @@ class WakeHandler:
 
     def _bank_sync(self, msg: WakeMessage) -> Outcome:
         act = Activity(self.c.state, msg)
-        step = act.step_started("Checking your bank")
+        # A real bank is read only while the user has it connected. Disconnecting removes the source;
+        # this sync then forgets the synced bank data. Local fixture users have no source and keep syncing.
+        disconnected = isinstance(self.c.bank, EnableBankingSource) and not SourceStore(self.c.state).list(msg.user_id)
+        step = act.step_started("Forgetting your bank data" if disconnected else "Checking your bank")
         co = self.c.agent_dbs.checkout(msg.user_id)
         try:
             with co.connect() as conn:
-                result = self.c.broker.sync(msg.user_id, conn)
+                if disconnected:
+                    purge(conn)
+                else:
+                    result = self.c.broker.sync(msg.user_id, conn)
             conn.close()
             self.c.agent_dbs.commit(co)
         except BaseException:
@@ -125,6 +171,9 @@ class WakeHandler:
         finally:
             self.c.agent_dbs.release(co)
         act.step_finished(step)
+        if disconnected:
+            act.finish("done", "No bank connected")
+            return Outcome("done", "no bank connected: bank data forgotten")
         n = len(result.new)
         act.finish("done", f"{n} new transaction{'s' if n != 1 else ''}" if n else "Nothing new")
         SourceStore(self.c.state).touch_synced(msg.user_id)
@@ -316,8 +365,7 @@ class WakeHandler:
             if msg.kind == "schedule" and schedule:
                 self._forget_schedule(msg.user_id, schedule)
             pending = self.c.state.query(f"user#{msg.user_id}", "sched#", newest_first=False)
-            # The admin page's run inspector: only while the admin page is on (always locally, cloud with a token).
-            trace = Trace(self.c.blobs, msg, ctx.pseudo) if s.admin_enabled else None
+            trace = Trace(self.c.blobs, msg, ctx.pseudo)  # the admin page's run inspector
             try:
                 result = run_agent(
                     self.c.agent_model(),

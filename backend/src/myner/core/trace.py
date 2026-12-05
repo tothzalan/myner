@@ -1,7 +1,6 @@
 """Run traces for the admin page: everything one agent wake did, as it happens.
 
-Written only while the admin page is on (Settings.admin_enabled: always locally, in the cloud only with
-MYNER_ADMIN_TOKEN), next to the user's agent.db in the same bucket.
+Written for every agent wake, next to the user's agent.db in the same bucket.
 
 A trace is one JSON blob per wake (users/<id>/traces/<wake id>.json), rewritten after each step:
   context   the first message the model got (why it woke, memory, data summary)

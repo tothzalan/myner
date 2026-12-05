@@ -7,6 +7,7 @@ output; the platform validates what it writes and serves it while every LLM prov
 from __future__ import annotations
 
 import sqlite3
+import uuid
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
@@ -389,7 +390,8 @@ class SourceStore:
     # connect sessions (mock consent flow)
 
     def start_session(self, user_id: str, bank: str) -> str:
-        sid = sortable_id().replace("-", "")
+        # Unguessable: the bank-connect pages are opened by a browser without a token, keyed by this id.
+        sid = sortable_id().replace("-", "") + uuid.uuid4().hex
         expires = int((utcnow() + timedelta(minutes=30)).timestamp())
         self.state.put({"pk": "connect", "sk": sid, "user_id": user_id, "bank": bank, "expires_at": expires})
         return sid

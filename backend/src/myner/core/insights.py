@@ -24,6 +24,8 @@ Period = Literal["cycle", "30d", "90d"]
 
 FIXED_CATEGORIES = {"rent", "subscription", "subscriptions", "utilities", "bank_fee", "bank_fees", "insurance", "loan"}
 INCOME_CATEGORIES = {"salary", "income"}
+# Money moved between the user's own pots (parser kinds): not spending, not income.
+MOVE_CATEGORIES = {"internal", "savings", "investment", "exchange", "topup"}
 
 CATEGORY_META: dict[str, tuple[str, str, Literal["fixed", "everyday"]]] = {
     "rent": ("rent", "Rent & housing", "fixed"),
@@ -113,6 +115,7 @@ class CategoryBreakdown(BaseModel):
 class MoneyInsights(BaseModel):
     period: Period = "cycle"
     currency: str = "EUR"
+    other_currencies: list[str] = Field(default_factory=list)  # accounts left out: one currency per chart
     as_of: str
     has_data: bool = False
     paused: bool = False
@@ -163,7 +166,7 @@ def compute_insights(
     if not bal_rows and not raw_txns:
         return MoneyInsights(period=period, as_of=today.isoformat(), has_data=False)
 
-    txns: list[_TxnRow] = []
+    all_txns: list[_TxnRow] = []
     currency_counts: dict[str, int] = defaultdict(int)
     for r in raw_txns:
         try:
@@ -176,19 +179,30 @@ def compute_insights(
         currency_counts[cur] += 1
         who = str(r[3] or r[4] or "Payment").strip() or "Payment"
         cat = str(r[5] or "").strip().lower()
-        txns.append(_TxnRow(d, float(r[1]), cur, who, cat))
+        all_txns.append(_TxnRow(d, float(r[1]), cur, who, cat))
 
-    if bal_rows:
-        current_balance = round(sum(float(r[0]) for r in bal_rows), 2)
-        currency = str(bal_rows[0][1] or "EUR").upper()
-    else:
-        current_balance = round(sum(t.amount for t in txns), 2)
-        currency = max(currency_counts, key=lambda k: currency_counts[k]) if currency_counts else "EUR"
-
+    # One currency per chart: never add forints to euros. The forecast's currency wins, else the one
+    # most transactions are in, else the first balance's. Other currencies are listed, not summed.
     if forecast and forecast.get("currency"):
         currency = str(forecast["currency"]).upper()
+    elif currency_counts:
+        currency = max(currency_counts, key=lambda k: currency_counts[k])
+    else:
+        currency = str(bal_rows[0][1] or "EUR").upper()
+    other_currencies = sorted(
+        ({str(r[1] or "EUR").upper() for r in bal_rows} | set(currency_counts)) - {currency}
+    )
+    txns = [t for t in all_txns if t.currency == currency]
+    bal_in_currency = [r for r in bal_rows if str(r[1] or "EUR").upper() == currency]
 
-    recurring = _detect_recurring_outflows(txns)
+    if bal_in_currency:
+        current_balance = round(sum(float(r[0]) for r in bal_in_currency), 2)
+    else:
+        current_balance = round(sum(t.amount for t in txns), 2)
+
+    # Balance history uses every row (moves between own accounts cancel out); spending charts skip moves.
+    spend = [t for t in txns if t.category not in MOVE_CATEGORIES]
+    recurring = _detect_recurring_outflows(spend)
     recurring_names = {r.counterparty for r in recurring}
 
     payday_date = _resolve_payday(conn, forecast, today)
@@ -196,6 +210,7 @@ def compute_insights(
 
     runway = _build_runway(
         txns=txns,
+        spend=spend,
         recurring=recurring,
         current_balance=current_balance,
         currency=currency,
@@ -204,7 +219,7 @@ def compute_insights(
         today=today,
     )
     pace = _build_pace(
-        txns=txns,
+        txns=spend,
         recurring_names=recurring_names,
         period=period,
         cycle_start=cycle_start,
@@ -212,7 +227,7 @@ def compute_insights(
         today=today,
     )
     breakdown = _build_breakdown(
-        txns=txns,
+        txns=spend,
         recurring_names=recurring_names,
         period=period,
         cycle_start=cycle_start,
@@ -222,6 +237,7 @@ def compute_insights(
     return MoneyInsights(
         period=period,
         currency=currency,
+        other_currencies=other_currencies,
         as_of=today.isoformat(),
         has_data=bool(txns or bal_rows),
         paused=False,
@@ -289,6 +305,7 @@ def _detect_recurring_outflows(txns: list[_TxnRow]) -> list[_RecurringRule]:
 def _build_runway(
     *,
     txns: list[_TxnRow],
+    spend: list[_TxnRow],
     recurring: list[_RecurringRule],
     current_balance: float,
     currency: str,
@@ -334,9 +351,11 @@ def _build_runway(
     recurring_names = {r.counterparty for r in recurring}
     everyday_cutoff = today - timedelta(days=89)
     everyday_recent = [
-        abs(t.amount) for t in txns if t.amount < 0 and t.booking_date >= everyday_cutoff and not _is_fixed(t, recurring_names)
+        abs(t.amount)
+        for t in spend
+        if t.amount < 0 and t.booking_date >= everyday_cutoff and not _is_fixed(t, recurring_names)
     ]
-    span_days = max(14, (today - min((t.booking_date for t in txns), default=today)).days + 1)
+    span_days = max(14, (today - min((t.booking_date for t in spend), default=today)).days + 1)
     span_days = min(span_days, 90)
     daily_burn = (sum(everyday_recent) / span_days) if everyday_recent else 0.0
 

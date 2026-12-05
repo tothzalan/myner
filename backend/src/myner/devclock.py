@@ -48,8 +48,6 @@ def enqueue_sync(c: Container, user: str) -> WakeMessage:
 
 def inject_salary(c: Container, user: str, amount: float) -> Transaction:
     """Demo trigger: a salary credit today, as a demo row in the overlay (the real bank is untouched)."""
-    if c.overlay is None:
-        raise RuntimeError("demo data needs the admin page on (set MYNER_ADMIN_TOKEN in the cloud)")
     account = c.bank.accounts(user)[0]
     txn = Transaction(
         id="demo-",

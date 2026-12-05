@@ -12,9 +12,9 @@ cd ios-app && xcodegen            # generate Companion.xcodeproj from project.ym
 open Companion.xcodeproj      # run the Companion scheme on an iPhone simulator
 ```
 
-The simulator reaches the Mac's `127.0.0.1`. To change the server, the test user (alice or bob) or the
-token (when the backend sets `MYNER_API_TOKEN`), edit the scheme's environment variables
-`MYNER_SERVER`, `MYNER_USER` and `MYNER_TOKEN` in `project.yml`, then run `xcodegen`. The app writes them
+The simulator reaches the Mac's `127.0.0.1`. To change the server or the test user (alice or bob),
+edit the scheme's environment variables `MYNER_SERVER` and `MYNER_USER` in `project.yml`, then run
+`xcodegen`. The backend has no authentication. The app writes them
 to the App Group `group.com.otis.companion` at launch so the widget uses the same backend (defaults:
 `http://127.0.0.1:8000`, alice).
 
@@ -72,7 +72,7 @@ amount in the title and body is replaced with "…".
 ## Widget
 
 `Widget/` is a WidgetKit extension (`OtisWidget`, small and medium). It reads `GET /users/{id}/glance`
-itself, with the server, user and token from the App Group.
+itself, with the server and user from the App Group.
 
 - Small: Otis's mood, "≈ €212", "safe to spend · 8 days to payday" (or just days to payday; a sleeping
   Otis and no number while paused).

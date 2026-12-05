@@ -230,13 +230,28 @@ def infer_category(kind: str, m_key: str, code: str, text: str, counterparty: st
     return kind  # "spend" or "income"
 
 
-def _txn_id(raw: dict[str, Any], account_id: str, booking: str, amount: float) -> str:
+def _fallback_key(raw: dict[str, Any], account_key: str, booking: str, amount: float, counterparty: str) -> str:
+    remit = " ".join(raw.get("remittance_information") or [])
+    return f"{account_key}|{booking}|{amount}|{counterparty}|{remit}"
+
+
+def _txn_id(key: str, occurrence: int) -> str:
+    """Id for a transaction the bank sent without a reference. The key uses the account's IBAN when known
+    (stable across reconnects, unlike the session's account uid) and the counterparty; `occurrence` tells
+    apart identical payments on the same day (two 4.50 coffees), in the order the bank listed them."""
+    digest = hashlib.sha1(f"{key}|{occurrence}".encode()).hexdigest()[:16]
+    return f"eb-{digest}"
+
+
+def _id_for(
+    raw: dict[str, Any], account_key: str, booking: str, amount: float, counterparty: str, seen: Counter[str]
+) -> str:
     ref = raw.get("entry_reference") or raw.get("transaction_id")
     if ref:
         return str(ref)
-    remit = " ".join(raw.get("remittance_information") or [])
-    digest = hashlib.sha1(f"{account_id}|{booking}|{amount}|{remit}".encode()).hexdigest()[:16]
-    return f"eb-{digest}"
+    key = _fallback_key(raw, account_key, booking, amount, counterparty)
+    seen[key] += 1
+    return _txn_id(key, seen[key])
 
 
 def parse_transactions(
@@ -246,14 +261,19 @@ def parse_transactions(
     owners: set[str] | None = None,
     own_ibans: set[str] | None = None,
     rules: Rules | None = None,
+    account_key: str | None = None,
 ) -> list[Transaction]:
-    """Convert raw Enable Banking transaction objects into normalised myner Transactions."""
+    """Convert raw Enable Banking transaction objects into normalised myner Transactions.
+
+    `account_key` (the account's IBAN) keys ids of transactions without a bank reference; default account_id.
+    """
     rules = rules or Rules([], {}, [])
     owners_set = set(owners or set()) | set(rules.owner_aliases)
     ibans_set = set(own_ibans or set())
 
     staged: list[dict[str, Any]] = []
     key_raws: dict[str, Counter[str]] = defaultdict(Counter)
+    seen_keys: Counter[str] = Counter()
 
     for t in raw_txns:
         d_str = t.get("booking_date") or t.get("value_date")
@@ -263,7 +283,11 @@ def parse_transactions(
         if "amount" not in ta:
             continue
         direction = t.get("credit_debit_indicator")
-        amt = abs(float(ta["amount"])) * (-1 if direction == "DBIT" else 1)
+        if direction in ("DBIT", "CRDT"):
+            amt = abs(float(ta["amount"])) * (-1 if direction == "DBIT" else 1)
+        else:  # no indicator: trust the amount's own sign
+            amt = float(ta["amount"])
+            direction = "DBIT" if amt < 0 else "CRDT"
         currency = str(ta.get("currency") or "EUR")
         code_obj = t.get("bank_transaction_code") or {}
         code = str(code_obj.get("code") or "") if isinstance(code_obj, dict) else str(code_obj)
@@ -292,7 +316,7 @@ def parse_transactions(
 
         staged.append(
             {
-                "id": _txn_id(t, account_id, d_str, amt),
+                "id": _id_for(t, account_key or account_id, d_str, amt, counterparty, seen_keys),
                 "account_id": account_id,
                 "booking_date": date.fromisoformat(d_str),
                 "amount": amt,

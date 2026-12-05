@@ -32,8 +32,6 @@ class NoBankData(Exception):
 
 
 def overlay(c: Container) -> DemoOverlay:
-    if c.overlay is None:
-        raise RuntimeError("demo data needs the admin page on (set MYNER_ADMIN_TOKEN in the cloud)")
     return c.overlay
 
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from myner.api import admin as admin_routes
 from myner.api import app as api
 from myner.core.product import Source, SourceStore, consent_until
 from tests.conftest import ScriptedModel, answer, call, with_llm
@@ -168,35 +167,16 @@ def test_page_is_served_locally(client):
     assert r.status_code == 200 and "demo control room" in r.text
 
 
-def test_cloud_needs_an_admin_token(c, client, monkeypatch):
-    monkeypatch.setattr(admin_routes, "get_container", lambda: c)
-    c.settings = c.settings.model_copy(update={"env": "cloud"})
-    assert c.overlay is None
-    for path in ("/admin", "/dev/users/alice/admin/overview", "/dev/admin/scenarios"):
-        assert client.get(path).status_code == 404, path
-    assert client.post("/dev/users/alice/reset").status_code == 404
-
-    c.settings = c.settings.model_copy(update={"admin_token": "s3cret", "api_token": "app"})
-    assert c.overlay is not None
-    assert client.get("/admin").status_code == 200  # the page itself holds no data
-    assert client.get("/dev/admin/scenarios").status_code == 401
-    assert client.get("/dev/admin/scenarios", headers={"X-Myner-Token": "app"}).status_code == 401
-    assert client.get("/dev/admin/scenarios", headers={"X-Myner-Token": "s3cret"}).status_code == 200
-
-
-def test_app_routes_accept_the_app_token_or_the_admin_token(c, monkeypatch):
-    """The admin page reads memory and watchers through the app's routes with the admin token."""
-    from fastapi import HTTPException
-
+def test_no_authentication_anywhere(c, monkeypatch):
+    """Hackathon demo: the app, the admin page and the bank-connect pages all work without a token."""
     from myner.api import deps
 
     monkeypatch.setattr(deps, "get_container", lambda: c)
-    c.settings = c.settings.model_copy(update={"env": "cloud", "admin_token": "s3cret", "api_token": "app"})
-    assert deps.container("app") is c and deps.container("s3cret") is c
-    for bad in (None, "wrong"):
-        with pytest.raises(HTTPException) as e:
-            deps.container(bad)
-        assert e.value.status_code == 401
+    c.settings = c.settings.model_copy(update={"env": "cloud"})
+    with TestClient(api.app) as cl:
+        for path in ("/health", "/banks", "/users/alice/settings", "/admin", "/dev/users/alice/admin/overview"):
+            assert cl.get(path).status_code == 200, path
+        assert cl.get("/mock-bank/consent?session=nope").status_code == 404  # unknown session, not 401
 
 
 def test_sync_route_queues_a_bank_sync(c, client):
