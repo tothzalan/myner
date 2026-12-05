@@ -13,7 +13,7 @@ import Testing
         ]
         let visible = ProposalList.visible(list)
         #expect(visible.map(\.id) == ["now", "new-soon", "old-soon"])
-        #expect(ProposalList.header(count: visible.count) == "Needs you · 3 of 3")
+        #expect(ProposalList.header(count: visible.count) == "Your call")
     }
 
     @Test func hiddenOnesMakeRoomButNeverQueuedOnes() {
@@ -79,8 +79,8 @@ import Testing
 
     @Test func toastsSayWhatHappensNextAndCanBeDismissed() {
         let watcher = Fixtures.proposal("w", kind: "watcher")
-        #expect(DecisionBook.confirmation(watcher, .approve).hasPrefix("Done. I'm watching storytel"))
-        #expect(DecisionBook.confirmation(p, .notNow).contains("not now"))
+        #expect(DecisionBook.confirmation(watcher, .approve) == "Done. Storytel renews Friday is on. You'll find it in Helpers.")
+        #expect(DecisionBook.confirmation(p, .notNow) == "Okay, I'll leave it for now.")
         #expect(DecisionBook.confirmation(p, .never).contains("fewer like this"))
         var book = DecisionBook()
         book.send(.tapped(p, .approve))
@@ -181,7 +181,7 @@ import Testing
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         var w = try decoder.decode(Watcher.self, from: Data(json.utf8))
         let rows = WatcherCopy.details(w, frequency: .weekly)
-        #expect(rows.map(\.label) == ["Checks", "Reads", "May message you", "Never", "Stop it"])
+        #expect(rows.map(\.label) == ["Checks", "Reads", "May message you", "Never", "Turn it off"])
         #expect(rows[0].value == "Every morning and when your salary lands and when new payments come in")
         #expect(rows[2].value.contains("Sunday recap"))
         #expect(WatcherCopy.details(w, frequency: .urgent)[2].value.hasPrefix("Only if money"))
@@ -216,5 +216,30 @@ import Testing
         #expect("ING charged a fee".lowercasedFirst == "ING charged a fee")
         #expect("Netflix went up".lowercasedFirst == "Netflix went up")
         #expect("".lowercasedFirst == "")
+    }
+}
+
+@Suite struct CardCopyTests {
+    @Test func eachKindHasItsOwnTag() {
+        #expect(CardCopy.tag(Fixtures.proposal("a")).text == "Heads-up")
+        #expect(CardCopy.tag(Fixtures.proposal("w", kind: "watcher")).text == "New helper")
+        #expect(CardCopy.tag(Fixtures.proposal("q", kind: "question")).text == "Quick question")
+    }
+
+    @Test func theMoneyLineUsesTheCardsOwnCurrency() {
+        let huf = Fixtures.proposal("a", extra: #""amount": 6900, "currency": "HUF", "#)
+        #expect(CardCopy.moneyLine(huf, fallbackCurrency: "EUR") == "6,900 HUF")
+        // Older cards without a currency take the user's main one; with neither, no line rather than a guess.
+        let old = Fixtures.proposal("b", extra: #""amount": 12.5, "#)
+        #expect(CardCopy.moneyLine(old, fallbackCurrency: "EUR") == "€13")
+        #expect(CardCopy.moneyLine(old, fallbackCurrency: nil) == nil)
+        #expect(CardCopy.moneyLine(Fixtures.proposal("c"), fallbackCurrency: "EUR") == nil)
+    }
+
+    @Test func aNewHelperShowsWhatItGivesYouRightNow() {
+        let helper = Fixtures.proposal("w", kind: "watcher", action: "Keep it", extra: #""preview": "Safe to spend: 412,000 HUF until 10 Dec", "#)
+        #expect(CardCopy.moneyLine(helper, fallbackCurrency: "HUF") == "Right now: Safe to spend: 412,000 HUF until 10 Dec")
+        #expect(CardCopy.moneyLine(Fixtures.proposal("x", kind: "watcher"), fallbackCurrency: "HUF") == nil)
+        #expect(DecisionCopy.label(.approve, proposal: helper) == "Turn on")  // older cards said "Keep it"
     }
 }

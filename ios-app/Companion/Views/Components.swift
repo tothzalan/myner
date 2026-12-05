@@ -216,6 +216,47 @@ struct LetterTile: View {
     }
 }
 
+/// A bank's own app icon (bundled in Assets › Banks, from the bank's App Store listing), so the
+/// picker and the sources look like the banks people know; a letter tile for banks we have no icon for.
+struct BankIcon: View {
+    let name: String
+    var short: String? = nil
+    var color: Color = Theme.primary
+    var size: CGFloat = 40
+
+    var body: some View {
+        if let asset = Self.asset(for: name) {
+            Image(asset)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                        .strokeBorder(Theme.ink.opacity(0.08), lineWidth: 0.5)
+                )
+                .accessibilityHidden(true)
+        } else {
+            let text = short ?? name
+            LetterTile(text: text.count <= 3 ? text : String(text.prefix(2)), color: color, size: size)
+        }
+    }
+
+    nonisolated static let known = [
+        "revolut", "otp", "wise", "kh", "cib", "n26", "raiffeisen", "erste", "unicredit", "airwallex", "bunq",
+        "genome", "granit", "ibanfirst", "magnet", "mbh", "oberbank", "paypal",
+    ]
+
+    /// "K&H" → "bank-kh", "Gránit Bank" → "bank-granit", "MBH Bank (ex-MKB Bank)" → "bank-mbh".
+    nonisolated static func asset(for name: String) -> String? {
+        let key = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .lowercased()
+            .filter { $0.isLetter || $0.isNumber }
+        return known.first { key.hasPrefix($0) }.map { "bank-\($0)" }
+    }
+}
+
 /// The confirmation after a decision, at the bottom of the screen.
 struct ToastView: View {
     let toast: Toast

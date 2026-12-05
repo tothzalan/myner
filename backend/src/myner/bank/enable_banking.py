@@ -205,15 +205,27 @@ class EnableBankingSource:
         return ""
 
     def accounts(self, user_id: str) -> list[Account]:
+        out: list[Account] = []
+        for a in self.listed_accounts(user_id):
+            balance, as_of = self._balance(a.id)
+            out.append(a.model_copy(update={"balance": balance, "balance_date": as_of}))
+        return out
+
+    def listed_accounts(self, user_id: str) -> list[Account]:
+        """The accounts the consent covers, from the saved session alone: no call to the bank, so
+        finishing a connect doesn't wait on a balance request per account (8 for a Revolut user)."""
         session = self.load_session(user_id)
         out: list[Account] = []
         for acct in session.get("accounts") or []:
-            uid = str(acct["uid"])
-            iban = str((acct.get("account_id") or {}).get("iban") or "")
             currency = str(acct.get("currency") or "EUR")
-            name = str(acct.get("product") or acct.get("name") or f"Account {currency}")
-            balance, as_of = self._balance(uid)
-            out.append(Account(id=uid, name=name, iban=iban, currency=currency, balance=balance, balance_date=as_of))
+            out.append(
+                Account(
+                    id=str(acct["uid"]),
+                    name=str(acct.get("product") or acct.get("name") or f"Account {currency}"),
+                    iban=str((acct.get("account_id") or {}).get("iban") or ""),
+                    currency=currency,
+                )
+            )
         return out
 
     # Booked balances first; banks differ in which types they report.

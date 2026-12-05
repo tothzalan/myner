@@ -44,7 +44,7 @@ def decide(c: Container, user_id: str, pid: str, decision: Decision) -> Proposal
             if decision == "approve":
                 w.state = "active"
                 ws.schedule(user_id, w)
-                # Run it once now, so its glance and first findings show up right after "Keep it".
+                # Run it once now, so its glance and first findings show up right after "Turn on".
                 c.queue.send(WakeMessage(user_id=user_id, kind="watch", reason=w.id, payload={"watcher": w.id}))
             else:
                 ws.delete(user_id, w.id)

@@ -31,10 +31,10 @@ enum Fixtures {
 
     static func proposal(
         _ id: String, urgency: String = "soon", status: String = "open", created: String = "2026-12-05T09:00:00+00:00",
-        kind: String = "action", action: String = "Remind me Tuesday"
+        kind: String = "action", action: String = "Remind me Tuesday", extra: String = ""
     ) -> Proposal {
         let json = """
-        {"id": "\(id)", "kind": "\(kind)", "title": "Storytel renews Friday", "because": "it renews",
+        {\(extra)"id": "\(id)", "kind": "\(kind)", "title": "Storytel renews Friday", "because": "it renews",
          "action": "\(action)", "effect": "I'll remind you.", "confidence": "high", "urgency": "\(urgency)",
          "status": "\(status)", "created_at": "\(created)"}
         """

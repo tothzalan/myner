@@ -18,8 +18,36 @@ enum ProposalList {
         return Array(sorted.map(\.element).prefix(cap))
     }
 
-    /// "Needs you · 2 of 3"
-    static func header(count: Int) -> String { "Needs you · \(count) of \(cap)" }
+    /// The section over the cards. No count: "2 of 3" reads as a missing third card.
+    static func header(count: Int) -> String { "Your call" }
+}
+
+/// What a card says, by kind: a heads-up about something that happened, an offer of a new helper, or a
+/// quick question. Pure, so the copy is testable.
+enum CardCopy {
+    struct Tag: Equatable, Sendable {
+        let text: String
+        let icon: String
+    }
+
+    static func tag(_ p: Proposal) -> Tag {
+        switch p.kind {
+        case .action: Tag(text: "Heads-up", icon: "bell.fill")
+        case .watcher: Tag(text: "New helper", icon: "sparkles")
+        case .question: Tag(text: "Quick question", icon: "questionmark.bubble.fill")
+        }
+    }
+
+    /// The one line that says what it means in money: the amount in its own currency for a heads-up,
+    /// the first result for a new helper. Nil when there is nothing honest to show.
+    static func moneyLine(_ p: Proposal, fallbackCurrency: String?) -> String? {
+        if p.kind == .watcher {
+            let preview = p.preview?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return preview.isEmpty ? nil : "Right now: \(preview)"
+        }
+        guard let amount = p.amount, let currency = p.currency ?? fallbackCurrency else { return nil }
+        return Money.format(amount, currency: currency, cents: false)
+    }
 }
 
 /// A short confirmation after a decision, in Otis's voice.
@@ -94,9 +122,9 @@ struct DecisionBook: Equatable, Sendable {
     /// Each answer says what happens next, so a "no" has a visible consequence too.
     static func confirmation(_ p: Proposal, _ d: Decision) -> String {
         switch (d, p.kind) {
-        case (.approve, .watcher): return "Done. I'm watching \(p.title.lowercasedFirst) now."
+        case (.approve, .watcher): return "Done. \(p.title) is on. You'll find it in Helpers."
         case (.approve, _): return "Done. I'll take it from here."
-        case (.notNow, _): return "Okay, not now. I won't bring it up again."
+        case (.notNow, _): return "Okay, I'll leave it for now."
         case (.never, _): return "Got it. You'll see fewer like this."
         }
     }
@@ -116,6 +144,7 @@ enum DecisionCopy {
         switch d {
         case .approve:
             let action = proposal?.action.trimmingCharacters(in: .whitespaces) ?? ""
+            if proposal?.kind == .watcher { return "Turn on" }  // older helper cards still say "Keep it"
             return action.isEmpty ? "Yes" : action
         case .notNow: return "Not now"
         case .never: return "Fewer like this"

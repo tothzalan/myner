@@ -80,30 +80,61 @@ private func glance(safe: Double?, days: Int?, paused: Bool = false, mood: Glanc
 }
 
 @Suite struct WatcherCopyTests {
-    private func watcher(state: String, lastRun: String? = nil, summary: String? = nil) -> Watcher {
-        let run = lastRun.map { "\"\($0)\"" } ?? "null"
-        let sum = summary.map { "\"\($0)\"" } ?? "null"
+    private func watcher(
+        state: String, lastRun: String? = nil, summary: String? = nil, result: String? = nil,
+        title: String = "Subscription check", nextRun: String? = nil, runs: String = "[]"
+    ) -> Watcher {
+        func q(_ v: String?) -> String { v.map { "\"\($0)\"" } ?? "null" }
         return try! Fixtures.decode(Watcher.self, """
-        {"id": "subscription-check", "title": "Subscription check", "promise": "p", "state": "\(state)",
-         "frequency": "normal", "last_run_at": \(run), "last_summary": \(sum)}
+        {"id": "w-\(title.count)", "title": "\(title)", "promise": "p", "state": "\(state)", "frequency": "normal",
+         "schedule": "weekly", "on_events": ["transactions.new"], "created_at": "2026-12-05T09:00:00+00:00",
+         "last_run_at": \(q(lastRun)), "last_summary": \(q(summary)), "last_result": \(q(result)),
+         "next_run_at": \(q(nextRun)), "runs": \(runs), "because": "You pay Netflix and Spotify every month."}
         """)
     }
 
-    @Test func pills() {
-        #expect(WatcherCopy.pill(watcher(state: "active")) == nil)
+    @Test func chipsSayWhetherItIsOn() {
+        #expect(WatcherCopy.pill(watcher(state: "preview")) == .notOn)
+        #expect(WatcherCopy.pill(watcher(state: "active", result: "quiet")) == .on)
+        #expect(WatcherCopy.pill(watcher(state: "active", result: "finding")) == .new)
         #expect(WatcherCopy.pill(watcher(state: "paused")) == .paused)
-        #expect(WatcherCopy.pill(watcher(state: "preview")) == .preview)
         #expect(WatcherCopy.pill(watcher(state: "broken")) == .fixing)
-        #expect(WatcherCopy.label(.fixing) == "Fixing")
+        #expect(WatcherCopy.label(.notOn) == "Not on yet" && WatcherCopy.label(.new) == "Something new")
     }
 
-    @Test func lastLine() {
+    @Test func aCardLeadsWithWhatTheHelperFound() {
+        #expect(WatcherCopy.headline(watcher(state: "preview", summary: " 2 regular payments, 9,844 HUF a month ")) == "2 regular payments, 9,844 HUF a month")
+        #expect(WatcherCopy.headline(watcher(state: "preview")) == "Ready when you are")
+        #expect(WatcherCopy.headline(watcher(state: "active")) == "Nothing new yet")
+        #expect(WatcherCopy.doesLine(watcher(state: "active")) == "I check once a week and when new payments come in.")
+        #expect(watcher(state: "active").because == "You pay Netflix and Spotify every month.")
+    }
+
+    @Test func statusSaysWhenItLookedAndWhoBuiltIt() {
         let now = ISO8601.parse("2026-12-07T08:00:30+00:00")!
-        #expect(WatcherCopy.lastLine(watcher(state: "active", lastRun: "2026-12-07T08:00:00+00:00", summary: "Nothing new"), now: now)
-            == "Last: just now · Nothing new")
-        #expect(WatcherCopy.lastLine(watcher(state: "broken", lastRun: "2026-12-07T08:00:00+00:00"), now: now) == "I'm fixing this one")
-        #expect(WatcherCopy.lastLine(watcher(state: "active"), now: now) == "Not run yet")
-        #expect(WatcherCopy.lastLine(watcher(state: "preview"), now: now) == "Waiting for your yes")
+        let on = watcher(state: "active", lastRun: "2026-12-07T08:00:00+00:00", nextRun: "2026-12-14T08:00:00+00:00")
+        #expect(WatcherCopy.statusLine(on, now: now) == "Checked just now · next look Mon 14 Dec")
+        #expect(WatcherCopy.statusLine(watcher(state: "preview"), now: now) == "Turn it on and I'll keep checking for you.")
+        #expect(WatcherCopy.statusLine(watcher(state: "broken"), now: now).hasPrefix("I'm fixing this one"))
+        #expect(WatcherCopy.builtBy(on) == "Built by Otis · 5 Dec")
+        #expect(WatcherCopy.builtFrom(on) == "Built by Otis on 5 Dec, from your payments.")
+    }
+
+    @Test func theTallyCountsChecksAndFindings() {
+        let runs = #"[{"at": "2026-12-06T08:00:00+00:00", "result": "finding", "summary": "Netflix went up"}, {"at": "2026-12-05T08:00:00+00:00", "result": "quiet", "summary": ""}, {"at": "2026-12-04T08:00:00+00:00", "result": "quiet", "summary": ""}]"#
+        #expect(WatcherCopy.tally(watcher(state: "active", runs: runs)) == "Checked 3 times · found 1 thing")
+        #expect(WatcherCopy.tally(watcher(state: "active")) == nil)
+    }
+
+    @Test func somethingNewSortsFirstAndIconsNeverShowAnEye() {
+        let list = [
+            watcher(state: "paused", title: "Paused one"),
+            watcher(state: "active", result: "quiet", title: "Quiet"),
+            watcher(state: "active", result: "finding", title: "Found"),
+        ]
+        #expect(WatcherCopy.sorted(list).map(\.title) == ["Found", "Quiet", "Paused one"])
         #expect(WatcherCopy.icon(watcher(state: "active")) == "arrow.triangle.2.circlepath")
+        #expect(WatcherCopy.icon(watcher(state: "active", title: "Safe to spend")) == "calendar.badge.clock")
+        #expect(WatcherCopy.icon(watcher(state: "active", title: "Something else")) == "sparkles")
     }
 }

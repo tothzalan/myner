@@ -70,7 +70,7 @@ def patch_watcher(user_id: str, wid: str, body: WatcherPatch, c: Container = Dep
     if w is None:
         raise HTTPException(404, "no such watcher")
     if body.state == "active" and w.state == "preview":
-        raise HTTPException(409, "this watcher waits for its Keep it card")
+        raise HTTPException(409, "this watcher waits for its Turn on card")
     if body.state:
         w.state = body.state
     if body.frequency:
@@ -81,7 +81,7 @@ def patch_watcher(user_id: str, wid: str, body: WatcherPatch, c: Container = Dep
 @router.delete("/users/{user_id}/watchers/{wid}", status_code=204)
 def delete_watcher(user_id: str, wid: str, c: Container = Depends(container)) -> Response:
     loop.watchers(c).delete(user_id, wid)
-    for p in ProposalStore(c.state).all(user_id):  # its Keep it card goes too
+    for p in ProposalStore(c.state).all(user_id):  # its Turn on card goes too
         if p.watcher_id == wid and p.kind == "watcher" and p.status in ("open", "queued"):
             ProposalStore(c.state).decide(user_id, p.id, "not_now")
     return Response(status_code=204)
@@ -295,10 +295,14 @@ def callback(user_id: str, body: CallbackIn, c: Container = Depends(container)) 
     if not sess.get("approved"):
         raise HTTPException(409, "the bank has not approved this session")
     bank = bank_by_id(sess["bank"]) or {"id": sess["bank"], "name": sess["bank"]}
+    eb = bank_connect.enable_banking(c)
     try:
+        # A real bank's account list comes from the saved session (no balance calls), so the app
+        # leaves its "connecting" screen quickly; the sync reads balances right after.
+        listed = eb.listed_accounts(user_id) if eb else c.bank.accounts(user_id)
         accounts = [
             {"id": a.id, "name": a.name, "iban_last4": a.iban.replace(" ", "")[-4:], "currency": a.currency}
-            for a in c.bank.accounts(user_id)
+            for a in listed
         ]
     except (KeyError, httpx.HTTPError) as e:
         raise HTTPException(502, f"couldn't read the accounts: {e}") from e

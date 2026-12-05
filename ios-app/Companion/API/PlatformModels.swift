@@ -46,6 +46,8 @@ struct Watcher: Codable, Hashable, Sendable, Identifiable {
     let nextRunAt: String?
     let runs: [WatcherRun]?
     let dashboard: String?
+    /// Why Otis built it, from the user's data, in his words.
+    var because: String? = nil
 
     var lastRunDate: Date? { lastRunAt.flatMap(ISO8601.parse) }
     var recentRuns: [WatcherRun] { runs ?? [] }
@@ -92,6 +94,10 @@ struct Proposal: Codable, Hashable, Sendable, Identifiable {
     var status: Status
     let watcherId: String?
     var dashboard: String? = nil
+    /// The amount's currency, from the payments behind it (older cards have none).
+    var currency: String? = nil
+    /// A new helper's first result, e.g. "Safe to spend: 412,000 HUF until 10 Dec".
+    var preview: String? = nil
     let createdAt: String
     let expiresAt: String?
     var decidedAt: String?

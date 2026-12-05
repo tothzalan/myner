@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import shlex
+import sqlite3
 from datetime import timedelta
 from typing import Any, Literal
 
@@ -50,7 +51,9 @@ class WatchArgs(BaseModel):
     schedule: Literal["daily", "weekly", "monthly"] | None = Field(None, description="How often it runs")
     on_events: list[str] | None = Field(None, description=f"Also run on these bank events: {', '.join(EVENTS)}")
     because: str | None = Field(
-        None, description="Why you built it, from their data, shown when you ask to keep it", max_length=240
+        None,
+        description="Why you built it, from their data, shown on its New helper card; one short sentence",
+        max_length=160,
     )
     dashboard: str | None = Field(None, description="Name of a chart you saved with save_dashboard, if any")
     user_asked: bool = Field(
@@ -119,7 +122,8 @@ def watch(ctx: ToolContext, a: WatchArgs) -> dict[str, Any]:
                         kind="watcher",
                         title=w.title,
                         because=w.because or "I built this from your bank data.",
-                        action="Keep it",
+                        action="Turn on",
+                        preview=ctx.pseudo.unmask(out.summary)[:140] or None,
                         effect=w.promise,
                         confidence="high",
                         urgency="whenever",
@@ -128,7 +132,7 @@ def watch(ctx: ToolContext, a: WatchArgs) -> dict[str, Any]:
                     ),
                 )
                 result["proposal"] = {"id": p.id, "status": p.status}
-                result["note"] = "It starts once the user taps Keep it."
+                result["note"] = "It starts once the user taps Turn on."
             except Conflict as e:
                 raise ToolError(str(e)) from e
         return result
@@ -145,7 +149,7 @@ def watch(ctx: ToolContext, a: WatchArgs) -> dict[str, Any]:
         return {"watcher": w.id, "state": w.state}
     if a.command == "resume":
         if w.state == "preview":
-            raise ToolError("this watcher waits for the user's Keep it; you can't start it yourself")
+            raise ToolError("this watcher waits for the user's Turn on; you can't start it yourself")
         w.state = "active"
         store.schedule(ctx.user_id, w)
         return {"watcher": w.id, "state": w.state, "next_run_at": w.next_run_at}
@@ -178,16 +182,26 @@ def watch(ctx: ToolContext, a: WatchArgs) -> dict[str, Any]:
 
 class ProposeArgs(BaseModel):
     kind: Literal["action", "question"] = "action"
-    title: str = Field(description="The fact, e.g. 'Storytel renews Friday'", max_length=90)
-    because: str = Field(description="Why, from their data and memory; factual, never judging", max_length=240)
-    action: str = Field(description="Label of the yes button, e.g. 'Remind me Tuesday'", max_length=40)
+    title: str = Field(
+        description="What happened, in plain words a stranger would get, e.g. 'Google charged you twice this "
+        "month' or 'Storytel renews Friday'. No numbers you also give in amount.",
+        max_length=70,
+    )
+    because: str = Field(
+        description="One short sentence on why it matters, from their data and memory; factual, never judging",
+        max_length=140,
+    )
+    action: str = Field(
+        description="The yes button: 1-3 words that fit a phone button, e.g. 'Remind me', 'Show steps'",
+        max_length=18,
+    )
     effect: str = Field(
         description="Exactly what happens on yes, ending with what does not change, e.g. 'I'll send you the "
         "cancel steps on Tue 22 Dec at 18:00. Nothing changes at your bank.'",
         max_length=220,
     )
     evidence: list[str] = Field(default_factory=list, description="bank_transactions.id values behind the numbers")
-    amount: float | None = Field(None, description="Money at stake, if any")
+    amount: float | None = Field(None, description="Money at stake, if any (in the currency of the payments)")
     confidence: Literal["high", "medium", "low"] = "medium"
     urgency: Literal["now", "soon", "whenever"] = Field(
         "soon", description="now: money leaves or falls short within 48 h; soon: this week; whenever"
@@ -221,6 +235,28 @@ def _known_ids(ctx: ToolContext, ids: list[str]) -> set[str]:
         conn.close()
 
 
+def _currency(ctx: ToolContext, ids: list[str]) -> str | None:
+    """The currency of the payments behind a card, else the one most of the user's payments are in."""
+    conn = ctx.checkout.connect()
+    try:
+        if ids:
+            marks = ",".join("?" for _ in ids)
+            sql = (
+                f"SELECT currency FROM bank_transactions WHERE id IN ({marks}) GROUP BY currency ORDER BY COUNT(*) DESC"
+            )
+            row = conn.execute(sql, ids).fetchone()
+            if row and row[0]:
+                return str(row[0]).upper()
+        row = conn.execute(
+            "SELECT currency FROM bank_transactions GROUP BY currency ORDER BY COUNT(*) DESC LIMIT 1"
+        ).fetchone()
+        return str(row[0]).upper() if row and row[0] else None
+    except sqlite3.Error:
+        return None
+    finally:
+        conn.close()
+
+
 def propose(ctx: ToolContext, a: ProposeArgs) -> dict[str, Any]:
     if ctx.wake.kind == "chat":
         raise ToolError("in chat, just ask the user; propose is for things you find in the background")
@@ -248,6 +284,7 @@ def propose(ctx: ToolContext, a: ProposeArgs) -> dict[str, Any]:
         urgency=a.urgency,
         watcher_id=a.watcher_id,
         dashboard=a.dashboard,
+        currency=_currency(ctx, evidence) if a.amount is not None else None,
         dedupe_key=a.dedupe_key,
         expires_at=(utcnow() + timedelta(days=a.expires_in_days)).isoformat(),
         wake_id=ctx.wake.id,

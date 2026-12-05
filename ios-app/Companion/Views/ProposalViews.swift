@@ -1,40 +1,53 @@
 import SwiftUI
 
-/// One thing that needs the user, on Home: the fact, a short reason, and the answer buttons.
+/// One decision for the user, on Home. Every card reads the same way: what kind it is (a heads-up
+/// about something that happened, a new helper on offer, a quick question), what happened in plain
+/// words, what it means in money, why, and one clear button, with "Not now" as a quiet link.
 struct ProposalCard: View {
     @Environment(AppStore.self) private var store
     let proposal: Proposal
     let open: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             Button(action: open) {
-                HStack(alignment: .top, spacing: 12) {
-                    LetterTile(text: proposal.kind == .watcher ? "New" : LetterTile.initials(proposal.title), color: tileColor, size: 40)
-                    VStack(alignment: .leading, spacing: 4) {
-                        if proposal.kind == .watcher { Pill(text: "New trick", tone: .attention) }
-                        Text(proposal.title)
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(Theme.ink)
-                            .multilineTextAlignment(.leading)
-                        Text(shortBecause)
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.mute)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        KindTag(proposal: proposal)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.mute)
                     }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.mute)
+                    .padding(.bottom, 2)
+                    Text(proposal.title)
+                        .font(.headline)
+                        .foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let money = moneyLine {
+                        Text(money)
+                            .font(proposal.kind == .watcher
+                                ? .subheadline.weight(.semibold)
+                                : .system(.title2, design: .rounded, weight: .bold))
+                            .foregroundStyle(proposal.kind == .watcher ? Theme.primary : Theme.ink)
+                            .multilineTextAlignment(.leading)
+                            .privacySensitive()
+                    }
+                    Text(proposal.because)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.mute)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
             .accessibilityHint("Shows why, what changes and the payments behind it")
 
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
                 DecisionButton(proposal: proposal, decision: .approve, filled: true)
-                DecisionButton(proposal: proposal, decision: .notNow, filled: false)
+                NotNowLink(proposal: proposal)
             }
             if let failure = store.decisions.failures[proposal.id] {
                 Text("That didn't go through. \(failure)").font(.footnote).foregroundStyle(Theme.warn).lineLimit(2)
@@ -44,19 +57,56 @@ struct ProposalCard: View {
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
     }
 
-    private var shortBecause: String {
-        var parts: [String] = []
-        if let amount = proposal.amount { parts.append(Money.format(amount, currency: "EUR")) }
-        parts.append(proposal.because)
-        return parts.joined(separator: " · ")
+    private var moneyLine: String? {
+        CardCopy.moneyLine(proposal, fallbackCurrency: store.glance.value?.currency)
+    }
+}
+
+/// "Heads-up", "New helper" or "Quick question", with its icon and colour.
+struct KindTag: View {
+    let proposal: Proposal
+
+    var body: some View {
+        let tag = CardCopy.tag(proposal)
+        Label(tag.text, systemImage: tag.icon)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(tint.opacity(0.12)))
     }
 
-    private var tileColor: Color {
-        switch proposal.urgency {
-        case .now: Theme.warn
-        case .soon: Theme.amber
-        case .whenever: Theme.primary
+    private var tint: Color {
+        switch proposal.kind {
+        case .watcher: Theme.primary
+        case .question: Theme.ink
+        case .action: proposal.urgency == .now ? Theme.warn : Theme.amberText
         }
+    }
+}
+
+/// The quiet "Not now" next to a card's one button.
+struct NotNowLink: View {
+    @Environment(AppStore.self) private var store
+    let proposal: Proposal
+
+    var body: some View {
+        Button {
+            Task { await store.decide(proposal, .notNow) }
+        } label: {
+            if store.decisions.sending[proposal.id] == .notNow {
+                ProgressView()
+            } else {
+                Text(DecisionCopy.label(.notNow, proposal: proposal))
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(Theme.mute)
+        .fixedSize()
+        .padding(.horizontal, 8)
+        .frame(minHeight: 44)
+        .disabled(store.decisions.isSending(proposal.id))
+        .accessibilityHint("Hides it for now. Nothing else happens.")
     }
 }
 
@@ -78,7 +128,7 @@ struct DecisionButton: View {
         } label: {
             HStack(spacing: 6) {
                 if store.decisions.sending[proposal.id] == decision { ProgressView().tint(filled ? .white : Theme.ink) }
-                Text(label ?? DecisionCopy.label(decision, proposal: proposal)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(label ?? DecisionCopy.label(decision, proposal: proposal)).lineLimit(1).minimumScaleFactor(0.75)
             }
         }
         .buttonStyle(PrimaryButtonStyle(filled: filled))
@@ -89,7 +139,7 @@ struct DecisionButton: View {
     private var hint: String {
         switch decision {
         case .approve: proposal.effect
-        case .notNow: "Dismisses this one. Nothing else happens."
+        case .notNow: "Hides it for now. Nothing else happens."
         case .never: "Otis will bring up fewer things like this."
         }
     }
@@ -108,13 +158,14 @@ struct ProposalDetailSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .top, spacing: 12) {
-                        LetterTile(text: LetterTile.initials(proposal.title), size: 48)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(proposal.title).font(Theme.otis(22)).foregroundStyle(Theme.ink)
-                            if let amount = proposal.amount {
-                                Text(Money.format(amount, currency: "EUR")).font(.subheadline).foregroundStyle(Theme.mute)
-                            }
+                    VStack(alignment: .leading, spacing: 8) {
+                        KindTag(proposal: proposal)
+                        Text(proposal.title).font(Theme.otis(22)).foregroundStyle(Theme.ink)
+                        if let money = CardCopy.moneyLine(proposal, fallbackCurrency: store.glance.value?.currency) {
+                            Text(money)
+                                .font(proposal.kind == .watcher ? .body.weight(.semibold) : .system(.title, design: .rounded, weight: .bold))
+                                .foregroundStyle(proposal.kind == .watcher ? Theme.primary : Theme.ink)
+                                .privacySensitive()
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -166,7 +217,7 @@ struct ProposalDetailSheet: View {
                 .padding(16)
                 .background(.bar)
             }
-            .navigationTitle("Needs you")
+            .navigationTitle("Your call")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Close") { dismiss() } } }
             .task { await loadReceipts() }
@@ -200,7 +251,7 @@ struct ProposalDetailSheet: View {
     @ViewBuilder private var watcherSection: some View {
         if let w = watcher {
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel(text: "What this watcher does")
+                SectionLabel(text: "What this helper does")
                 box(fill: Theme.card) {
                     VStack(alignment: .leading, spacing: 10) {
                         let rows = WatcherCopy.details(w, frequency: store.settings.effective.frequency)
@@ -216,7 +267,7 @@ struct ProposalDetailSheet: View {
 
     private var whatChanges: String {
         switch proposal.kind {
-        case .watcher: "I start watching. Nothing changes at your bank, and you can pause it in Watching."
+        case .watcher: "I start doing this for you. Nothing changes at your bank, and you can turn it off any time."
         case .question: "I'll remember your answer. Nothing changes at your bank."
         case .action: "Nothing changes at your bank. Only you can move money."
         }
