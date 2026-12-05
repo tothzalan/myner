@@ -1,0 +1,281 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html[data-text-size='large'] body,
+html[data-text-size='extra-large'] body {
+  zoom: normal;
+}
+
+html[data-text-size='large'] [class*='text-[10px]'] { font-size: 11px !important; }
+html[data-text-size='large'] [class*='text-[11px]'] { font-size: 12px !important; }
+html[data-text-size='large'] [class*='text-[12px]'] { font-size: 13px !important; }
+html[data-text-size='large'] [class*='text-[13px]'] { font-size: 14px !important; }
+html[data-text-size='large'] [class*='text-[14px]'] { font-size: 15px !important; }
+html[data-text-size='large'] [class*='text-[15px]'] { font-size: 16px !important; }
+html[data-text-size='large'] [class*='text-[16px]'] { font-size: 17px !important; }
+html[data-text-size='large'] [class*='text-[17px]'] { font-size: 18px !important; }
+html[data-text-size='large'] [class*='text-[18px]'] { font-size: 20px !important; }
+html[data-text-size='large'] [class*='text-[20px]'] { font-size: 22px !important; }
+html[data-text-size='large'] [class*='text-[22px]'] { letter-spacing: normal !important; }
+html[data-text-size='large'] [class*='text-[24px]'] { font-size: 26px !important; }
+html[data-text-size='large'] [class*='text-[26px]'] { font-size: 28px !important; }
+html[data-text-size='large'] [class*='text-[32px]'] { font-size: 35px !important; }
+html[data-text-size='large'] [class*='text-[36px]'] { font-size: 39px !important; }
+
+html[data-text-size='extra-large'] [class*='text-[9px]'] { font-size: 12px !important; }
+html[data-text-size='extra-large'] [class*='text-[10px]'] { font-size: 13px !important; }
+html[data-text-size='extra-large'] [class*='text-[11px]'] { font-size: 14px !important; }
+html[data-text-size='extra-large'] [class*='text-[12px]'] { font-size: 15px !important; }
+html[data-text-size='extra-large'] [class*='text-[13px]'] { font-size: 16px !important; }
+html[data-text-size='extra-large'] [class*='text-[14px]'] { font-size: 18px !important; }
+html[data-text-size='extra-large'] [class*='text-[15px]'] { font-size: 19px !important; }
+html[data-text-size='extra-large'] [class*='text-[16px]'] { font-size: 20px !important; }
+html[data-text-size='extra-large'] [class*='text-[17px]'] { font-size: 21px !important; }
+html[data-text-size='extra-large'] [class*='text-[18px]'] { font-size: 22px !important; }
+html[data-text-size='extra-large'] [class*='text-[20px]'] { font-size: 24px !important; }
+html[data-text-size='extra-large'] [class*='text-[24px]'] { font-size: 29px !important; }
+html[data-text-size='extra-large'] [class*='text-[26px]'] { font-size: 31px !important; }
+html[data-text-size='extra-large'] [class*='text-[32px]'] { font-size: 38px !important; }
+html[data-text-size='extra-large'] [class*='text-[36px]'] { font-size: 43px !important; }
+
+html[data-high-contrast='true'] body {
+  background: #ffffff;
+}
+
+html[data-high-contrast='true'] .text-ink,
+html[data-high-contrast='true'] [class*='text-ink'] {
+  color: #000000 !important;
+}
+
+html[data-high-contrast='true'] .bg-surface,
+html[data-high-contrast='true'] .bg-canvas {
+  background: #ffffff !important;
+}
+
+html[data-high-contrast='true'] .border,
+html[data-high-contrast='true'] [class*='border-line'] {
+  border-color: #000000 !important;
+}
+
+html[data-high-contrast='true'] button:focus-visible,
+html[data-high-contrast='true'] input:focus-visible {
+  outline: 3px solid #005fcc;
+  outline-offset: 3px;
+}
+
+html[data-theme='ocean'] {
+  --theme-accent: #4F86A6;
+  --theme-accent-light: #E5F0F5;
+}
+
+html[data-theme='lavender'] {
+  --theme-accent: #826AA8;
+  --theme-accent-light: #ECE6F3;
+}
+
+html[data-theme='warm'] {
+  --theme-accent: #B06C50;
+  --theme-accent-light: #F2E4DE;
+}
+
+html[data-theme='ocean'] .bg-sage-500,
+html[data-theme='lavender'] .bg-sage-500,
+html[data-theme='warm'] .bg-sage-500 {
+  background-color: var(--theme-accent) !important;
+}
+
+html[data-theme='ocean'] .bg-sage-100,
+html[data-theme='lavender'] .bg-sage-100,
+html[data-theme='warm'] .bg-sage-100,
+html[data-theme='ocean'] .bg-sage-50,
+html[data-theme='lavender'] .bg-sage-50,
+html[data-theme='warm'] .bg-sage-50 {
+  background-color: var(--theme-accent-light) !important;
+}
+
+html[data-theme='ocean'] .text-sage-600,
+html[data-theme='lavender'] .text-sage-600,
+html[data-theme='warm'] .text-sage-600,
+html[data-theme='ocean'] .text-sage-700,
+html[data-theme='lavender'] .text-sage-700,
+html[data-theme='warm'] .text-sage-700 {
+  color: var(--theme-accent) !important;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-[#EDEAE4] text-ink antialiased;
+  font-feature-settings: 'ss01';
+  -webkit-font-smoothing: antialiased;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+html[data-text-size='extra-large'] .spending-chart-layout {
+  grid-template-columns: 1fr !important;
+  gap: 14px !important;
+}
+
+html[data-text-size='extra-large'] .spending-chart-layout .chart-legend {
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+}
+
+html[data-text-size='large'] .spending-chart-layout,
+html[data-text-size='extra-large'] .spending-chart-layout {
+  gap: 12px !important;
+}
+
+html[data-orientation='landscape'] .app-frame {
+  max-width: 1000px !important;
+  width: calc(100vw - 16px) !important;
+  height: calc(100vh - 16px) !important;
+  max-height: 650px !important;
+  border-radius: 28px !important;
+}
+
+html[data-orientation='landscape'] .landscape-content {
+  bottom: 76px !important;
+}
+
+html[data-orientation='landscape'] .projection-button,
+html[data-orientation='portrait'] .projection-button {
+  position: absolute !important;
+  right: 16px !important;
+  bottom: 84px !important;
+  z-index: 70 !important;
+}
+
+html[data-orientation='landscape'] .landscape-tab-bar,
+html[data-orientation='portrait'] .landscape-tab-bar {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+}
+
+html[data-orientation='landscape']:not([data-text-size='extra-large']) .spending-chart-layout {
+  grid-template-columns: 180px minmax(0, 1fr) !important;
+}
+
+html[data-dark-mode='true'] body,
+html[data-dark-mode='true'] .bg-canvas {
+  background: #111713 !important;
+}
+
+html[data-dark-mode='true'] .bg-surface,
+html[data-dark-mode='true'] .bg-white {
+  background: #1B231E !important;
+}
+
+html[data-dark-mode='true'] .text-ink,
+html[data-dark-mode='true'] [class*='text-ink'] {
+  color: #EDF3EF !important;
+}
+
+html[data-dark-mode='true'] .text-ink-mute,
+html[data-dark-mode='true'] .text-ink-soft,
+html[data-dark-mode='true'] .text-ink-faint {
+  color: #AAB7AF !important;
+}
+
+html[data-dark-mode='true'] .border-line,
+html[data-dark-mode='true'] [class*='border-line'] {
+  border-color: #354139 !important;
+}
+
+html[data-dark-mode='true'] .bg-sage-50,
+html[data-dark-mode='true'] .bg-sage-100 {
+  background: #26362C !important;
+}
+
+html[data-dark-mode='true'] .bg-canvas {
+  background: #111713 !important;
+}
+
+html[data-dark-mode='true'] input,
+html[data-dark-mode='true'] textarea {
+  background: #1B231E;
+  color: #EDF3EF;
+}
+
+/* Premium personal-finance app shell */
+.app-shell {
+  background:
+    radial-gradient(circle at 20% 10%, rgba(95, 138, 98, 0.10), transparent 24rem),
+    radial-gradient(circle at 82% 85%, rgba(210, 164, 85, 0.10), transparent 22rem),
+    #EDEAE4;
+}
+
+.app-frame {
+  isolation: isolate;
+}
+
+.app-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.72), transparent 180px),
+    #FAF8F4;
+}
+
+button,
+input,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #5F8A62;
+  outline-offset: 2px;
+}
+
+.shadow-card {
+  box-shadow: 0 1px 2px rgba(31, 42, 36, 0.04), 0 7px 20px rgba(31, 42, 36, 0.045);
+}
+
+/* Contained in-app action button, rather than a viewport-wide floating button */
+html[data-orientation='landscape'] .projection-button,
+html[data-orientation='portrait'] .projection-button {
+  position: absolute !important;
+  right: 16px !important;
+  bottom: 84px !important;
+  z-index: 70 !important;
+}
+
+html[data-orientation='landscape'] .landscape-tab-bar,
+html[data-orientation='portrait'] .landscape-tab-bar {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+}
+
+html[data-dark-mode='true'] .app-shell {
+  background:
+    radial-gradient(circle at 20% 10%, rgba(95, 138, 98, 0.10), transparent 24rem),
+    #111713 !important;
+}
+
+html[data-dark-mode='true'] .app-frame::before {
+  background: #111713;
+}
