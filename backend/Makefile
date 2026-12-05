@@ -10,7 +10,7 @@ LOCAL := source scripts/emulator_env.sh &&
 SETTING = uv run python -c "from myner.config import Settings; print(Settings.from_env().$(1) or '')"
 
 .PHONY: help setup images up down seed connect api worker dev test test-int lint fmt \
-        salary sync fire chat memory tools inbox llm-check env deploy set-key nuke
+        salary sync fire chat memory tools inbox llm-check env deploy set-key nuke eval eval-smoke
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -52,14 +52,20 @@ dev: ## no Docker at all: API + in-process worker on memory adapters
 test: ## unit tests (memory adapters, scripted LLM; no Docker, no keys)
 	uv run pytest
 
+eval: ## live scenario evals on DeepSeek, 3 trials each (make eval ARGS="-s adobe_chat -k 5 --tag try1")
+	MYNER_ENV=memory uv run --extra machine python -m evals.run $(ARGS)
+
+eval-smoke: ## the 3 demo-critical scenarios once (about 2-4 min, a few cents)
+	MYNER_ENV=memory uv run --extra machine python -m evals.run --smoke --trials 1 $(ARGS)
+
 test-int: ## integration tests against the running emulator and a Docker machine (make images first)
 	$(LOCAL) uv run pytest -m integration tests/integration
 
 lint:
-	uv run ruff check src tests scripts && uv run ruff format --check src tests scripts
+	uv run ruff check src tests scripts evals && uv run ruff format --check src tests scripts evals
 
 fmt:
-	uv run ruff check --fix src tests scripts && uv run ruff format src tests scripts
+	uv run ruff check --fix src tests scripts evals && uv run ruff format src tests scripts evals
 
 salary: ## demo: a salary lands for USER_ID, bank sync runs, agent wakes on salary.detected
 	$(LOCAL) uv run python -m myner.devclock salary $(USER_ID)

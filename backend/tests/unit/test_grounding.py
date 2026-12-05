@@ -131,7 +131,8 @@ EU = (
 def test_comparison_findings_need_a_saving_and_a_name_in_the_reply():
     found = g.comparison_findings([("shell", "{}"), ("find_cheapest_eu_subscription_country", EU)])
     assert [f.names for f in found] == [["Romania"]]
-    assert g.unsaid("Adobe is cheaper billed from **romania**.", found) == []
+    assert g.unsaid("Adobe is about 4,100 Ft a month cheaper billed from **romania**.", found) == []
+    assert g.unsaid("Adobe is cheaper billed from **romania**.", found) == found  # where, but not how much
     assert g.unsaid("Adobe is your biggest subscription.", found) == found
     none = '{"best_country": "Romania", "estimated_monthly_savings_huf": 0}'
     assert g.comparison_findings([("find_cheapest_eu_subscription_country", none)]) == []
@@ -141,7 +142,8 @@ def test_comparison_findings_need_a_saving_and_a_name_in_the_reply():
         '"package_name": "CIB ECO"}, {"bank_name": "MBH Bank Nyrt.", "package_name": "MBH Fix Nulla"}]}'
     )
     (f,) = g.comparison_findings([("compare_bank_account_fees", bank)])
-    assert g.unsaid("MBH Fix Nulla costs nothing.", [f]) == [] and g.unsaid("You pay a bit much.", [f]) == [f]
+    assert g.unsaid("MBH Fix Nulla costs nothing, so you'd save 1,176 Ft a month.", [f]) == []
+    assert g.unsaid("You pay a bit much.", [f]) == [f]
 
 
 def test_a_reply_that_drops_a_comparison_saving_goes_back_once(c):
@@ -169,3 +171,24 @@ def test_people_are_masked_but_shops_are_not():
     for shop in ("Bolt Food", "Apple Services", "Lidl Budapest", "Netflix", "OTP Bank", "Wolt"):
         assert not looks_like_person(shop), shop
     assert name_variants("Valcsev Dániel") == ["Valcsev Dániel", "Dániel Valcsev"]
+
+
+def test_a_zero_fee_a_tool_returned_is_backed():
+    evidence = g.evidence_numbers('{"annual_fee_huf": 0, "monthly_equivalent_huf": 0}')
+    assert g.check("CIB ECO costs 0 Ft a month.", evidence).ok
+    assert not g.check("CIB ECO costs 0 Ft a month.", g.evidence_numbers('{"fee": 1176}')).ok
+
+
+@pytest.mark.parametrize(
+    "text,value", [("Ft3,990", 3990), ("about Ft4,500 less", 4500), ("HUF1,176", 1176), ("$4.09/month", 4.09)]
+)
+def test_a_currency_written_against_the_number_keeps_the_whole_number(text, value):
+    assert [f.value for f in g.figures(text)] == [value]
+
+
+def test_a_comparison_counts_as_said_only_with_its_saving():
+    out = '{"best_country": "Romania", "estimated_monthly_savings_huf": 3992, "estimated_annual_savings_huf": 47910}'
+    found = g.comparison_findings([("find_cheapest_eu_subscription_country", out)])
+    assert g.unsaid("Billed from Romania it is about 12,900 Ft a month.", found) == found  # its price, not the saving
+    assert g.unsaid("Billed from Romania it is about 4,000 Ft a month less.", found) == []
+    assert g.unsaid("In Romania you'd save Ft47,910 a year.", found) == []

@@ -40,7 +40,9 @@ NUMBER = r"\d{1,3}(?:[ ,.\u00a0\u202f]\d{3})+(?:[.,]\d+)?(?!\d)|\d+(?:[.,]\d+)?"
 SUFFIX = r"(?:\s?(?P<mult>k|K|ezer|e|M|m|mn|million|millió|bn|billion|milliárd|mrd)\b)?"
 UNIT = rf"(?:\s?(?P<unit>%|{CURRENCY}))?"
 TOKEN = re.compile(
-    rf"(?P<cur>{CURRENCY}\s?)?(?<![\w./:])(?P<num>{NUMBER}){SUFFIX}{UNIT}(?![\w:/])",
+    # A currency written right before the number ("Ft3,990", "€12") stands in for the space before it.
+    # "4.09/month" is a number; "12/05" is not.
+    rf"(?:(?<!\w)(?P<cur>{CURRENCY})\s?|(?<![\w./:]))(?P<num>{NUMBER}){SUFFIX}{UNIT}(?![\w:]|/\d)",
 )
 RANGE_DASH = re.compile(r"^\s?(?:[–-]|to|and|és|-tól)\s?$")
 
@@ -179,7 +181,7 @@ def evidence_numbers(*texts: str) -> list[float]:
             found.add(round(f.value, 6))
         for raw in re.findall(r"\d+(?:\.\d+)?", text):
             found.add(round(float(raw), 6))
-    return sorted(v for v in found if v > 0)
+    return sorted(v for v in found if v >= 0)  # 0 too: "a 0 Ft package" is a fact a tool can return
 
 
 def _tolerance(f: Figure) -> float:
@@ -272,6 +274,7 @@ class Finding:
     tool: str
     names: list[str]  # any one of these in the reply counts as saying it
     say: str  # the finding in one line, for the note that sends the reply back
+    amounts: list[float] = field(default_factory=list)  # the saving a month and a year: one must be said too
 
 
 def comparison_findings(named_outputs: list[tuple[str, str]]) -> list[Finding]:
@@ -298,7 +301,10 @@ def _finding(tool: str, d: dict) -> Finding | None:
         if saving <= 0 or not country:
             return None
         what = ", ".join(d.get("matched_subscriptions") or []) or "these subscriptions"
-        return Finding(tool, [country], f"{what} cost about {saving:,} HUF a month less in {country}")
+        yearly = d.get("estimated_annual_savings_huf") or saving * 12
+        usd = [v for v in (d.get("monthly_savings_usd"), d.get("annual_savings_usd")) if v]
+        say = f"{what} cost about {saving:,} HUF a month less in {country}"
+        return Finding(tool, [country], say, [saving, yearly, *usd])
     if tool == "compare_bank_account_fees":
         saving = d.get("estimated_monthly_savings_huf") or 0
         if not d.get("is_overpaying") or saving <= 0:
@@ -311,6 +317,7 @@ def _finding(tool: str, d: dict) -> Finding | None:
             names,
             f"{best.get('package_name')} ({best.get('bank_name')}) is about {saving:,} HUF a month cheaper than "
             "what they pay now",
+            [saving, d.get("estimated_annual_savings_huf") or saving * 12],
         )
     if tool == "compare_mobile_tariffs":
         saving = d.get("monthly_savings_vs_cheapest_huf") or 0
@@ -319,13 +326,21 @@ def _finding(tool: str, d: dict) -> Finding | None:
             return None
         names = [n for n in (best.get("provider"), best.get("plan_name")) if n]
         plan = f"{best.get('provider')} {best.get('plan_name')}"
-        return Finding(tool, names, f"{plan} saves about {saving:,} HUF a month")
+        return Finding(tool, names, f"{plan} saves about {saving:,} HUF a month", [saving, saving * 12])
     return None
 
 
 def unsaid(reply: str, findings: list[Finding]) -> list[Finding]:
+    """Findings the reply leaves out: it must name where the saving is and say how much (a month or a year,
+    to the precision it is written in, "about" allowing 5%). Naming the country but quoting its price was
+    not enough for the user to see the saving."""
     low = reply.casefold()
-    return [f for f in findings if not any(n.casefold() in low for n in f.names)]
+    said = figures(reply, material_only=False)
+
+    def says_amount(f: Finding) -> bool:
+        return not f.amounts or any(abs(x.value - a) <= max(a * 0.05, x.unit / 2) for x in said for a in f.amounts)
+
+    return [f for f in findings if not (any(n.casefold() in low for n in f.names) and says_amount(f))]
 
 
 def findings_message(missing: list[Finding]) -> str:

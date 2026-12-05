@@ -1,0 +1,24 @@
+{
+  "user_id": "eva",
+  "display_name": "Eva Example",
+  "seed": 11,
+  "months": 4,
+  "accounts": [
+    {"id": "eva-current", "name": "Current account", "iban": "HU00117730160000000000000000", "currency": "HUF", "opening_balance": 450000}
+  ],
+  "recurring": [
+    {"counterparty": "Northwind Kft", "amount": 720000, "day": 10, "category": "salary", "description": "Salary"},
+    {"counterparty": "Lakas Rent Kft", "amount": -240000, "day": 1, "category": "rent", "description": "Rent"},
+    {"counterparty": "Netflix", "amount": -3990, "day": 3, "category": "subscription", "description": "Card payment"},
+    {"counterparty": "FitLife Gym", "amount": -14900, "day": 2, "category": "subscription", "description": "Membership"},
+    {"counterparty": "MVM Next", "amount": -12500, "day": 12, "category": "utilities", "description": "Electricity"},
+    {"counterparty": "Digi", "amount": -6990, "day": 18, "category": "utilities", "description": "Home internet"},
+    {"counterparty": "Yettel", "amount": -5990, "day": 20, "category": "utilities", "description": "Mobile plan"}
+  ],
+  "spending": [
+    {"counterparties": ["Lidl", "Tesco", "Spar", "Aldi"], "amount": [-18000, -3000], "per_week": 3, "category": "groceries"},
+    {"counterparties": ["Wolt", "Foodora", "Burger Place"], "amount": [-9000, -3500], "per_week": 2, "category": "takeaway"},
+    {"counterparties": ["Bolt", "BKK"], "amount": [-5000, -450], "per_week": 2, "category": "transport"},
+    {"counterparties": ["Zara", "Emag", "MediaMarkt"], "amount": [-45000, -4000], "per_week": 0.6, "category": "shopping"}
+  ]
+}

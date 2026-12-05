@@ -489,7 +489,8 @@ TOOLS.update(
                 "propose",
                 "Ask the user one thing, as a card they answer with one tap (not in chat). Give the fact, "
                 "because (from their data), the yes-button action, its exact effect, and the transaction ids "
-                "behind it. At most three wait at once; the platform decides whether it may notify.",
+                "behind it. The platform shows three at a time and queues the rest, and decides whether it may "
+                "notify: never hold a card back because others are waiting.",
                 _pt.ProposeArgs,
                 _pt.propose,
             ),

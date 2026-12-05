@@ -22,7 +22,7 @@ from pydantic_ai.messages import ModelMessage, ModelResponse
 from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 
-from myner.core import grounding, insights
+from myner.core import briefs, grounding, insights
 from myner.core import tools as toolbox
 from myner.core.activity import Activity, tool_label
 from myner.core.machine import saved_tools
@@ -89,7 +89,8 @@ How you reach the user, by cost to them:
   findings that need a decision. Write it for someone glancing at a phone: the title says what happened in
   plain words ("Google charged you twice this month"), the amount carries the money (never repeat it in the
   title), because is one short sentence, and the action is 1-3 words ("Remind me", "Show steps"). Be
-  honest about confidence; the platform decides whether it may notify, and at most three wait at once.
+  honest about confidence. The platform decides whether it may notify, shows three cards at a time and
+  queues the rest: never hold a finding back because cards are waiting.
   Approve never moves money: the action is what you will do (remind, watch, prepare steps), and the
   effect says nothing changes at their bank.
 - tell_story: the first look after they connect a bank (kind=first_look: 3-4 cards, one number each,
@@ -261,12 +262,25 @@ Then finish with one short sentence. No story and no message to the user in this
 FORECAST_REASON = "first_look.forecast"  # the follow-up wake after the first story
 
 NEW_TRANSACTIONS_PLAN = """## New transactions: they are in Why you woke (payload.transactions)
-Be quick, about five tool calls in all; don't rebuild your tools here. In one query or script, set the new
-rows against their history: a price change on a regular charge, a fee or regular charge that is new, a
-charge that looks doubled, or a burst of spending (several orders in a few days, late at night) that pulls
-safe to spend down (run tools/forecast.py). If one of these deserves the user's attention, make one proposal
-about the most valuable one, with the transaction ids as evidence; otherwise write a line in your
-agent-notes and stop. A fee or regular charge that first appears now is news even if it is small."""
+Be quick, about six tool calls in all; don't rebuild your tools here. In one query or script, set the new
+rows against their history, and look for two kinds of news:
+- Money the user could save on a regular charge among the new rows that you haven't raised with them yet
+  (not in Cards waiting, not in your agent-notes): for a subscription run find_cheapest_eu_subscription_country
+  with that one service; for a bank or account fee run compare_bank_account_fees with the monthly fee from
+  the data and their salary and card spending. A saving the tool finds is news even when the charge itself
+  is steady: the user doesn't know it yet.
+- A price change on a regular charge, a fee or regular charge that is new, a charge that looks doubled, or a
+  burst of spending (several orders in a few days, late at night) that pulls safe to spend down (run
+  tools/forecast.py). A fee or regular charge that first appears now is news even if it is small. A regular
+  charge that went up is news even if it might be an upgrade or a one-off: you can't tell from the data, the
+  user can, so ask on the card (amount: the monthly difference; because: the old and the new amount).
+If one of these deserves the user's attention, make one proposal about the most valuable one, with the
+transaction ids as evidence. For a saving, the amount is the exact monthly saving the tool returned (not
+rounded), the title
+names the service and where it is cheaper ("Adobe costs less billed from Romania", "A free account
+package at CIB"), and because says the catch in a few words. Otherwise write a line in your agent-notes
+and stop."""
+
 
 SALARY_PLAN = """## Salary landed: it is in Why you woke (payload.transactions)
 1. Run tools/forecast.py. Payday is the day this salary landed; the next one is about a month later. If the
@@ -289,6 +303,16 @@ def _data_brief(ctx: ToolContext) -> str:
         )
     except sqlite3.DatabaseError as e:
         return f"## Data brief\n(unavailable: {e})"
+    finally:
+        conn.close()
+
+
+def _new_rows_brief(ctx: ToolContext) -> str:
+    conn = ctx.checkout.connect()
+    try:
+        return briefs.new_rows(conn, list(ctx.wake.payload.get("transactions") or []))
+    except sqlite3.DatabaseError as e:
+        return f"## What the platform sees in the new rows\n(unavailable: {e})"
     finally:
         conn.close()
 
@@ -355,6 +379,7 @@ def build_context(ctx: ToolContext, pending: list[dict]) -> str:
         parts.append(_data_brief(ctx))
         parts.append(FIRST_LOOK_PLAN if w.reason == "bank.connected" else FORECAST_PLAN)
     if w.kind == "event" and w.reason == "transactions.new":
+        parts.append(_new_rows_brief(ctx))
         parts.append(NEW_TRANSACTIONS_PLAN)
     if w.kind == "event" and w.reason == "salary.detected":
         parts.append(SALARY_PLAN)
@@ -366,6 +391,8 @@ def build_context(ctx: ToolContext, pending: list[dict]) -> str:
         parts.append(block("Recent chat", history, "(none)"))
         if w.payload.get("incognito"):
             parts.append("(Incognito chat: it won't be stored or searchable later, and memory is read-only.)")
+        if hint := briefs.comparison_hint(ctx.settings, str(w.payload.get("message", ""))):
+            parts.append(hint)
         parts.append(f"## The user says\n{w.payload.get('message', '')}")
     return ctx.pseudo.mask("\n\n".join(parts))
 
