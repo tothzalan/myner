@@ -1,13 +1,21 @@
 import SwiftUI
 
-/// Helpers: the small helpers Otis built for the user from their own payments. Each card leads with
-/// what the helper found, says what it does, and that Otis built it. Ones waiting for a yes sit on top
-/// with Turn on; reminders follow under "Coming up". (In code and the API these are still "watchers".)
+/// Automations: small jobs Otis set up from the user's payments, shown the way Shortcuts shows
+/// automations: each card has its latest result, When it runs, Then what it does, and an on/off switch.
+/// Ones waiting for a yes sit on top with Turn on; ideas to ask for and upcoming reminders follow.
+/// (In code and the API these are still "watchers".)
 struct WatchingView: View {
     @Environment(AppStore.self) private var store
     @State private var load = LoadState<[Watcher]>.idle
     @State private var cancelError: String?
-    @State private var asking = false
+    @State private var asking: AskRequest?
+    @State private var toggling: Set<String> = []
+    @State private var toggleError: String?
+
+    struct AskRequest: Identifiable {
+        let id = UUID()
+        let prefill: String
+    }
 
     private var watchers: [Watcher] { load.value ?? [] }
     private var waiting: [Watcher] { watchers.filter { $0.state == .preview } }
@@ -25,10 +33,10 @@ struct WatchingView: View {
                             .padding(.horizontal, 4)
                     }
                     if let error = load.error, load.value == nil {
-                        Card { RetryNote(text: "I couldn't fetch your helpers.", detail: error) { await reload() } }
+                        Card { RetryNote(text: "I couldn't fetch your automations.", detail: error) { await reload() } }
                     }
-                    if load.value != nil && watchers.isEmpty {
-                        EmptyHelpers { asking = true }
+                    if let toggleError {
+                        Text("I couldn't switch that. \(toggleError)").font(.footnote).foregroundStyle(Theme.warn)
                     }
                     if !waiting.isEmpty {
                         section("Ready to turn on") {
@@ -36,15 +44,23 @@ struct WatchingView: View {
                         }
                     }
                     if !working.isEmpty {
-                        section(waiting.isEmpty ? nil : "Working for you") {
+                        section(waiting.isEmpty ? nil : "Running") {
                             ForEach(working) { w in card(w) }
+                        }
+                    }
+                    if load.value != nil {
+                        let ideas = WatcherCopy.ideas(excluding: watchers)
+                        if !ideas.isEmpty {
+                            section(watchers.isEmpty ? "Start with one of these" : "More ideas") {
+                                IdeaGallery(ideas: ideas) { asking = AskRequest(prefill: $0.prompt) }
+                            }
                         }
                     }
                     if !upcoming.isEmpty {
                         section(ReminderCopy.sectionTitle) {
                             VStack(spacing: 0) {
                                 ForEach(upcoming) { r in
-                                    ReminderRow(reminder: r, helper: watchers.first { $0.id == r.watcherId }?.title)
+                                    ReminderRow(reminder: r, from: watchers.first { $0.id == r.watcherId }?.title)
                                         .contextMenu {
                                             Button("Cancel reminder", systemImage: "bell.slash", role: .destructive) {
                                                 Task { await cancel(r) }
@@ -68,21 +84,26 @@ struct WatchingView: View {
             }
             .overlay { if load.isLoading && load.value == nil { ProgressView() } }
             .groundBackground()
-            .navigationTitle("Helpers")
+            .navigationTitle("Automations")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("New automation", systemImage: "plus") { asking = AskRequest(prefill: WatcherCopy.askPrefill) }
+                }
+            }
             .task(id: store.lastFinishedRun) { await reload() }
             .onChange(of: store.decisions.decided) { Task { await reload() } }
             .refreshable { await reload() }
-            .sheet(isPresented: $asking) { AskView(prefill: "Could you build me a helper that ") }
+            .sheet(item: $asking) { req in AskView(prefill: req.prefill) }
         }
     }
 
     private var intro: String {
-        if load.value == nil { return load.error == nil ? "Let me find my helpers…" : "These are the helpers I built for you." }
-        if watchers.isEmpty { return "Little helpers I build from your payments. Each one does one job." }
-        return "Little helpers I built from your payments. Each does one job, and you decide which are on."
+        if load.value == nil { return load.error == nil ? "Let me find your automations…" : "These are the automations I set up for you." }
+        if watchers.isEmpty { return "No automations yet. Pick an idea below, or tell me what you want checked, and I'll set it up." }
+        return "Automations I set up from your payments. Each runs on its own, and you decide which are on."
     }
 
-    /// "2 on · all quiet today", "1 on · 1 has something new"
+    /// "2 on · all quiet", "1 on · 1 has something new"
     private var statusLine: String? {
         let on = watchers.filter { $0.state == .active }
         guard !on.isEmpty else { return nil }
@@ -98,12 +119,17 @@ struct WatchingView: View {
     }
 
     private func card(_ w: Watcher) -> some View {
-        HelperCard(watcher: w, offer: offer(for: w)) {
+        AutomationCard(
+            watcher: w,
+            offer: offer(for: w),
+            busy: toggling.contains(w.id),
+            onToggle: { on in Task { await toggle(w, on: on) } }
+        ) {
             WatcherDetail(watcher: w, offer: offer(for: w), onChange: { await reload() })
         }
     }
 
-    /// The Home card behind a helper waiting for a yes: Turn on here answers that card.
+    /// The Home card behind an automation waiting for a yes: Turn on here answers that card.
     private func offer(for w: Watcher) -> Proposal? {
         guard w.state == .preview else { return nil }
         return (store.proposals.value ?? []).first {
@@ -120,44 +146,69 @@ struct WatchingView: View {
         _ = await (r, p)
     }
 
+    /// The card's switch: on (active) or paused. The list updates from the server's answer.
+    private func toggle(_ w: Watcher, on: Bool) async {
+        guard !toggling.contains(w.id) else { return }
+        toggling.insert(w.id)
+        toggleError = nil
+        defer { toggling.remove(w.id) }
+        do {
+            let fresh = try await store.api.patchWatcher(w.id, WatcherPatch(state: on ? .active : .paused))
+            if var list = load.value, let i = list.firstIndex(where: { $0.id == w.id }) {
+                list[i] = fresh
+                load.send(.succeeded(list))
+            }
+        } catch {
+            toggleError = error.localizedDescription
+        }
+    }
+
     private func cancel(_ r: Reminder) async {
         cancelError = nil
         do { try await store.cancelReminder(r) } catch { cancelError = error.localizedDescription }
     }
 }
 
-/// One helper: what it found (big), what it does, when it last looked, who built it. A helper waiting
-/// for a yes carries Turn on and Not now right here.
-private struct HelperCard<Detail: View>: View {
+/// One automation: title and switch, what it found (big), When and Then, when it last and next runs.
+/// One waiting for a yes carries Turn on and Not now instead of the switch.
+private struct AutomationCard<Detail: View>: View {
     let watcher: Watcher
     let offer: Proposal?
+    let busy: Bool
+    let onToggle: (Bool) -> Void
     @ViewBuilder let detail: () -> Detail
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            NavigationLink(destination: detail) {
-                VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                NavigationLink(destination: detail) {
                     HStack(spacing: 10) {
-                        HelperTile(watcher: watcher, size: 32)
+                        AutomationTile(watcher: watcher, size: 32)
                         Text(watcher.title).font(.headline).foregroundStyle(Theme.ink).lineLimit(1)
                         Spacer(minLength: 4)
-                        HelperChip(pill: WatcherCopy.pill(watcher))
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.mute)
                     }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                StateChip(pill: WatcherCopy.pill(watcher))
+                if watcher.state != .preview {
+                    OnSwitch(watcher: watcher, busy: busy, onToggle: onToggle)
+                }
+            }
+
+            NavigationLink(destination: detail) {
+                VStack(alignment: .leading, spacing: 10) {
                     Text(WatcherCopy.headline(watcher))
                         .font(.system(.title3, design: .rounded, weight: .semibold))
                         .foregroundStyle(watcher.state == .paused ? Theme.mute : Theme.ink)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .privacySensitive()
-                    Text(WatcherCopy.doesLine(watcher))
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.ink)
-                        .multilineTextAlignment(.leading)
+                    WhenThen(watcher: watcher)
                     TimelineView(.periodic(from: .now, by: 30)) { ctx in
                         Text(watcher.state == .preview
                             ? WatcherCopy.builtBy(watcher)
-                            : WatcherCopy.statusLine(watcher, now: ctx.date) + " · " + WatcherCopy.builtBy(watcher))
+                            : WatcherCopy.statusLine(watcher, now: ctx.date))
                             .font(.caption)
                             .foregroundStyle(watcher.state == .broken ? Theme.amberText : Theme.mute)
                             .multilineTextAlignment(.leading)
@@ -178,11 +229,69 @@ private struct HelperCard<Detail: View>: View {
         }
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
-        .opacity(watcher.state == .paused ? 0.75 : 1)
+        .opacity(watcher.state == .paused ? 0.8 : 1)
     }
 }
 
-private struct HelperTile: View {
+/// The on/off switch: on means active; off means paused. Disabled while Otis fixes a broken one.
+private struct OnSwitch: View {
+    let watcher: Watcher
+    let busy: Bool
+    let onToggle: (Bool) -> Void
+
+    var body: some View {
+        Toggle(
+            "\(watcher.title) is on",
+            isOn: Binding(get: { watcher.state == .active || watcher.state == .broken }, set: { onToggle($0) })
+        )
+        .labelsHidden()
+        .tint(Theme.primary)
+        .disabled(busy || watcher.state == .broken)
+        .overlay { if busy { ProgressView().controlSize(.small) } }
+    }
+}
+
+/// "When ⏰ 💳 Once a week and when new payments come in / Then Compare your subscriptions…"
+private struct WhenThen: View {
+    let watcher: Watcher
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            row("When") {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    HStack(spacing: 3) {
+                        ForEach(WatcherCopy.whenIcons(watcher), id: \.self) { Image(systemName: $0) }
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.primary)
+                    .accessibilityHidden(true)
+                    Text(WatcherCopy.whenLine(watcher))
+                }
+            }
+            row("Then") { Text(WatcherCopy.thenLine(watcher)) }
+        }
+        .font(.subheadline)
+        .foregroundStyle(Theme.ink)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.ground))
+    }
+
+    private func row<C: View>(_ label: String, @ViewBuilder _ content: () -> C) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(label)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Theme.mute)
+                .frame(width: 38, alignment: .leading)
+            content()
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct AutomationTile: View {
     let watcher: Watcher
     var size: CGFloat = 36
 
@@ -196,61 +305,63 @@ private struct HelperTile: View {
     }
 }
 
-/// "On" (green dot), "Something new" (amber), "Not on yet", "Paused", "Fixing".
-private struct HelperChip: View {
+/// "On" (green dot), "Something new" (amber), "Not on yet", "Paused", "Fixing". On the list the switch
+/// already says on or off, so "On" and "Paused" are only shown on the detail page.
+private struct StateChip: View {
     let pill: WatcherCopy.Pill
+    var always = false
 
     var body: some View {
-        HStack(spacing: 5) {
-            if pill == .on || pill == .new {
-                Circle().fill(pill == .on ? Color(hex: 0x16A34A) : Theme.amber).frame(width: 7, height: 7)
+        if always || !(pill == .on || pill == .paused) {
+            HStack(spacing: 5) {
+                if pill == .on || pill == .new {
+                    Circle().fill(pill == .on ? Color(hex: 0x16A34A) : Theme.amber).frame(width: 7, height: 7)
+                }
+                Text(WatcherCopy.label(pill))
             }
-            Text(WatcherCopy.label(pill))
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(pill == .new || pill == .fixing ? Theme.amberText : pill == .on ? Theme.primary : Theme.mute)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(pill == .on ? Theme.primarySoft : pill == .new || pill == .fixing ? Theme.peach : Theme.ground))
+            .fixedSize()
         }
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(pill == .new || pill == .fixing ? Theme.amberText : pill == .on ? Theme.primary : Theme.mute)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(Capsule().fill(pill == .on ? Theme.primarySoft : pill == .new || pill == .fixing ? Theme.peach : Theme.ground))
-        .fixedSize()
     }
 }
 
-/// Before any helper exists: what helpers are, two examples, and a way to ask for one.
-private struct EmptyHelpers: View {
-    let ask: () -> Void
+/// Ready-made automations to ask Otis for, each as When / Then. Tapping one opens the chat with it written.
+private struct IdeaGallery: View {
+    let ideas: [WatcherCopy.Idea]
+    let pick: (WatcherCopy.Idea) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("No helpers yet. When I spot a job worth doing every week, I'll build a helper and ask you first.")
-                .font(.body)
-                .foregroundStyle(Theme.ink)
-            SectionLabel(text: "Examples").padding(.horizontal, -12)
-            example("arrow.triangle.2.circlepath", "Subscription check", "Tells you when a regular payment goes up.")
-            example("calendar.badge.clock", "Safe to spend", "What you can spend each day until payday.")
-            Button("Ask Otis for one", systemImage: "bubble.left.fill", action: ask)
-                .buttonStyle(PrimaryButtonStyle(filled: false))
-                .padding(.top, 4)
-        }
-    }
-
-    private func example(_ icon: String, _ title: String, _ text: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.primary)
-                .frame(width: 32, height: 32)
-                .background(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.primary.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
-                Text(text).font(.footnote).foregroundStyle(Theme.mute)
+        VStack(spacing: 10) {
+            ForEach(ideas) { idea in
+                Button { pick(idea) } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: idea.icon)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Theme.primary)
+                            .frame(width: 32, height: 32)
+                            .background(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.primary.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(idea.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
+                            Text("When: \(idea.when)").font(.footnote).foregroundStyle(Theme.mute)
+                            Text("Then: \(idea.then)").font(.footnote).foregroundStyle(Theme.mute)
+                        }
+                        .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(Theme.primary)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.ink.opacity(0.1), style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Set up \(idea.title). When \(idea.when), then \(idea.then).")
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.ink.opacity(0.08), style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Example: \(title). \(text)")
     }
 }
 
@@ -266,7 +377,7 @@ private struct ReadOnlyFooter: View {
 
 private struct ReminderRow: View {
     let reminder: Reminder
-    let helper: String?
+    let from: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -280,8 +391,8 @@ private struct ReminderRow: View {
                 Text(ReminderCopy.when(reminder)).font(.caption.weight(.semibold)).foregroundStyle(Theme.mute)
                 Text(reminder.title).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
                 Text(reminder.body).font(.subheadline).foregroundStyle(Theme.ink).lineLimit(2)
-                if let helper {
-                    Text("From \(helper)").font(.caption).foregroundStyle(Theme.primary)
+                if let from {
+                    Text("From \(from)").font(.caption).foregroundStyle(Theme.primary)
                 } else if !reminder.because.isEmpty {
                     Text(reminder.because).font(.caption).foregroundStyle(Theme.mute).lineLimit(2)
                 }
@@ -294,8 +405,8 @@ private struct ReminderRow: View {
     }
 }
 
-/// One helper in full: what it found, what it does, why Otis built it, what it can and can't do,
-/// its chart, what it has found so far, and its controls.
+/// One automation in full: its result and Run now, When / Then, why Otis built it, what it can and
+/// can't do, its chart, the run log, and its settings.
 private struct WatcherDetail: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -309,8 +420,11 @@ private struct WatcherDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 hero
-                box("What I do") {
-                    Text(watcher.promise).font(Theme.otisBody).foregroundStyle(Theme.ink)
+                box("How it works") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        WhenThen(watcher: watcher)
+                        Text(WatcherCopy.howItWorks).font(.footnote).foregroundStyle(Theme.mute)
+                    }
                 }
                 box("Why I built this") {
                     VStack(alignment: .leading, spacing: 8) {
@@ -320,10 +434,9 @@ private struct WatcherDetail: View {
                         Label(WatcherCopy.builtFrom(watcher), systemImage: "sparkles")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Theme.primary)
-                        Text(WatcherCopy.howItWorks).font(.footnote).foregroundStyle(Theme.mute)
                     }
                 }
-                box("What I can and can't do") {
+                box("What it can and can't do") {
                     VStack(alignment: .leading, spacing: 10) {
                         let rows = WatcherCopy.details(watcher, frequency: store.settings.effective.frequency)
                         ForEach(Array(rows.enumerated()), id: \.offset) { i, d in
@@ -345,15 +458,8 @@ private struct WatcherDetail: View {
                         }
                     }
                 }
-                box("What I've found") { found }
+                box("Run log") { runLog }
                 if watcher.state != .preview { controls }
-                if case .failed(let label, let reason) = action {
-                    HStack {
-                        Text("\(label) didn't work. \(reason)").font(.footnote).foregroundStyle(Theme.warn)
-                        Spacer()
-                        Button("OK") { action.send(.dismiss) }.font(.footnote)
-                    }
-                }
             }
             .padding(16)
             .padding(.bottom, 24)
@@ -367,22 +473,22 @@ private struct WatcherDetail: View {
             Task {
                 let stillThere = await reload()
                 await onChange()
-                if !stillThere { dismiss() }  // "Not now" on a helper that wasn't on removes it
+                if !stillThere { dismiss() }  // "Not now" on one that wasn't on removes it
             }
         }
         .confirmationDialog("Remove \(watcher.title)?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Remove helper", role: .destructive) { Task { await remove() } }
+            Button("Remove automation", role: .destructive) { Task { await remove() } }
         } message: {
-            Text("I'll stop doing this. What I've learned stays in my notes.")
+            Text("I'll stop running it. What I've learned stays in my notes.")
         }
     }
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                HelperTile(watcher: watcher, size: 40)
+                AutomationTile(watcher: watcher, size: 40)
                 Spacer()
-                HelperChip(pill: WatcherCopy.pill(watcher))
+                StateChip(pill: WatcherCopy.pill(watcher), always: true)
             }
             Text(WatcherCopy.headline(watcher))
                 .font(.system(.title2, design: .rounded, weight: .bold))
@@ -400,6 +506,32 @@ private struct WatcherDetail: View {
                     NotNowLink(proposal: offer)
                 }
                 .padding(.top, 4)
+            } else if watcher.state == .active {
+                Button {
+                    Task { await runNow() }
+                } label: {
+                    HStack(spacing: 8) {
+                        if action.isRunning("Run now") {
+                            ProgressView().tint(Theme.primary)
+                            Text("Running…")
+                        } else {
+                            Image(systemName: "play.fill")
+                            Text("Run now")
+                        }
+                    }
+                }
+                .buttonStyle(PrimaryButtonStyle(filled: false))
+                .disabled(action.isRunning)
+                .padding(.top, 4)
+            }
+            if case .failed(let label, let reason) = action {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(label == "Run now" ? reason : "\(label) didn't work. \(reason)")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.warn)
+                    Spacer()
+                    Button("OK") { action.send(.dismiss) }.font(.footnote)
+                }
             }
         }
         .padding(16)
@@ -408,33 +540,48 @@ private struct WatcherDetail: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Findings first, quiet checks collapsed into one line, "checks" rather than "runs".
-    @ViewBuilder private var found: some View {
-        let runs = watcher.recentRuns
-        let findings = runs.filter { $0.result == .finding }
-        let quiet = runs.count - findings.count
-        VStack(alignment: .leading, spacing: 10) {
+    /// Every recent run, newest first: what it found and what started it.
+    @ViewBuilder private var runLog: some View {
+        let entries = WatcherCopy.log(watcher)
+        VStack(alignment: .leading, spacing: 12) {
             if let tally = WatcherCopy.tally(watcher) {
                 Text(tally).font(.footnote.weight(.semibold)).foregroundStyle(Theme.mute)
             }
-            if runs.isEmpty {
-                Text(watcher.state == .preview ? "Turn it on and I'll start checking." : "The first check is coming.")
+            if entries.isEmpty {
+                Text(watcher.state == .preview ? "Turn it on and its runs show up here." : "The first run is coming.")
                     .foregroundStyle(Theme.mute)
             }
-            ForEach(Array(findings.enumerated()), id: \.offset) { _, run in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: "sparkle").foregroundStyle(Theme.amber)
-                    Text(run.summary.isEmpty ? "Found something new" : run.summary).foregroundStyle(Theme.ink)
-                    Spacer()
-                    RelativeTime(date: run.date).font(.caption).foregroundStyle(Theme.mute)
+            ForEach(Array(entries.enumerated()), id: \.offset) { _, e in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: icon(e.result))
+                        .foregroundStyle(e.result == .finding ? Theme.amber : e.result == .error ? Theme.warn : Theme.mute)
+                        .frame(width: 18)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(e.text)
+                            .font(.subheadline.weight(e.result == .finding ? .semibold : .regular))
+                            .foregroundStyle(Theme.ink)
+                            .privacySensitive()
+                        HStack(spacing: 4) {
+                            Text(e.trigger)
+                            if let date = e.date {
+                                Text("·")
+                                RelativeTime(date: date)
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(Theme.mute)
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }
-            if quiet > 0 {
-                Label(quiet == 1 ? "Checked once more, nothing new" : "Checked \(quiet) more times, nothing new", systemImage: "checkmark.circle")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.mute)
-            }
+        }
+    }
+
+    private func icon(_ r: Watcher.Result) -> String {
+        switch r {
+        case .finding: "sparkle"
+        case .quiet: "checkmark.circle"
+        case .error: "exclamationmark.triangle"
         }
     }
 
@@ -446,7 +593,7 @@ private struct WatcherDetail: View {
                     get: { watcher.state == .active || watcher.state == .broken },
                     set: { on in Task { await apply(on ? "Turning on" : "Pausing", WatcherPatch(state: on ? .active : .paused)) } }
                 )) {
-                    Label("Helper is on", systemImage: "power")
+                    Label("Automation is on", systemImage: "power")
                 }
                 .tint(Theme.primary)
                 .disabled(action.isRunning || watcher.state == .broken)
@@ -471,7 +618,7 @@ private struct WatcherDetail: View {
                     confirmRemove = true
                 } label: {
                     HStack {
-                        Label("Remove helper", systemImage: "trash")
+                        Label("Remove automation", systemImage: "trash")
                         Spacer()
                         if action.isRunning("Remove") { ProgressView() }
                     }
@@ -493,11 +640,29 @@ private struct WatcherDetail: View {
         }
     }
 
-    /// False once the helper is gone.
+    /// False once the automation is gone.
     private func reload() async -> Bool {
         guard let fresh = try? await store.api.watcher(watcher.id) else { return false }
         watcher = fresh
         return true
+    }
+
+    /// Asks the server for one extra run, then watches for it to land (about every 2 s, for up to 40 s).
+    private func runNow() async {
+        guard action.send(.start("Run now")) else { return }
+        let before = watcher.lastRunAt
+        do {
+            try await store.api.runWatcher(watcher.id)
+        } catch {
+            action.send(.failed(APIClient.status(of: error) == 429 ? WatcherCopy.runNowLimited : error.localizedDescription))
+            return
+        }
+        for _ in 0..<20 {
+            try? await Task.sleep(for: .seconds(2))
+            if await reload(), watcher.lastRunAt != before { break }
+        }
+        action.send(.succeeded)
+        await onChange()
     }
 
     private func apply(_ label: String, _ patch: WatcherPatch) async {

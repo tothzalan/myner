@@ -43,7 +43,7 @@ class WatchArgs(BaseModel):
     title: str | None = Field(None, description="Short name the user sees, e.g. 'Subscription check'", max_length=40)
     promise: str | None = Field(
         None,
-        description="One sentence in your voice saying what you'll do, e.g. 'Every Monday I compare your "
+        description="One sentence in your voice saying what you'll do, e.g. 'Once a week I compare your "
         "subscriptions with last month and tell you if a price changes.'",
         max_length=200,
     )
@@ -52,8 +52,15 @@ class WatchArgs(BaseModel):
     on_events: list[str] | None = Field(None, description=f"Also run on these bank events: {', '.join(EVENTS)}")
     because: str | None = Field(
         None,
-        description="Why you built it, from their data, shown on its New helper card; one short sentence",
+        description="Why you built it, from their data, shown on its New automation card; one short sentence. "
+        "Any count or amount in it must match what the script's summary says",
         max_length=160,
+    )
+    does: str | None = Field(
+        None,
+        description="What it does each time, as a short instruction without the timing; the app shows it as "
+        "'Then: ...', e.g. 'Compare your subscriptions with last month and tell you if a price changes'",
+        max_length=90,
     )
     dashboard: str | None = Field(None, description="Name of a chart you saved with save_dashboard, if any")
     user_asked: bool = Field(
@@ -107,11 +114,12 @@ def watch(ctx: ToolContext, a: WatchArgs) -> dict[str, Any]:
             schedule=a.schedule,
             on_events=events,
             because=ctx.pseudo.unmask(a.because or ""),
+            does=ctx.pseudo.unmask(a.does or ""),
             dashboard=a.dashboard,
             state="active" if immediate else "preview",
         )
         store.new_findings(w, out.findings)  # what it finds today is known; only new findings count later
-        store.record_run(ctx.user_id, w, "finding" if out.findings else "quiet", out.summary)
+        store.record_run(ctx.user_id, w, "finding" if out.findings else "quiet", out.summary, trigger="setup")
         store.schedule(ctx.user_id, w)
         result: dict[str, Any] = {"watcher": w.id, "state": w.state, "first_run": out.summary}
         if not immediate:
@@ -155,7 +163,7 @@ def watch(ctx: ToolContext, a: WatchArgs) -> dict[str, Any]:
         return {"watcher": w.id, "state": w.state, "next_run_at": w.next_run_at}
 
     # update
-    for name in ("title", "promise", "because"):
+    for name in ("title", "promise", "because", "does"):
         if (v := getattr(a, name)) is not None:
             setattr(w, name, ctx.pseudo.unmask(v))
     if a.schedule is not None:

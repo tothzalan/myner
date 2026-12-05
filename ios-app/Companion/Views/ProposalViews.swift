@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One decision for the user, on Home. Every card reads the same way: what kind it is (a heads-up
-/// about something that happened, a new helper on offer, a quick question), what happened in plain
+/// about something that happened, a new automation on offer, a quick question), what happened in plain
 /// words, what it means in money, why, and one clear button, with "Not now" as a quiet link.
 struct ProposalCard: View {
     @Environment(AppStore.self) private var store
@@ -62,7 +62,7 @@ struct ProposalCard: View {
     }
 }
 
-/// "Heads-up", "New helper" or "Quick question", with its icon and colour.
+/// "Heads-up", "New automation" or "Quick question", with its icon and colour.
 struct KindTag: View {
     let proposal: Proposal
 
@@ -251,7 +251,7 @@ struct ProposalDetailSheet: View {
     @ViewBuilder private var watcherSection: some View {
         if let w = watcher {
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel(text: "What this helper does")
+                SectionLabel(text: "What this automation does")
                 box(fill: Theme.card) {
                     VStack(alignment: .leading, spacing: 10) {
                         let rows = WatcherCopy.details(w, frequency: store.settings.effective.frequency)

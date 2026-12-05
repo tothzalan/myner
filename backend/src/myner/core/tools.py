@@ -480,7 +480,7 @@ TOOLS.update(
                 '{"safe_to_spend": 212.0, "low": 180, "high": 240, "payday": "YYYY-MM-DD"} (optional)}. '
                 "Quiet runs cost nothing; new findings (by key) wake you to decide what to tell the user. "
                 "create test-runs the script first. New watchers wait for the user's 'Turn on' on a New "
-                "helper card that shows the summary as the payoff. "
+                "automation card that shows the summary as the payoff. "
                 "Commands: create, update, pause, resume, remove, list.",
                 _pt.WatchArgs,
                 _pt.watch,

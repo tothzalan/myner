@@ -634,3 +634,27 @@ def test_a_valuable_card_jumps_the_queue_but_never_bumps_a_watcher_card():
     for name in ("w1", "w2", "w3"):
         only.add("u", make(name, "watcher"))
     assert only.add("u", make("Urgent", urgency="now", confidence="high", amount=1)).status == "queued"
+
+
+def test_run_now_runs_an_automation_that_is_on_and_logs_who_started_it(c, client):
+    connect_with_watcher(c)
+    # Not on yet: Run now is refused until the user turns it on.
+    assert client.post("/users/alice/watchers/count-check/run").status_code == 409
+    (p,) = client.get("/users/alice/proposals?status=open").json()
+    client.post(f"/users/alice/proposals/{p['id']}/decision", json={"decision": "approve"})
+    drain(c)  # turning it on runs it once
+    # It just ran, so a second tap right away is turned down instead of queuing another run.
+    assert client.post("/users/alice/watchers/count-check/run").status_code == 429
+
+    ws = loop.watchers(c)
+    w = ws.get("alice", "count-check")
+    w.last_run_at = (utcnow() - timedelta(minutes=5)).isoformat()
+    ws.put("alice", w)
+    planned = w.next_run_at
+    assert client.post("/users/alice/watchers/count-check/run").status_code == 202
+    drain(c)
+    after = client.get("/users/alice/watchers/count-check").json()
+    assert after["runs"][0]["trigger"] == "manual"
+    assert after["next_run_at"] == planned  # the schedule stays as it was
+    assert ws.get("alice", "count-check").last_event_run_at is None  # not counted against "less often"
+    assert client.post("/users/alice/watchers/nope/run").status_code == 404

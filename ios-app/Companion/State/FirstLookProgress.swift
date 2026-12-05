@@ -13,7 +13,7 @@ struct FirstLookProgress: Equatable, Sendable {
             case .reading: "Reading your accounts"
             case .payments: "Finding your regular payments"
             case .payday: "Working out your payday"
-            case .watching: "Setting up what I'll keep an eye on"
+            case .watching: "Setting up your automations"
             case .writing: "Writing up what I found"
             }
         }

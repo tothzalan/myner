@@ -20,9 +20,19 @@ enum ProposalList {
 
     /// The section over the cards. No count: "2 of 3" reads as a missing third card.
     static func header(count: Int) -> String { "Your call" }
+
+    static let calm = "All calm. Nothing needs you."
+
+    /// The calm card under an empty "Your call" says the same thing as Otis's calm headline, so it only
+    /// shows when the headline says something else (e.g. "Payday in 5 days"). `headline` is nil while
+    /// Otis's line is still loading.
+    static func showsCalmCard(headline: String?) -> Bool {
+        guard let headline else { return true }
+        return headline.trimmingCharacters(in: .whitespacesAndNewlines) != calm
+    }
 }
 
-/// What a card says, by kind: a heads-up about something that happened, an offer of a new helper, or a
+/// What a card says, by kind: a heads-up about something that happened, an offer of a new automation, or a
 /// quick question. Pure, so the copy is testable.
 enum CardCopy {
     struct Tag: Equatable, Sendable {
@@ -33,13 +43,13 @@ enum CardCopy {
     static func tag(_ p: Proposal) -> Tag {
         switch p.kind {
         case .action: Tag(text: "Heads-up", icon: "bell.fill")
-        case .watcher: Tag(text: "New helper", icon: "sparkles")
+        case .watcher: Tag(text: "New automation", icon: "clock.arrow.circlepath")
         case .question: Tag(text: "Quick question", icon: "questionmark.bubble.fill")
         }
     }
 
     /// The one line that says what it means in money: the amount in its own currency for a heads-up,
-    /// the first result for a new helper. Nil when there is nothing honest to show.
+    /// the first result for a new automation. Nil when there is nothing honest to show.
     static func moneyLine(_ p: Proposal, fallbackCurrency: String?) -> String? {
         if p.kind == .watcher {
             let preview = p.preview?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -122,7 +132,7 @@ struct DecisionBook: Equatable, Sendable {
     /// Each answer says what happens next, so a "no" has a visible consequence too.
     static func confirmation(_ p: Proposal, _ d: Decision) -> String {
         switch (d, p.kind) {
-        case (.approve, .watcher): return "Done. \(p.title) is on. You'll find it in Helpers."
+        case (.approve, .watcher): return "Done. \(p.title) is on. You'll find it in Automations."
         case (.approve, _): return "Done. I'll take it from here."
         case (.notNow, _): return "Okay, I'll leave it for now."
         case (.never, _): return "Got it. You'll see fewer like this."
@@ -144,7 +154,7 @@ enum DecisionCopy {
         switch d {
         case .approve:
             let action = proposal?.action.trimmingCharacters(in: .whitespaces) ?? ""
-            if proposal?.kind == .watcher { return "Turn on" }  // older helper cards still say "Keep it"
+            if proposal?.kind == .watcher { return "Turn on" }  // older cards still say "Keep it"
             return action.isEmpty ? "Yes" : action
         case .notNow: return "Not now"
         case .never: return "Fewer like this"
