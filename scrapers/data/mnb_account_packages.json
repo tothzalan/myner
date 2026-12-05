@@ -1,0 +1,3125 @@
+{
+  "source_url": "https://www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei",
+  "scraped_at_utc": "2026-12-04T20:02:27.077307Z",
+  "profile_count": 7,
+  "profiles": [
+    {
+      "slug": "vegyes-fizetesi-szokasokkal-rendelkezo-ugyfelek-koltsege",
+      "url": "https://www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei/vegyes-fizetesi-szokasokkal-rendelkezo-ugyfelek-koltsege",
+      "title": "Vegyes fizetési szokásokkal rendelkező ügyfelek költsége",
+      "description": "Számlájukat vegyesen használók – akik jövedelmüknek körülbelül felét készpénzzel, felét pedig elektronikus fizetéssel költik el, és átlag alatti (medián) jövedelemmel rendelkeznek",
+      "reference_date": "2026-06-30",
+      "baseline_attributes": {
+        "Életkor": "30-65 év közötti",
+        "Kivonat típusa": "elektronikus",
+        "Számlára érkező havi nettó jövedelem": "427 500 Ft",
+        "Internetbank szolgáltatás": "igen",
+        "Mobilbanki szolgáltatás": "igen",
+        "SMS": "Kártya- és számlahasználatra vonatkozó SMS-szolgáltatás",
+        "Nyilatkozat ingyenes készpénzfelvételre": "igen",
+        "Megtakarítási állomány": "200 000Ft"
+      },
+      "payment_habits": [
+        {
+          "activity": "Készpénzfelvétel betéti bankkártyával saját ATM-ből",
+          "monthly_count": 2,
+          "monthly_value_huf": 150000
+        },
+        {
+          "activity": "Átutalás elektronikusan",
+          "monthly_count": 1,
+          "monthly_value_huf": 20000
+        },
+        {
+          "activity": "Csoportos Beszedés",
+          "monthly_count": 1,
+          "monthly_value_huf": 15000
+        },
+        {
+          "activity": "Betéti kártyával történő vásárlás belföldön",
+          "monthly_count": 26,
+          "monthly_value_huf": 130000
+        }
+      ],
+      "top_20_cost_distribution": {
+        "min_annual_cost_huf": 8880,
+        "max_annual_cost_huf": 29400,
+        "avg_annual_cost_huf": 22144,
+        "median_annual_cost_huf": 23964
+      },
+      "packages": [
+        {
+          "rank": 1,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Fix Nulla",
+          "annual_fee_huf": 8880
+        },
+        {
+          "rank": 2,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Plusz",
+          "annual_fee_huf": 10800
+        },
+        {
+          "rank": 3,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Hello",
+          "annual_fee_huf": 13790
+        },
+        {
+          "rank": 4,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking",
+          "annual_fee_huf": 16800
+        },
+        {
+          "rank": 5,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Extra számlacsomag",
+          "annual_fee_huf": 18305
+        },
+        {
+          "rank": 6,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "OTP TOP számlacsomag ajánlat - 12 hónapig havi díjmentes új ügyfelek részére",
+          "annual_fee_huf": 18720
+        },
+        {
+          "rank": 7,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Partner Plusz számlacsomag",
+          "annual_fee_huf": 19913
+        },
+        {
+          "rank": 8,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium 2.0 Díjcsomag",
+          "annual_fee_huf": 20590
+        },
+        {
+          "rank": 9,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium X Díjcsomag",
+          "annual_fee_huf": 20590
+        },
+        {
+          "rank": 10,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "George Díjcsomag",
+          "annual_fee_huf": 23520
+        },
+        {
+          "rank": 11,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "GRÁNIT Basic",
+          "annual_fee_huf": 24408
+        },
+        {
+          "rank": 12,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Smart számlacsomag",
+          "annual_fee_huf": 24660
+        },
+        {
+          "rank": 13,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény Plusz számlacsomag",
+          "annual_fee_huf": 24713
+        },
+        {
+          "rank": 14,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Alapszámla",
+          "annual_fee_huf": 26448
+        },
+        {
+          "rank": 15,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) átutalási kedvezménnyel",
+          "annual_fee_huf": 27538
+        },
+        {
+          "rank": 16,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) SMS szolgáltatás kedvezménnyel",
+          "annual_fee_huf": 27586
+        },
+        {
+          "rank": 17,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH minimum plusz számlacsomag - jóváírásból származó díjkedvezménnyel",
+          "annual_fee_huf": 28182
+        },
+        {
+          "rank": 18,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Alapszámla",
+          "annual_fee_huf": 28920
+        },
+        {
+          "rank": 19,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet Nova HUF",
+          "annual_fee_huf": 29124
+        },
+        {
+          "rank": 20,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Aktív Számla",
+          "annual_fee_huf": 29400
+        },
+        {
+          "rank": 21,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - Standard számlacsomag ajánlat",
+          "annual_fee_huf": 30144
+        },
+        {
+          "rank": 22,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) kártyadíj kedvezménnyel",
+          "annual_fee_huf": 30586
+        },
+        {
+          "rank": 23,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet FIX 2",
+          "annual_fee_huf": 31212
+        },
+        {
+          "rank": 24,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Standard lakossági fizetési számla",
+          "annual_fee_huf": 31436
+        },
+        {
+          "rank": 25,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Alapszámla",
+          "annual_fee_huf": 32112
+        },
+        {
+          "rank": 26,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Raiffiesen Alapszámla",
+          "annual_fee_huf": 32352
+        },
+        {
+          "rank": 27,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Alapszámla",
+          "annual_fee_huf": 33276
+        },
+        {
+          "rank": 28,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Elektronikus számla",
+          "annual_fee_huf": 33380
+        },
+        {
+          "rank": 29,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis Számla",
+          "annual_fee_huf": 34140
+        },
+        {
+          "rank": 30,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet FIX 5",
+          "annual_fee_huf": 35304
+        },
+        {
+          "rank": 31,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO",
+          "annual_fee_huf": 35856
+        },
+        {
+          "rank": 32,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Grátisz számlacsomag",
+          "annual_fee_huf": 36540
+        },
+        {
+          "rank": 33,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH kényelmi plusz számlacsomag - jóváírásból származó díjkedvezménnyel",
+          "annual_fee_huf": 36606
+        },
+        {
+          "rank": 34,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - TOP számlacsomag ajánlat",
+          "annual_fee_huf": 36708
+        },
+        {
+          "rank": 35,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "Alapszámla2",
+          "annual_fee_huf": 36756
+        },
+        {
+          "rank": 36,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "EU Alapszámla",
+          "annual_fee_huf": 39048
+        },
+        {
+          "rank": 37,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény számlacsomag",
+          "annual_fee_huf": 39209
+        },
+        {
+          "rank": 38,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Lakossági bankszámla",
+          "annual_fee_huf": 41496
+        },
+        {
+          "rank": 39,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Mobil Aktív Plusz",
+          "annual_fee_huf": 43334
+        },
+        {
+          "rank": 40,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Alapszámla",
+          "annual_fee_huf": 44748
+        },
+        {
+          "rank": 41,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "BÁZIS lakossági fizetési számla",
+          "annual_fee_huf": 45858
+        },
+        {
+          "rank": 42,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Prémium",
+          "annual_fee_huf": 46500
+        },
+        {
+          "rank": 43,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil S számlacsomag",
+          "annual_fee_huf": 46722
+        },
+        {
+          "rank": 44,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Alapszámla",
+          "annual_fee_huf": 48816
+        },
+        {
+          "rank": 45,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Befektetési kártyaszámla",
+          "annual_fee_huf": 49313
+        },
+        {
+          "rank": 46,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Belépő számlacsomag",
+          "annual_fee_huf": 49313
+        },
+        {
+          "rank": 47,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH kényelmi plusz számlacsomag",
+          "annual_fee_huf": 51882
+        },
+        {
+          "rank": 48,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Prémium számlacsomag",
+          "annual_fee_huf": 54120
+        },
+        {
+          "rank": 49,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil M számlacsomag",
+          "annual_fee_huf": 58722
+        },
+        {
+          "rank": 50,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Classic",
+          "annual_fee_huf": 60138
+        },
+        {
+          "rank": 51,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Ikon Plusz",
+          "annual_fee_huf": 66296
+        },
+        {
+          "rank": 52,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil L számlacsomag",
+          "annual_fee_huf": 70722
+        },
+        {
+          "rank": 53,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Bázis Díjcsomag",
+          "annual_fee_huf": 77638
+        },
+        {
+          "rank": 54,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Standard Lakossági bankszámla",
+          "annual_fee_huf": 77638
+        },
+        {
+          "rank": 55,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO_Plusz",
+          "annual_fee_huf": 120960
+        },
+        {
+          "rank": 56,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Prime",
+          "annual_fee_huf": 124041
+        },
+        {
+          "rank": 57,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Safe Díjcsomag",
+          "annual_fee_huf": 128770
+        },
+        {
+          "rank": 58,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Up Díjcsomag",
+          "annual_fee_huf": 128770
+        },
+        {
+          "rank": 59,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking Plus",
+          "annual_fee_huf": 280800
+        }
+      ]
+    },
+    {
+      "slug": "digitalis-fizetesi-szokasokkal-rendelkezo-ugyfelek-koltsege",
+      "url": "https://www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei/digitalis-fizetesi-szokasokkal-rendelkezo-ugyfelek-koltsege",
+      "title": "Digitális fizetési szokásokkal rendelkező ügyfelek költsége",
+      "description": "Digitális ügyfelek – akik a lehető legtöbb helyzetben digitálisan, bankkártyával vagy átutalással fizetnek, és átlagjövedelemmel rendelkeznek",
+      "reference_date": "2026-06-30",
+      "baseline_attributes": {
+        "Életkor": "30-65 év közötti",
+        "Kivonat típusa": "elektronikus",
+        "Számlára érkező havi nettó jövedelem": "548 900 Ft",
+        "Internetbank szolgáltatás": "igen",
+        "Mobilbanki szolgáltatás": "igen",
+        "SMS": "Nem kér (inkább mobilértesítést használ)",
+        "Nyilatkozat ingyenes készpénzfelvételre": "igen",
+        "Megtakarítási állomány": "300 000 Ft",
+        "Digitalizálható kártya": "igen"
+      },
+      "payment_habits": [
+        {
+          "activity": "Készpénzfelvétel betéti bankkártyával saját ATM-ből",
+          "monthly_count": 1,
+          "monthly_value_huf": 50000
+        },
+        {
+          "activity": "Átutalás elektronikusan",
+          "monthly_count": 4,
+          "monthly_value_huf": 80000
+        },
+        {
+          "activity": "Betéti kártyával történő vásárlás belföldön",
+          "monthly_count": 42,
+          "monthly_value_huf": 210000
+        }
+      ],
+      "top_20_cost_distribution": {
+        "min_annual_cost_huf": 0,
+        "max_annual_cost_huf": 14112,
+        "avg_annual_cost_huf": 4723,
+        "median_annual_cost_huf": 2705
+      },
+      "packages": [
+        {
+          "rank": 1,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 2,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO_Plusz",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 3,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Plusz",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 4,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH prémium számlacsomag - átutalás jóváírásból és betéti bank- és hitelkártyás vásárlásokból származó 100%-os díjkedvezménnyel",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 5,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Fix Nulla",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 6,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "OTP TOP számlacsomag ajánlat - 12 hónapig havi díjmentes új ügyfelek részére",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 7,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Aktív Számla",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 8,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 9,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Standard",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 10,
+          "bank_name": "Wise",
+          "package_name": "Wise számla",
+          "annual_fee_huf": 2420
+        },
+        {
+          "rank": 11,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Hello",
+          "annual_fee_huf": 2990
+        },
+        {
+          "rank": 12,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Smart számlacsomag",
+          "annual_fee_huf": 3360
+        },
+        {
+          "rank": 13,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - Standard számlacsomag ajánlat",
+          "annual_fee_huf": 5388
+        },
+        {
+          "rank": 14,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium 2.0 Díjcsomag",
+          "annual_fee_huf": 7798
+        },
+        {
+          "rank": 15,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Extra számlacsomag",
+          "annual_fee_huf": 9425
+        },
+        {
+          "rank": 16,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "George Díjcsomag",
+          "annual_fee_huf": 9670
+        },
+        {
+          "rank": 17,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH minimum plusz számlacsomag - jóváírásból származó díjkedvezménnyel",
+          "annual_fee_huf": 11268
+        },
+        {
+          "rank": 18,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Alapszámla",
+          "annual_fee_huf": 13920
+        },
+        {
+          "rank": 19,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Alapszámla",
+          "annual_fee_huf": 14112
+        },
+        {
+          "rank": 20,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Alapszámla",
+          "annual_fee_huf": 14112
+        },
+        {
+          "rank": 21,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet FIX 5",
+          "annual_fee_huf": 15180
+        },
+        {
+          "rank": 22,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH kényelmi plusz számlacsomag - jóváírásból származó díjkedvezménnyel",
+          "annual_fee_huf": 15276
+        },
+        {
+          "rank": 23,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium X Díjcsomag",
+          "annual_fee_huf": 15596
+        },
+        {
+          "rank": 24,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Partner Plusz számlacsomag",
+          "annual_fee_huf": 15857
+        },
+        {
+          "rank": 25,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet FIX 2",
+          "annual_fee_huf": 15888
+        },
+        {
+          "rank": 26,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Plus",
+          "annual_fee_huf": 16000
+        },
+        {
+          "rank": 27,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "GRÁNIT Basic",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 28,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Alapszámla",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 29,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "EU Alapszámla",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 30,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Raiffiesen Alapszámla",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 31,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagMax",
+          "annual_fee_huf": 16380
+        },
+        {
+          "rank": 32,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Alapszámla",
+          "annual_fee_huf": 17448
+        },
+        {
+          "rank": 33,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "Alapszámla2",
+          "annual_fee_huf": 17448
+        },
+        {
+          "rank": 34,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - TOP számlacsomag ajánlat",
+          "annual_fee_huf": 17988
+        },
+        {
+          "rank": 35,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Lakossági bankszámla",
+          "annual_fee_huf": 18768
+        },
+        {
+          "rank": 36,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet Nova HUF",
+          "annual_fee_huf": 18900
+        },
+        {
+          "rank": 37,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) átutalási kedvezménnyel",
+          "annual_fee_huf": 19496
+        },
+        {
+          "rank": 38,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény Plusz számlacsomag",
+          "annual_fee_huf": 20657
+        },
+        {
+          "rank": 39,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis Számla",
+          "annual_fee_huf": 21372
+        },
+        {
+          "rank": 40,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Grátisz számlacsomag",
+          "annual_fee_huf": 23772
+        },
+        {
+          "rank": 41,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Classic",
+          "annual_fee_huf": 28278
+        },
+        {
+          "rank": 42,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény számlacsomag",
+          "annual_fee_huf": 29201
+        },
+        {
+          "rank": 43,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Premium",
+          "annual_fee_huf": 30000
+        },
+        {
+          "rank": 44,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) kártyadíj kedvezménnyel",
+          "annual_fee_huf": 31688
+        },
+        {
+          "rank": 45,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) SMS szolgáltatás kedvezménnyel",
+          "annual_fee_huf": 31688
+        },
+        {
+          "rank": 46,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil S számlacsomag",
+          "annual_fee_huf": 32526
+        },
+        {
+          "rank": 47,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Mobil Aktív Plusz",
+          "annual_fee_huf": 35054
+        },
+        {
+          "rank": 48,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Prémium",
+          "annual_fee_huf": 35700
+        },
+        {
+          "rank": 49,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil M számlacsomag",
+          "annual_fee_huf": 36990
+        },
+        {
+          "rank": 50,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "BÁZIS lakossági fizetési számla",
+          "annual_fee_huf": 46734
+        },
+        {
+          "rank": 51,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Metal",
+          "annual_fee_huf": 48000
+        },
+        {
+          "rank": 52,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Befektetési kártyaszámla",
+          "annual_fee_huf": 48989
+        },
+        {
+          "rank": 53,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Belépő számlacsomag",
+          "annual_fee_huf": 48989
+        },
+        {
+          "rank": 54,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil L számlacsomag",
+          "annual_fee_huf": 48990
+        },
+        {
+          "rank": 55,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Ikon Plusz",
+          "annual_fee_huf": 49019
+        },
+        {
+          "rank": 56,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Prémium számlacsomag",
+          "annual_fee_huf": 53304
+        },
+        {
+          "rank": 57,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Bázis Díjcsomag",
+          "annual_fee_huf": 82532
+        },
+        {
+          "rank": 58,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Standard Lakossági bankszámla",
+          "annual_fee_huf": 82532
+        },
+        {
+          "rank": 59,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Prime",
+          "annual_fee_huf": 110001
+        },
+        {
+          "rank": 60,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Safe Díjcsomag",
+          "annual_fee_huf": 119770
+        },
+        {
+          "rank": 61,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Up Díjcsomag",
+          "annual_fee_huf": 119770
+        },
+        {
+          "rank": 62,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis számla – Prémium Next számlacsomag ajánlat",
+          "annual_fee_huf": 120000
+        },
+        {
+          "rank": 63,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Ultra",
+          "annual_fee_huf": 198600
+        },
+        {
+          "rank": 64,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking Plus",
+          "annual_fee_huf": 264000
+        }
+      ]
+    },
+    {
+      "slug": "palyakezdoknek-szolo-szamlacsomagok-koltsege",
+      "url": "https://www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei/palyakezdoknek-szolo-szamlacsomagok-koltsege",
+      "title": "Pályakezdőknek szóló számlacsomagok költsége",
+      "description": "Pályakezdő ügyfelek – akik kevés készpénzt vesznek fel, rendszeresen vásárolnak kártyával, és minimálbérnek megfelelő jövedelemmel rendelkeznek",
+      "reference_date": "2026-06-30",
+      "baseline_attributes": {
+        "Életkor": "20 éves",
+        "Kivonat típusa": "elektronikus",
+        "Számlára érkező havi nettó jövedelem": "193 382 Ft",
+        "Internetbank szolgáltatás": "igen",
+        "Mobilbanki szolgáltatás": "igen",
+        "SMS": "Nem kér (inkább mobilértesítést használ)",
+        "Nyilatkozat ingyenes készpénzfelvételre": "igen",
+        "Megtakarítási állomány": "100 000 Ft",
+        "Digitalizálható kártya": "igen"
+      },
+      "payment_habits": [
+        {
+          "activity": "Készpénzfelvétel betéti bankkártyával saját ATM-ből",
+          "monthly_count": 1,
+          "monthly_value_huf": 15000
+        },
+        {
+          "activity": "Átutalás elektronikusan",
+          "monthly_count": 2,
+          "monthly_value_huf": 20000
+        },
+        {
+          "activity": "Betéti kártyával történő vásárlás belföldön",
+          "monthly_count": 25,
+          "monthly_value_huf": 125000
+        }
+      ],
+      "top_20_cost_distribution": {
+        "min_annual_cost_huf": 0,
+        "max_annual_cost_huf": 9425,
+        "avg_annual_cost_huf": 2256,
+        "median_annual_cost_huf": 915
+      },
+      "packages": [
+        {
+          "rank": 1,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 2,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO_ForYou",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 3,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Plusz",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 4,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Fix Nulla",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 5,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis számla - GO számlacsomag ajánlat",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 6,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis számla - Junior Számla (18 év felettieknek) ajánlat",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 7,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "OTP TOP számlacsomag ajánlat - 12 hónapig havi díjmentes új ügyfelek részére",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 8,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Yelloo Számla",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 9,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Standard",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 10,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Smart számlacsomag",
+          "annual_fee_huf": 840
+        },
+        {
+          "rank": 11,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Generációs Ifjúsági számlacsomag",
+          "annual_fee_huf": 990
+        },
+        {
+          "rank": 12,
+          "bank_name": "Wise",
+          "package_name": "Wise számla",
+          "annual_fee_huf": 2420
+        },
+        {
+          "rank": 13,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH ifjúsági számlacsomag (18-26)",
+          "annual_fee_huf": 2664
+        },
+        {
+          "rank": 14,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Hello",
+          "annual_fee_huf": 2990
+        },
+        {
+          "rank": 15,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Diák számlacsomag",
+          "annual_fee_huf": 3216
+        },
+        {
+          "rank": 16,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNext",
+          "annual_fee_huf": 3996
+        },
+        {
+          "rank": 17,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Diák) átutalási kedvezménnyel",
+          "annual_fee_huf": 5384
+        },
+        {
+          "rank": 18,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - Standard számlacsomag ajánlat",
+          "annual_fee_huf": 5388
+        },
+        {
+          "rank": 19,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium 2.0 Díjcsomag",
+          "annual_fee_huf": 7798
+        },
+        {
+          "rank": 20,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Extra számlacsomag",
+          "annual_fee_huf": 9425
+        },
+        {
+          "rank": 21,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "George Díjcsomag",
+          "annual_fee_huf": 9670
+        },
+        {
+          "rank": 22,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Diák) kártyadíj kedvezménnyel",
+          "annual_fee_huf": 10568
+        },
+        {
+          "rank": 23,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Diák) SMS szolgáltatás kedvezménnyel",
+          "annual_fee_huf": 10568
+        },
+        {
+          "rank": 24,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet Nova HUF",
+          "annual_fee_huf": 11700
+        },
+        {
+          "rank": 25,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Lakossági bankszámla",
+          "annual_fee_huf": 12600
+        },
+        {
+          "rank": 26,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Partner Plusz számlacsomag",
+          "annual_fee_huf": 12641
+        },
+        {
+          "rank": 27,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis Számla",
+          "annual_fee_huf": 13380
+        },
+        {
+          "rank": 28,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH minimum plusz számlacsomag",
+          "annual_fee_huf": 13704
+        },
+        {
+          "rank": 29,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Alapszámla",
+          "annual_fee_huf": 13920
+        },
+        {
+          "rank": 30,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Alapszámla",
+          "annual_fee_huf": 14112
+        },
+        {
+          "rank": 31,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Alapszámla",
+          "annual_fee_huf": 14112
+        },
+        {
+          "rank": 32,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Plus",
+          "annual_fee_huf": 16000
+        },
+        {
+          "rank": 33,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "GRÁNIT Basic",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 34,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Alapszámla",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 35,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "EU Alapszámla",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 36,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Raiffiesen Alapszámla",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 37,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény Plusz számlacsomag",
+          "annual_fee_huf": 17441
+        },
+        {
+          "rank": 38,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Alapszámla",
+          "annual_fee_huf": 17448
+        },
+        {
+          "rank": 39,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "Alapszámla2",
+          "annual_fee_huf": 17448
+        },
+        {
+          "rank": 40,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - TOP számlacsomag ajánlat",
+          "annual_fee_huf": 17988
+        },
+        {
+          "rank": 41,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) átutalási kedvezménnyel",
+          "annual_fee_huf": 19496
+        },
+        {
+          "rank": 42,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Grátisz számlacsomag",
+          "annual_fee_huf": 21168
+        },
+        {
+          "rank": 43,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Classic",
+          "annual_fee_huf": 22578
+        },
+        {
+          "rank": 44,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény számlacsomag",
+          "annual_fee_huf": 22745
+        },
+        {
+          "rank": 45,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Aktív Számla",
+          "annual_fee_huf": 23988
+        },
+        {
+          "rank": 46,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil S számlacsomag",
+          "annual_fee_huf": 24990
+        },
+        {
+          "rank": 47,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) kártyadíj kedvezménnyel",
+          "annual_fee_huf": 25592
+        },
+        {
+          "rank": 48,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) SMS szolgáltatás kedvezménnyel",
+          "annual_fee_huf": 25592
+        },
+        {
+          "rank": 49,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Premium",
+          "annual_fee_huf": 30000
+        },
+        {
+          "rank": 50,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH kényelmi plusz számlacsomag",
+          "annual_fee_huf": 30552
+        },
+        {
+          "rank": 51,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "BÁZIS lakossági fizetési számla",
+          "annual_fee_huf": 30582
+        },
+        {
+          "rank": 52,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Mobil Aktív Plusz",
+          "annual_fee_huf": 32930
+        },
+        {
+          "rank": 53,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Befektetési kártyaszámla",
+          "annual_fee_huf": 36077
+        },
+        {
+          "rank": 54,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Belépő számlacsomag",
+          "annual_fee_huf": 36077
+        },
+        {
+          "rank": 55,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil M számlacsomag",
+          "annual_fee_huf": 36990
+        },
+        {
+          "rank": 56,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Metal",
+          "annual_fee_huf": 48000
+        },
+        {
+          "rank": 57,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil L számlacsomag",
+          "annual_fee_huf": 48990
+        },
+        {
+          "rank": 58,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Prémium számlacsomag",
+          "annual_fee_huf": 53304
+        },
+        {
+          "rank": 59,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Bázis Díjcsomag",
+          "annual_fee_huf": 72644
+        },
+        {
+          "rank": 60,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Standard Lakossági bankszámla",
+          "annual_fee_huf": 72644
+        },
+        {
+          "rank": 61,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium X Díjcsomag",
+          "annual_fee_huf": 76688
+        },
+        {
+          "rank": 62,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO_Plusz",
+          "annual_fee_huf": 85104
+        },
+        {
+          "rank": 63,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Ikon Plusz",
+          "annual_fee_huf": 87079
+        },
+        {
+          "rank": 64,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Prime",
+          "annual_fee_huf": 106041
+        },
+        {
+          "rank": 65,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Safe Díjcsomag",
+          "annual_fee_huf": 119770
+        },
+        {
+          "rank": 66,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Up Díjcsomag",
+          "annual_fee_huf": 119770
+        },
+        {
+          "rank": 67,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis számla – Prémium Next számlacsomag ajánlat",
+          "annual_fee_huf": 120000
+        },
+        {
+          "rank": 68,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking",
+          "annual_fee_huf": 180000
+        },
+        {
+          "rank": 69,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Ultra",
+          "annual_fee_huf": 198600
+        },
+        {
+          "rank": 70,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking Plus",
+          "annual_fee_huf": 264000
+        }
+      ]
+    },
+    {
+      "slug": "65-ev-feletti-ugyfelek-koltsege",
+      "url": "https://www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei/65-ev-feletti-ugyfelek-koltsege",
+      "title": "65 év feletti ügyfelek költsége",
+      "description": "65 év feletti ügyfelek – akik jövedelmüknek körülbelül felét készpénzben költik el, és alkalmanként vásárolnak kártyával",
+      "reference_date": "2026-06-30",
+      "baseline_attributes": {
+        "Életkor": "70 év",
+        "Kivonat típusa": "papír alapú",
+        "Számlára érkező havi nettó jövedelem": "217 260 Ft",
+        "Internetbank szolgáltatás": "igen",
+        "Mobilbanki szolgáltatás": "nem",
+        "SMS": "Kártya- és számlahasználatra vonatkozó SMS-szolgáltatás",
+        "Nyilatkozat ingyenes készpénzfelvételre": "igen",
+        "Megtakarítási állomány": "100 000 Ft"
+      },
+      "payment_habits": [
+        {
+          "activity": "Készpénzfelvétel betéti bankkártyával saját ATM-ből",
+          "monthly_count": 1,
+          "monthly_value_huf": 75000
+        },
+        {
+          "activity": "Átutalás papír alapon fiókban",
+          "monthly_count": 1,
+          "monthly_value_huf": 20000
+        },
+        {
+          "activity": "Csoportos Beszedés",
+          "monthly_count": 1,
+          "monthly_value_huf": 15000
+        },
+        {
+          "activity": "Betéti kártyával történő vásárlás belföldön",
+          "monthly_count": 15,
+          "monthly_value_huf": 75000
+        }
+      ],
+      "top_20_cost_distribution": {
+        "min_annual_cost_huf": 11580,
+        "max_annual_cost_huf": 31140,
+        "avg_annual_cost_huf": 25235,
+        "median_annual_cost_huf": 26884
+      },
+      "packages": [
+        {
+          "rank": 1,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Plusz",
+          "annual_fee_huf": 11580
+        },
+        {
+          "rank": 2,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Hello",
+          "annual_fee_huf": 16070
+        },
+        {
+          "rank": 3,
+          "bank_name": "KDB Bank Európa Zártkörűen Működő Részvénytársaság",
+          "package_name": "NET számlacsomag",
+          "annual_fee_huf": 19304
+        },
+        {
+          "rank": 4,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "OTP TOP számlacsomag ajánlat - 12 hónapig havi díjmentes új ügyfelek részére",
+          "annual_fee_huf": 19968
+        },
+        {
+          "rank": 5,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Alapszámla",
+          "annual_fee_huf": 22272
+        },
+        {
+          "rank": 6,
+          "bank_name": "KDB Bank Európa Zártkörűen Működő Részvénytársaság",
+          "package_name": "KDB ALAP számlacsomag magánszemélyek részére",
+          "annual_fee_huf": 23492
+        },
+        {
+          "rank": 7,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Alapszámla",
+          "annual_fee_huf": 24912
+        },
+        {
+          "rank": 8,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "GRÁNIT Basic",
+          "annual_fee_huf": 25128
+        },
+        {
+          "rank": 9,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Alapszámla",
+          "annual_fee_huf": 25320
+        },
+        {
+          "rank": 10,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet Nova HUF",
+          "annual_fee_huf": 26508
+        },
+        {
+          "rank": 11,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Standard lakossági fizetési számla",
+          "annual_fee_huf": 27260
+        },
+        {
+          "rank": 12,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Raiffiesen Alapszámla",
+          "annual_fee_huf": 27456
+        },
+        {
+          "rank": 13,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis Számla - Minimum számla ajánlat",
+          "annual_fee_huf": 27568
+        },
+        {
+          "rank": 14,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Alapszámla",
+          "annual_fee_huf": 27660
+        },
+        {
+          "rank": 15,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - Standard számlacsomag ajánlat",
+          "annual_fee_huf": 29664
+        },
+        {
+          "rank": 16,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis Számla",
+          "annual_fee_huf": 29664
+        },
+        {
+          "rank": 17,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Partner Aktív Nulla",
+          "annual_fee_huf": 29688
+        },
+        {
+          "rank": 18,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "EU Alapszámla",
+          "annual_fee_huf": 29832
+        },
+        {
+          "rank": 19,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium 2.0 Díjcsomag",
+          "annual_fee_huf": 30214
+        },
+        {
+          "rank": 20,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "Alapszámla2",
+          "annual_fee_huf": 31140
+        },
+        {
+          "rank": 21,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet FIX 2",
+          "annual_fee_huf": 31596
+        },
+        {
+          "rank": 22,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Nyugdíjas) SMS szolgáltatás kedvezménnyel",
+          "annual_fee_huf": 32566
+        },
+        {
+          "rank": 23,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH minimum plusz számlacsomag - jóváírásból származó díjkedvezménnyel",
+          "annual_fee_huf": 33186
+        },
+        {
+          "rank": 24,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Extra számlacsomag",
+          "annual_fee_huf": 33977
+        },
+        {
+          "rank": 25,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Elektronikus számla",
+          "annual_fee_huf": 34472
+        },
+        {
+          "rank": 26,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Nyugdíjas) átutalási kedvezménnyel",
+          "annual_fee_huf": 35566
+        },
+        {
+          "rank": 27,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Nyugdíjas) kártyadíj kedvezménnyel",
+          "annual_fee_huf": 35566
+        },
+        {
+          "rank": 28,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Aktív Számla",
+          "annual_fee_huf": 35640
+        },
+        {
+          "rank": 29,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Alapszámla",
+          "annual_fee_huf": 36540
+        },
+        {
+          "rank": 30,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Generációs Nyugdíjas számlacsomag",
+          "annual_fee_huf": 37110
+        },
+        {
+          "rank": 31,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Grátisz számlacsomag",
+          "annual_fee_huf": 37452
+        },
+        {
+          "rank": 32,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - TOP számlacsomag ajánlat",
+          "annual_fee_huf": 37956
+        },
+        {
+          "rank": 33,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Alapszámla",
+          "annual_fee_huf": 40980
+        },
+        {
+          "rank": 34,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO",
+          "annual_fee_huf": 42636
+        },
+        {
+          "rank": 35,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Lakossági bankszámla",
+          "annual_fee_huf": 44292
+        },
+        {
+          "rank": 36,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény számlacsomag",
+          "annual_fee_huf": 46037
+        },
+        {
+          "rank": 37,
+          "bank_name": "KDB Bank Európa Zártkörűen Működő Részvénytársaság",
+          "package_name": "Elit számlacsomag",
+          "annual_fee_huf": 47374
+        },
+        {
+          "rank": 38,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) SMS szolgáltatás kedvezménnyel",
+          "annual_fee_huf": 49270
+        },
+        {
+          "rank": 39,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "BÁZIS lakossági fizetési számla",
+          "annual_fee_huf": 50310
+        },
+        {
+          "rank": 40,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "George Díjcsomag",
+          "annual_fee_huf": 51120
+        },
+        {
+          "rank": 41,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) átutalási kedvezménnyel",
+          "annual_fee_huf": 52270
+        },
+        {
+          "rank": 42,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) kártyadíj kedvezménnyel",
+          "annual_fee_huf": 52270
+        },
+        {
+          "rank": 43,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Befektetési kártyaszámla",
+          "annual_fee_huf": 52913
+        },
+        {
+          "rank": 44,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Belépő számlacsomag",
+          "annual_fee_huf": 52913
+        },
+        {
+          "rank": 45,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Mobil Aktív Plusz",
+          "annual_fee_huf": 54830
+        },
+        {
+          "rank": 46,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil S számlacsomag",
+          "annual_fee_huf": 55110
+        },
+        {
+          "rank": 47,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH kényelmi plusz számlacsomag",
+          "annual_fee_huf": 56886
+        },
+        {
+          "rank": 48,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Classic",
+          "annual_fee_huf": 64914
+        },
+        {
+          "rank": 49,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil M számlacsomag",
+          "annual_fee_huf": 67110
+        },
+        {
+          "rank": 50,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Prémium számlacsomag",
+          "annual_fee_huf": 69792
+        },
+        {
+          "rank": 51,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil L számlacsomag",
+          "annual_fee_huf": 79110
+        },
+        {
+          "rank": 52,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Bázis Díjcsomag",
+          "annual_fee_huf": 83602
+        },
+        {
+          "rank": 53,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Standard Lakossági bankszámla",
+          "annual_fee_huf": 83602
+        },
+        {
+          "rank": 54,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium X Díjcsomag",
+          "annual_fee_huf": 85618
+        },
+        {
+          "rank": 55,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Ikon Plusz",
+          "annual_fee_huf": 113758
+        },
+        {
+          "rank": 56,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO_Plusz",
+          "annual_fee_huf": 127740
+        },
+        {
+          "rank": 57,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Prime",
+          "annual_fee_huf": 134289
+        },
+        {
+          "rank": 58,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Safe Díjcsomag",
+          "annual_fee_huf": 136798
+        },
+        {
+          "rank": 59,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Up Díjcsomag",
+          "annual_fee_huf": 136798
+        },
+        {
+          "rank": 60,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking",
+          "annual_fee_huf": 203040
+        },
+        {
+          "rank": 61,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking Plus",
+          "annual_fee_huf": 287040
+        }
+      ]
+    },
+    {
+      "slug": "premium-ugyfelek-koltsege",
+      "url": "https://www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei/premium-ugyfelek-koltsege",
+        "title": "Prémium ügyfelek költsége",
+        "description": "Prémium ügyfelek – akik vesznek fel készpénzt, emellett gyakran utalnak, rendszeresen vásárolnak kártyával, és az átlagjövedelem háromszorosával rendelkeznek",
+      "reference_date": "2026-06-30",
+      "baseline_attributes": {
+        "Életkor": "30-65 év közötti",
+        "Kivonat típusa": "elektronikus",
+        "Havi nettó jövedelem": "1 646 700 Ft",
+        "Internetbank szolgáltatás": "igen",
+        "Mobilbanki szolgáltatás": "igen",
+        "SMS": "Nem kér",
+        "Nyilatkozat ingyenes készpénzfelvételre": "igen",
+        "Megtakarítási állomány": "10 000 000Ft",
+        "Kártya típusa": "prémium, vagy összes"
+      },
+      "payment_habits": [
+        {
+          "activity": "Készpénzfelvétel betéti bankkártyával saját ATM-ből",
+          "monthly_count": 1,
+          "monthly_value_huf": 100000
+        },
+        {
+          "activity": "Átutalás elektronikusan",
+          "monthly_count": 5,
+          "monthly_value_huf": 100000
+        },
+        {
+          "activity": "Csoportos Beszedés",
+          "monthly_count": 4,
+          "monthly_value_huf": 60000
+        },
+        {
+          "activity": "Betéti kártyával történő vásárlás belföldön",
+          "monthly_count": 48,
+          "monthly_value_huf": 240000
+        }
+      ],
+      "top_20_cost_distribution": {
+        "min_annual_cost_huf": 0,
+        "max_annual_cost_huf": 7320,
+        "avg_annual_cost_huf": 2475,
+        "median_annual_cost_huf": 3240
+      },
+      "packages": [
+        {
+          "rank": 1,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Plusz",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 2,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "OTP TOP számlacsomag ajánlat - 12 hónapig havi díjmentes új ügyfelek részére",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 3,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "OTP TOP számlacsomag ajánlat - 12 hónapig havi díjmentes új ügyfelek részére prémium kártyával",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 4,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 5,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking Plus",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 6,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking Plus prémium kártyával",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 7,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking prémium kártyával",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 8,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Standard",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 9,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Hello",
+          "annual_fee_huf": 2990
+        },
+        {
+          "rank": 10,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH kényelmi plusz számlacsomag - 100%-os díjkedvezménnyel",
+          "annual_fee_huf": 3240
+        },
+        {
+          "rank": 11,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH prémium számlacsomag - átutalás jóváírásból és betéti bank- és hitelkártyás vásárlásokból származó 100%-os díjkedvezménnyel",
+          "annual_fee_huf": 3240
+        },
+        {
+          "rank": 12,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH prémium számlacsomag - átutalás jóváírásból és betéti bank- és hitelkártyás vásárlásokból származó 100%-os díjkedvezménnyel prémium kártyával",
+          "annual_fee_huf": 3240
+        },
+        {
+          "rank": 13,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH prémium számlacsomag - megtakarításból és betéti bank- és hitelkártyás vásárlásokból származó 100%-os díjkedvezménnyel",
+          "annual_fee_huf": 3240
+        },
+        {
+          "rank": 14,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH prémium számlacsomag - megtakarításból és betéti bank- és hitelkártyás vásárlásokból származó 100%-os díjkedvezménnyel prémium kártyával",
+          "annual_fee_huf": 3240
+        },
+        {
+          "rank": 15,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Extra számlacsomag prémium kártyával",
+          "annual_fee_huf": 3240
+        },
+        {
+          "rank": 16,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Fix Nulla",
+          "annual_fee_huf": 3240
+        },
+        {
+          "rank": 17,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO",
+          "annual_fee_huf": 4596
+        },
+        {
+          "rank": 18,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO_Plusz",
+          "annual_fee_huf": 4596
+        },
+        {
+          "rank": 19,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Smart számlacsomag",
+          "annual_fee_huf": 7320
+        },
+        {
+          "rank": 20,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Smart számlacsomag prémium kártyával",
+          "annual_fee_huf": 7320
+        },
+        {
+          "rank": 21,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium 2.0 Díjcsomag",
+          "annual_fee_huf": 8014
+        },
+        {
+          "rank": 22,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium X Díjcsomag",
+          "annual_fee_huf": 8014
+        },
+        {
+          "rank": 23,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "George Díjcsomag",
+          "annual_fee_huf": 8520
+        },
+        {
+          "rank": 24,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Lakossági fizetési számla (Gold)",
+          "annual_fee_huf": 9654
+        },
+        {
+          "rank": 25,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - Standard számlacsomag ajánlat",
+          "annual_fee_huf": 12228
+        },
+        {
+          "rank": 26,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - Standard számlacsomag ajánlat prémium kártyával",
+          "annual_fee_huf": 12228
+        },
+        {
+          "rank": 27,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Extra számlacsomag",
+          "annual_fee_huf": 12665
+        },
+        {
+          "rank": 28,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH minimum plusz számlacsomag - 100%-os díjkedvezménnyel",
+          "annual_fee_huf": 13968
+        },
+        {
+          "rank": 29,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Alapszámla",
+          "annual_fee_huf": 14112
+        },
+        {
+          "rank": 30,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Plus",
+          "annual_fee_huf": 16000
+        },
+        {
+          "rank": 31,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "EU Alapszámla",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 32,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - TOP számlacsomag ajánlat",
+          "annual_fee_huf": 17988
+        },
+        {
+          "rank": 33,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - TOP számlacsomag ajánlat prémium kártyával",
+          "annual_fee_huf": 17988
+        },
+        {
+          "rank": 34,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet FIX 5",
+          "annual_fee_huf": 18444
+        },
+        {
+          "rank": 35,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Alapszámla",
+          "annual_fee_huf": 18780
+        },
+        {
+          "rank": 36,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Alapszámla",
+          "annual_fee_huf": 18864
+        },
+        {
+          "rank": 37,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagMax",
+          "annual_fee_huf": 19644
+        },
+        {
+          "rank": 38,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Raiffiesen Alapszámla",
+          "annual_fee_huf": 20460
+        },
+        {
+          "rank": 39,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Partner Plusz számlacsomag",
+          "annual_fee_huf": 20705
+        },
+        {
+          "rank": 40,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "Alapszámla2",
+          "annual_fee_huf": 21048
+        },
+        {
+          "rank": 41,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Alapszámla",
+          "annual_fee_huf": 21276
+        },
+        {
+          "rank": 42,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Alapszámla",
+          "annual_fee_huf": 21288
+        },
+        {
+          "rank": 43,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet FIX 2",
+          "annual_fee_huf": 21552
+        },
+        {
+          "rank": 44,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "GRÁNIT Basic",
+          "annual_fee_huf": 22128
+        },
+        {
+          "rank": 45,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Elektronikus számla",
+          "annual_fee_huf": 22940
+        },
+        {
+          "rank": 46,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Alapszámla",
+          "annual_fee_huf": 23280
+        },
+        {
+          "rank": 47,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) átutalási kedvezménnyel",
+          "annual_fee_huf": 24106
+        },
+        {
+          "rank": 48,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Partner Plusz számlacsomag prémium kártyával",
+          "annual_fee_huf": 24745
+        },
+        {
+          "rank": 49,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Plusz prémium kártyával",
+          "annual_fee_huf": 24900
+        },
+        {
+          "rank": 50,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény Plusz számlacsomag",
+          "annual_fee_huf": 25505
+        },
+        {
+          "rank": 51,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Up Díjcsomag",
+          "annual_fee_huf": 25510
+        },
+        {
+          "rank": 52,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Lakossági bankszámla",
+          "annual_fee_huf": 29184
+        },
+        {
+          "rank": 53,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet Nova HUF",
+          "annual_fee_huf": 29364
+        },
+        {
+          "rank": 54,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "MAX számlacsomag",
+          "annual_fee_huf": 29514
+        },
+        {
+          "rank": 55,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény Plusz számlacsomag prémium kártyával",
+          "annual_fee_huf": 29545
+        },
+        {
+          "rank": 56,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Premium",
+          "annual_fee_huf": 30000
+        },
+        {
+          "rank": 57,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Fix Nulla prémium kártyával",
+          "annual_fee_huf": 30170
+        },
+        {
+          "rank": 58,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis Számla",
+          "annual_fee_huf": 32208
+        },
+        {
+          "rank": 59,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis Számla prémium kártyával",
+          "annual_fee_huf": 32208
+        },
+        {
+          "rank": 60,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Grátisz számlacsomag",
+          "annual_fee_huf": 34608
+        },
+        {
+          "rank": 61,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Grátisz számlacsomag prémium kártyával",
+          "annual_fee_huf": 34608
+        },
+        {
+          "rank": 62,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Prémium",
+          "annual_fee_huf": 35700
+        },
+        {
+          "rank": 63,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Prémium prémium kártyával",
+          "annual_fee_huf": 35700
+        },
+        {
+          "rank": 64,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH kényelmi plusz számlacsomag - 100%-os díjkedvezménnyel prémium kártyával",
+          "annual_fee_huf": 36868
+        },
+        {
+          "rank": 65,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Mobil Aktív Plusz",
+          "annual_fee_huf": 38294
+        },
+        {
+          "rank": 66,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) kártyadíj kedvezménnyel",
+          "annual_fee_huf": 39346
+        },
+        {
+          "rank": 67,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) SMS szolgáltatás kedvezménnyel",
+          "annual_fee_huf": 39346
+        },
+        {
+          "rank": 68,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO_Plusz prémium kártyával",
+          "annual_fee_huf": 39754
+        },
+        {
+          "rank": 69,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Prestige",
+          "annual_fee_huf": 42000
+        },
+        {
+          "rank": 70,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Prestige prémium kártyával",
+          "annual_fee_huf": 42000
+        },
+        {
+          "rank": 71,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény számlacsomag",
+          "annual_fee_huf": 42101
+        },
+        {
+          "rank": 72,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Classic",
+          "annual_fee_huf": 43002
+        },
+        {
+          "rank": 73,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil M számlacsomag",
+          "annual_fee_huf": 46686
+        },
+        {
+          "rank": 74,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis számla – Prémium Next számlacsomag ajánlat",
+          "annual_fee_huf": 46800
+        },
+        {
+          "rank": 75,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis számla – Prémium Next számlacsomag ajánlat prémium kártyával",
+          "annual_fee_huf": 46800
+        },
+        {
+          "rank": 76,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Standard lakossági fizetési számla",
+          "annual_fee_huf": 46820
+        },
+        {
+          "rank": 77,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH minimum plusz számlacsomag - 100%-os díjkedvezménnyel prémium kártyával",
+          "annual_fee_huf": 47596
+        },
+        {
+          "rank": 78,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Aktív Számla",
+          "annual_fee_huf": 48000
+        },
+        {
+          "rank": 79,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Metal",
+          "annual_fee_huf": 48000
+        },
+        {
+          "rank": 80,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő RészvénytársaságUniCredit Bank Hungary Zrt.",
+          "package_name": "Stabil S számlacsomagIkon Plusz",
+          "annual_fee_huf": 4975850312
+        },
+        {
+          "rank": 81,
+          "bank_name": "UniCredit Bank Hungary Zrt.MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Ikon PluszMBH Prémium számlacsomag",
+          "annual_fee_huf": 5030656544
+        },
+        {
+          "rank": 82,
+          "bank_name": "MBH Bank Nyilvánosan Működő RészvénytársaságMBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Prémium számlacsomagMBH Prémium számlacsomag prémium kártyával",
+          "annual_fee_huf": 5654456544
+        },
+        {
+          "rank": 83,
+          "bank_name": "MBH Bank Nyilvánosan Működő RészvénytársaságMBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "MBH Prémium számlacsomag prémium kártyávalStabil L számlacsomag",
+          "annual_fee_huf": 5654458686
+        },
+        {
+          "rank": 84,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő RészvénytársaságMBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Stabil L számlacsomagMBH Kedvezmény számlacsomag prémium kártyával",
+          "annual_fee_huf": 5868659606
+        },
+        {
+          "rank": 85,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő RészvénytársaságKereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Lakossági bankszámla prémium kártyávalKH Lakossági bankszámla prémium kártyával",
+          "annual_fee_huf": 6281261576
+        },
+        {
+          "rank": 86,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő RészvénytársaságMBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "BÁZIS lakossági fizetési számlaBÁZIS lakossági fizetési számla",
+          "annual_fee_huf": 6396663966
+        },
+        {
+          "rank": 87,
+          "bank_name": "MBH Bank Nyilvánosan Működő RészvénytársaságMBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Befektetési kártyaszámlaMBH Befektetési kártyaszámla",
+          "annual_fee_huf": 6511765117
+        },
+        {
+          "rank": 88,
+          "bank_name": "MBH Bank Nyilvánosan Működő RészvénytársaságMBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Belépő számlacsomagMBH Belépő számlacsomag",
+          "annual_fee_huf": 6511765117
+        },
+        {
+          "rank": 89,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő RészvénytársaságERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Bázis DíjcsomagErste Bázis Díjcsomag",
+          "annual_fee_huf": 9967099670
+        },
+        {
+          "rank": 90,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő RészvénytársaságERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Standard Lakossági bankszámlaErste Standard Lakossági bankszámla",
+          "annual_fee_huf": 9967099670
+        },
+        {
+          "rank": 91,
+          "bank_name": "UniCredit Bank Hungary Zrt.ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "PrimeErste Prémium Safe Díjcsomag",
+          "annual_fee_huf": 111321116194
+        },
+        {
+          "rank": 92,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Safe Díjcsomag",
+          "annual_fee_huf": 116194
+        },
+        {
+          "rank": 93,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Ultra",
+          "annual_fee_huf": 198600
+        }
+      ]
+    },
+    {
+      "slug": "keszpenzt-hasznalo-ugyfelek-koltsege",
+      "url": "https://www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei/keszpenzt-hasznalo-ugyfelek-koltsege",
+      "title": "Készpénzt használó ügyfelek költsége",
+      "description": "Készpénzhasználó ügyfelek – akik csak készpénzt vesznek fel, kártyával nem vásárolnak, és a garantált bérminimumnak megfelelő jövedelemmel rendelkeznek",
+      "reference_date": "2026-06-30",
+      "baseline_attributes": {
+        "Életkor": "30-65 év közötti",
+        "Kivonat típusa": "elektronikus",
+        "Számlára érkező havi nettó jövedelem": "248 178 Ft",
+        "Internetbank szolgáltatás": "igen",
+        "Mobilbanki szolgáltatás": "nem",
+        "SMS": "Kártya- és számlahasználatra vonatkozó SMS-szolgáltatás",
+        "Nyilatkozat ingyenes készpénzfelvételre": "igen",
+        "Megtakarítási állomány": "200 000 Ft"
+      },
+      "payment_habits": [
+        {
+          "activity": "Készpénzfelvétel betéti bankkártyával saját ATM-ből",
+          "monthly_count": 2,
+          "monthly_value_huf": 200000
+        },
+        {
+          "activity": "Átutalás elektronikusan",
+          "monthly_count": 0,
+          "monthly_value_huf": 0
+        },
+        {
+          "activity": "Csoportos Beszedés",
+          "monthly_count": 0,
+          "monthly_value_huf": 0
+        },
+        {
+          "activity": "Betéti kártyával történő vásárlás belföldön",
+          "monthly_count": 0,
+          "monthly_value_huf": 0
+        }
+      ],
+      "top_20_cost_distribution": {
+        "min_annual_cost_huf": 720,
+        "max_annual_cost_huf": 15312,
+        "avg_annual_cost_huf": 9226,
+        "median_annual_cost_huf": 10608
+      },
+      "packages": [
+        {
+          "rank": 1,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Plusz",
+          "annual_fee_huf": 720
+        },
+        {
+          "rank": 2,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Partner Aktív Nulla",
+          "annual_fee_huf": 1200
+        },
+        {
+          "rank": 3,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "OTP TOP számlacsomag ajánlat - 12 hónapig havi díjmentes új ügyfelek részére",
+          "annual_fee_huf": 1248
+        },
+        {
+          "rank": 4,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Hello",
+          "annual_fee_huf": 3710
+        },
+        {
+          "rank": 5,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Aktív Számla",
+          "annual_fee_huf": 3960
+        },
+        {
+          "rank": 6,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis Számla - Minimum számla ajánlat",
+          "annual_fee_huf": 4828
+        },
+        {
+          "rank": 7,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - Standard számlacsomag ajánlat",
+          "annual_fee_huf": 6924
+        },
+        {
+          "rank": 8,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis Számla",
+          "annual_fee_huf": 6924
+        },
+        {
+          "rank": 9,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH minimum plusz számlacsomag - jóváírásból származó díjkedvezménnyel",
+          "annual_fee_huf": 8220
+        },
+        {
+          "rank": 10,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO",
+          "annual_fee_huf": 10512
+        },
+        {
+          "rank": 11,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet Nova HUF",
+          "annual_fee_huf": 10704
+        },
+        {
+          "rank": 12,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium 2.0 Díjcsomag",
+          "annual_fee_huf": 11374
+        },
+        {
+          "rank": 13,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium X Díjcsomag",
+          "annual_fee_huf": 11374
+        },
+        {
+          "rank": 14,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) SMS szolgáltatás kedvezménnyel",
+          "annual_fee_huf": 12274
+        },
+        {
+          "rank": 15,
+          "bank_name": "KDB Bank Európa Zártkörűen Működő Részvénytársaság",
+          "package_name": "NET számlacsomag",
+          "annual_fee_huf": 14736
+        },
+        {
+          "rank": 16,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Standard lakossági fizetési számla",
+          "annual_fee_huf": 14840
+        },
+        {
+          "rank": 17,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "George Díjcsomag",
+          "annual_fee_huf": 15120
+        },
+        {
+          "rank": 18,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) átutalási kedvezménnyel",
+          "annual_fee_huf": 15274
+        },
+        {
+          "rank": 19,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) kártyadíj kedvezménnyel",
+          "annual_fee_huf": 15274
+        },
+        {
+          "rank": 20,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Alapszámla",
+          "annual_fee_huf": 15312
+        },
+        {
+          "rank": 21,
+          "bank_name": "KDB Bank Európa Zártkörűen Működő Részvénytársaság",
+          "package_name": "KDB ALAP számlacsomag magánszemélyek részére",
+          "annual_fee_huf": 16080
+        },
+        {
+          "rank": 22,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "GRÁNIT Basic",
+          "annual_fee_huf": 16488
+        },
+        {
+          "rank": 23,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Alapszámla",
+          "annual_fee_huf": 16704
+        },
+        {
+          "rank": 24,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet FIX 2",
+          "annual_fee_huf": 17292
+        },
+        {
+          "rank": 25,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Extra számlacsomag",
+          "annual_fee_huf": 17489
+        },
+        {
+          "rank": 26,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "EU Alapszámla",
+          "annual_fee_huf": 17544
+        },
+        {
+          "rank": 27,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Lakossági bankszámla",
+          "annual_fee_huf": 18084
+        },
+        {
+          "rank": 28,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - TOP számlacsomag ajánlat",
+          "annual_fee_huf": 19236
+        },
+        {
+          "rank": 29,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Alapszámla",
+          "annual_fee_huf": 20172
+        },
+        {
+          "rank": 30,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény számlacsomag",
+          "annual_fee_huf": 20453
+        },
+        {
+          "rank": 31,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Alapszámla",
+          "annual_fee_huf": 20520
+        },
+        {
+          "rank": 32,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "BÁZIS lakossági fizetési számla",
+          "annual_fee_huf": 22794
+        },
+        {
+          "rank": 33,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Elektronikus számla",
+          "annual_fee_huf": 23636
+        },
+        {
+          "rank": 34,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "Alapszámla2",
+          "annual_fee_huf": 23652
+        },
+        {
+          "rank": 35,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Alapszámla",
+          "annual_fee_huf": 24624
+        },
+        {
+          "rank": 36,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Alapszámla",
+          "annual_fee_huf": 25596
+        },
+        {
+          "rank": 37,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Grátisz számlacsomag",
+          "annual_fee_huf": 26316
+        },
+        {
+          "rank": 38,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Befektetési kártyaszámla",
+          "annual_fee_huf": 27329
+        },
+        {
+          "rank": 39,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Belépő számlacsomag",
+          "annual_fee_huf": 27329
+        },
+        {
+          "rank": 40,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Mobil Aktív Plusz",
+          "annual_fee_huf": 27650
+        },
+        {
+          "rank": 41,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Classic",
+          "annual_fee_huf": 30762
+        },
+        {
+          "rank": 42,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil S számlacsomag",
+          "annual_fee_huf": 31194
+        },
+        {
+          "rank": 43,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Raiffiesen Alapszámla",
+          "annual_fee_huf": 31488
+        },
+        {
+          "rank": 44,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH kényelmi plusz számlacsomag",
+          "annual_fee_huf": 31920
+        },
+        {
+          "rank": 45,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil M számlacsomag",
+          "annual_fee_huf": 43194
+        },
+        {
+          "rank": 46,
+          "bank_name": "KDB Bank Európa Zártkörűen Működő Részvénytársaság",
+          "package_name": "Elit számlacsomag",
+          "annual_fee_huf": 43606
+        },
+        {
+          "rank": 47,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Prémium számlacsomag",
+          "annual_fee_huf": 53304
+        },
+        {
+          "rank": 48,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil L számlacsomag",
+          "annual_fee_huf": 55194
+        },
+        {
+          "rank": 49,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Bázis Díjcsomag",
+          "annual_fee_huf": 58534
+        },
+        {
+          "rank": 50,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Standard Lakossági bankszámla",
+          "annual_fee_huf": 58534
+        },
+        {
+          "rank": 51,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Ikon Plusz",
+          "annual_fee_huf": 87957
+        },
+        {
+          "rank": 52,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO_Plusz",
+          "annual_fee_huf": 95616
+        },
+        {
+          "rank": 53,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Prime",
+          "annual_fee_huf": 105921
+        },
+        {
+          "rank": 54,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Safe Díjcsomag",
+          "annual_fee_huf": 119554
+        },
+        {
+          "rank": 55,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Up Díjcsomag",
+          "annual_fee_huf": 119554
+        },
+        {
+          "rank": 56,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking",
+          "annual_fee_huf": 183360
+        },
+        {
+          "rank": 57,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking Plus",
+          "annual_fee_huf": 267360
+        }
+      ]
+    },
+    {
+      "slug": "bankszamlat-minimalisan-hasznalo-ugyfelek-koltsege",
+      "url": "https://www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei/bankszamlat-minimalisan-hasznalo-ugyfelek-koltsege",
+      "title": "Bankszámlát minimálisan használó ügyfelek költsége",
+      "description": "Számlájukat minimálisan használók – akik alkalmanként vesznek fel készpénzt, ritkán vásárolnak kártyával, és a minimálbérnek megfelelő jövedelemmel rendelkeznek",
+      "reference_date": "2026-06-30",
+      "baseline_attributes": {
+        "Életkor": "30-65 év közötti",
+        "Kivonat típusa": "elektronikus",
+        "Számlára érkező havi nettó jövedelem": "193 382 Ft",
+        "Internetbank szolgáltatás": "igen",
+        "Mobilbanki szolgáltatás": "igen",
+        "SMS": "nem kér (helyette inkább mobilértesítést használ)",
+        "Nyilatkozat ingyenes készpénzfelvételre": "igen",
+        "Megtakarítási állomány": "200 000 Ft"
+      },
+      "payment_habits": [
+        {
+          "activity": "Készpénzfelvétel betéti bankkártyával saját ATM-ből",
+          "monthly_count": 1,
+          "monthly_value_huf": 100000
+        },
+        {
+          "activity": "Átutalás elektronikusan",
+          "monthly_count": 1,
+          "monthly_value_huf": 20000
+        },
+        {
+          "activity": "Csoportos Beszedés",
+          "monthly_count": 0,
+          "monthly_value_huf": 0
+        },
+        {
+          "activity": "Betéti kártyával történő vásárlás belföldön",
+          "monthly_count": 3,
+          "monthly_value_huf": 30000
+        }
+      ],
+      "top_20_cost_distribution": {
+        "min_annual_cost_huf": 0,
+        "max_annual_cost_huf": 13704,
+        "avg_annual_cost_huf": 6042,
+        "median_annual_cost_huf": 6744
+      },
+      "packages": [
+        {
+          "rank": 1,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 2,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Plusz",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 3,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Fix Nulla",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 4,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "OTP TOP számlacsomag ajánlat - 12 hónapig havi díjmentes új ügyfelek részére",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 5,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Standard",
+          "annual_fee_huf": 0
+        },
+        {
+          "rank": 6,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Smart számlacsomag",
+          "annual_fee_huf": 840
+        },
+        {
+          "rank": 7,
+          "bank_name": "Wise",
+          "package_name": "Wise számla",
+          "annual_fee_huf": 2420
+        },
+        {
+          "rank": 8,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "Gránit Hello",
+          "annual_fee_huf": 2990
+        },
+        {
+          "rank": 9,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium 2.0 Díjcsomag",
+          "annual_fee_huf": 4774
+        },
+        {
+          "rank": 10,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - Standard számlacsomag ajánlat",
+          "annual_fee_huf": 5388
+        },
+        {
+          "rank": 11,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "MagNet Nova HUF",
+          "annual_fee_huf": 8100
+        },
+        {
+          "rank": 12,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "George Díjcsomag",
+          "annual_fee_huf": 8520
+        },
+        {
+          "rank": 13,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) átutalási kedvezménnyel",
+          "annual_fee_huf": 8674
+        },
+        {
+          "rank": 14,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis Számla",
+          "annual_fee_huf": 9384
+        },
+        {
+          "rank": 15,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Extra számlacsomag",
+          "annual_fee_huf": 9425
+        },
+        {
+          "rank": 16,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Partner Plusz számlacsomag",
+          "annual_fee_huf": 11033
+        },
+        {
+          "rank": 17,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) kártyadíj kedvezménnyel",
+          "annual_fee_huf": 11722
+        },
+        {
+          "rank": 18,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste EgySzámla Díjcsomag (Felnőtt) SMS szolgáltatás kedvezménnyel",
+          "annual_fee_huf": 11722
+        },
+        {
+          "rank": 19,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Lakossági bankszámla",
+          "annual_fee_huf": 12144
+        },
+        {
+          "rank": 20,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH minimum plusz számlacsomag",
+          "annual_fee_huf": 13704
+        },
+        {
+          "rank": 21,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Alapszámla",
+          "annual_fee_huf": 13920
+        },
+        {
+          "rank": 22,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Alapszámla",
+          "annual_fee_huf": 14112
+        },
+        {
+          "rank": 23,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Alapszámla",
+          "annual_fee_huf": 14112
+        },
+        {
+          "rank": 24,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény Plusz számlacsomag",
+          "annual_fee_huf": 15833
+        },
+        {
+          "rank": 25,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Plus",
+          "annual_fee_huf": 16000
+        },
+        {
+          "rank": 26,
+          "bank_name": "GRÁNIT Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "GRÁNIT Basic",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 27,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Alapszámla",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 28,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Alapszámla",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 29,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "EU Alapszámla",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 30,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Raiffiesen Alapszámla",
+          "annual_fee_huf": 16008
+        },
+        {
+          "rank": 31,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Grátisz számlacsomag",
+          "annual_fee_huf": 17172
+        },
+        {
+          "rank": 32,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH Alapszámla",
+          "annual_fee_huf": 17448
+        },
+        {
+          "rank": 33,
+          "bank_name": "MagNet Magyar Közösségi Bank Zrt.",
+          "package_name": "Alapszámla2",
+          "annual_fee_huf": 17448
+        },
+        {
+          "rank": 34,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis - TOP számlacsomag ajánlat",
+          "annual_fee_huf": 17988
+        },
+        {
+          "rank": 35,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Standard lakossági fizetési számla",
+          "annual_fee_huf": 19412
+        },
+        {
+          "rank": 36,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Kedvezmény számlacsomag",
+          "annual_fee_huf": 19517
+        },
+        {
+          "rank": 37,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_Classic",
+          "annual_fee_huf": 22254
+        },
+        {
+          "rank": 38,
+          "bank_name": "Oberbank AG Magyarországi Fióktelep",
+          "package_name": "Elektronikus számla",
+          "annual_fee_huf": 22940
+        },
+        {
+          "rank": 39,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Aktív Számla",
+          "annual_fee_huf": 23988
+        },
+        {
+          "rank": 40,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "BÁZIS lakossági fizetési számla",
+          "annual_fee_huf": 24126
+        },
+        {
+          "rank": 41,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil S számlacsomag",
+          "annual_fee_huf": 24990
+        },
+        {
+          "rank": 42,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Befektetési kártyaszámla",
+          "annual_fee_huf": 29621
+        },
+        {
+          "rank": 43,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Belépő számlacsomag",
+          "annual_fee_huf": 29621
+        },
+        {
+          "rank": 44,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Mobil Aktív Plusz",
+          "annual_fee_huf": 29690
+        },
+        {
+          "rank": 45,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Premium",
+          "annual_fee_huf": 30000
+        },
+        {
+          "rank": 46,
+          "bank_name": "Kereskedelmi és Hitelbank Zártkörűen Működő Részvénytársaság",
+          "package_name": "KH kényelmi plusz számlacsomag",
+          "annual_fee_huf": 30552
+        },
+        {
+          "rank": 47,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil M számlacsomag",
+          "annual_fee_huf": 36990
+        },
+        {
+          "rank": 48,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Metal",
+          "annual_fee_huf": 48000
+        },
+        {
+          "rank": 49,
+          "bank_name": "MBH DUNA Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Stabil L számlacsomag",
+          "annual_fee_huf": 48990
+        },
+        {
+          "rank": 50,
+          "bank_name": "MBH Bank Nyilvánosan Működő Részvénytársaság",
+          "package_name": "MBH Prémium számlacsomag",
+          "annual_fee_huf": 53304
+        },
+        {
+          "rank": 51,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Bázis Díjcsomag",
+          "annual_fee_huf": 56878
+        },
+        {
+          "rank": 52,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Standard Lakossági bankszámla",
+          "annual_fee_huf": 56878
+        },
+        {
+          "rank": 53,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Privilégium X Díjcsomag",
+          "annual_fee_huf": 62446
+        },
+        {
+          "rank": 54,
+          "bank_name": "CIB Bank Zrt.",
+          "package_name": "CIB_ECO_Plusz",
+          "annual_fee_huf": 85104
+        },
+        {
+          "rank": 55,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Ikon Plusz",
+          "annual_fee_huf": 87079
+        },
+        {
+          "rank": 56,
+          "bank_name": "UniCredit Bank Hungary Zrt.",
+          "package_name": "Prime",
+          "annual_fee_huf": 106041
+        },
+        {
+          "rank": 57,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Safe Díjcsomag",
+          "annual_fee_huf": 112954
+        },
+        {
+          "rank": 58,
+          "bank_name": "ERSTE BANK HUNGARY Zártkörűen Működő Részvénytársaság",
+          "package_name": "Erste Prémium Up Díjcsomag",
+          "annual_fee_huf": 112954
+        },
+        {
+          "rank": 59,
+          "bank_name": "OTP Bank Nyrt.",
+          "package_name": "Bázis számla – Prémium Next számlacsomag ajánlat",
+          "annual_fee_huf": 120000
+        },
+        {
+          "rank": 60,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking",
+          "annual_fee_huf": 180000
+        },
+        {
+          "rank": 61,
+          "bank_name": "Revolut Bank UAB Magyarországi Fióktelepe",
+          "package_name": "Ultra",
+          "annual_fee_huf": 198600
+        },
+        {
+          "rank": 62,
+          "bank_name": "Raiffeisen Bank Zártkörűen Működő Részvénytársaság",
+          "package_name": "Premium Banking Plus",
+          "annual_fee_huf": 264000
+        }
+      ]
+    }
+  ]
+}

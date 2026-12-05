@@ -1,0 +1,26 @@
+{
+  "https://nmhh.hu/upload/ahk/ahk_1000_5_0_0_0.xlsx": {
+    "url": "https://nmhh.hu/upload/ahk/ahk_1000_5_0_0_0.xlsx",
+    "etag": "\"3130-65adebdb24c98\"",
+    "last_modified": "Mon, 07 Sep 2026 06:29:32 GMT",
+    "file_sha256": "12231887da60dfbd22d750475921ecb13f0125c3b373c65f68d087a81abf086f",
+    "local_path": "data/raw/2026-12/ahk_1000_5_0_0_0.xlsx",
+    "updated_at_utc": "2026-12-04T20:38:12.484426Z"
+  },
+  "https://nmhh.hu/upload/ahk/ahk_1000_5_999_0_0.xlsx": {
+    "url": "https://nmhh.hu/upload/ahk/ahk_1000_5_999_0_0.xlsx",
+    "etag": "\"308a-65adebdabd06d\"",
+    "last_modified": "Mon, 07 Sep 2026 06:29:31 GMT",
+    "file_sha256": "53c4ad63b88d0f0054bac095a795d7aeb69383e2b119fb5941e34c670b639743",
+    "local_path": "data/raw/2026-12/ahk_1000_5_999_0_0.xlsx",
+    "updated_at_utc": "2026-12-04T20:38:14.060620Z"
+  },
+  "https://nmhh.hu/upload/ahk/ahk_15_5_999_0_0.xlsx": {
+    "url": "https://nmhh.hu/upload/ahk/ahk_15_5_999_0_0.xlsx",
+    "etag": "\"3103-65adebde5d7ff\"",
+    "last_modified": "Mon, 07 Sep 2026 06:29:35 GMT",
+    "file_sha256": "24a45f00a87b02838a0ffcc33a75a78152d652d173daceff93a2a4d221d854b8",
+    "local_path": "data/raw/2026-12/ahk_15_5_999_0_0.xlsx",
+    "updated_at_utc": "2026-12-04T20:38:13.524378Z"
+  }
+}

@@ -1,0 +1,42 @@
+base_url_template: "https://nmhh.hu/upload/ahk/ahk_{voice}_{sms}_{data}_0_0.xlsx"
+
+dimensions:
+  voice: [15, 50, 150, 350, 1000]
+  sms: [5, 15, 25, 200]
+  data: [0, 5, 15, 30, 999]
+
+core_profiles:
+  unlimited_talk:
+    voice: 1000
+    sms: 5
+    data: 0
+    description: "Voice-heavy, minimal data (1000 min, 5 SMS, 0 GB)"
+  unlimited_data:
+    voice: 15
+    sms: 5
+    data: 999
+    description: "Data-heavy, minimal voice (15 min, 5 SMS, unlimited data)"
+  unlimited_both:
+    voice: 1000
+    sms: 5
+    data: 999
+    description: "Heavy all-rounder (1000 min, 5 SMS, unlimited data)"
+
+http:
+  max_concurrency: 3
+  min_delay_seconds: 0.5
+  max_delay_seconds: 1.0
+  timeout_seconds: 20.0
+  max_retries: 3
+  backoff_factor: 1.0
+  user_agent: "myner-nmhh-tariff-sync/1.0 (+https://nmhh.hu/upload/ahk)"
+
+expected_providers:
+  - "One"
+  - "Yettel"
+  - "Telekom"
+
+paths:
+  raw_dir: "data/raw"
+  manifest_path: "data/nmhh_manifest.json"
+  json_output_path: "data/phone_packages.json"

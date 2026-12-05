@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<body>
+  <a href="#services">Jump</a>
+  <a href="/service/youtube-premium">
+    <span data-slot="badge">streaming</span>
+    <h3>YouTube Premium</h3>
+  </a>
+  <a href="/service/spotify">
+    <span data-slot="badge">streaming</span>
+    <h3>Spotify Premium</h3>
+  </a>
+  <!-- Duplicate should be deduplicated -->
+  <a href="/service/spotify/">Spotify Duplicate</a>
+  <!-- Comparison page must NOT be matched as a /service/<slug> -->
+  <a href="/service-compare/youtube-premium-vs-spotify">Compare</a>
+</body>
+</html>

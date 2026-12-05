@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head><meta charset="utf-8"><title>Sz&#225;mlacsomagok k&#246;lts&#233;gei</title></head>
+<body>
+  <main>
+    <a class="cb-file" href="//www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei/vegyes-fizetesi-szokasokkal-rendelkezo-ugyfelek-koltsege">
+      <span class="iwrp"><svg class="icn"><use xlink:href="#i-l-file-alt"></use></svg></span>
+      <span class="lbl">Sz&#225;ml&#225;jukat vegyesen haszn&#225;l&#243;k &#8211; medi&#225;n j&#246;vedelemmel</span>
+    </a>
+
+    <!-- Duplicate of first link to test deduplication -->
+    <a class="cb-file" href="https://www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei/vegyes-fizetesi-szokasokkal-rendelkezo-ugyfelek-koltsege/">
+      <span class="lbl">Duplicate link</span>
+    </a>
+
+    <a class="cb-file" href="/penzforgalom/szamlacsomagok-koltsegei/digitalis-fizetesi-szokasokkal-rendelkezo-ugyfelek-koltsege">
+      <span class="iwrp"><svg class="icn"><use xlink:href="#i-l-file-alt"></use></svg></span>
+      <span class="lbl">Digit&#225;lis &#252;gyfelek &#8211; &#225;tlagj&#246;vedelemmel rendelkeznek</span>
+    </a>
+
+    <!-- Non-subpage links that must be ignored -->
+    <a class="cb-file" href="//www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei/modszertan.pdf">
+      <span class="lbl">M&#243;dszertani &#250;tmutat&#243; PDF</span>
+    </a>
+    <a class="cb-file" href="//www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei">
+      <span class="lbl">Self link</span>
+    </a>
+    <a class="cb-file" href="https://example.com/penzforgalom/szamlacsomagok-koltsegei/external">
+      <span class="lbl">External host</span>
+    </a>
+  </main>
+  <aside>
+    <!-- Non cb-file sidebar link that must be ignored -->
+    <a class="item" href="//www.mnb.hu/penzforgalom/szamlacsomagok-koltsegei/sidebar-only-slug">
+      <span class="lbl">Sidebar link</span>
+    </a>
+  </aside>
+</body>
+</html>
