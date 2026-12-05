@@ -110,10 +110,12 @@ def _luhn(number: str) -> bool:
 
 
 def normalise_path(path: str) -> str:
-    """Accept '/memories/goals.md', 'goals.md' or 'goals'; reject anything outside /memories."""
+    """Accept '/memories/goals.md', 'memories/goals.md', 'goals.md' or 'goals'; reject anything outside
+    /memories. A full path with its leading slash dropped (as a URL path segment carries it) is that path,
+    not a 'memories' folder inside /memories."""
     p = path.strip()
     if not p.startswith("/"):
-        p = f"{ROOT}/{p}"
+        p = f"/{p}" if p == ROOT[1:] or p.startswith(ROOT[1:] + "/") else f"{ROOT}/{p}"
     if p.rstrip("/") == ROOT:
         return ROOT
     if not p.startswith(ROOT + "/"):
