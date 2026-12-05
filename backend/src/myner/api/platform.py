@@ -1,4 +1,4 @@
-"""Routes for the product loop: watchers, proposals, glance, stories, sources, settings (docs/platform-api.md)."""
+"""Routes for the product loop: watchers, proposals, glance, stories, sources, settings."""
 
 from __future__ import annotations
 

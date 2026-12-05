@@ -101,7 +101,7 @@ for identical tool calls, and failover through Pydantic AI's `FallbackModel` wit
 
 ## The product loop: the agent composes, the platform guarantees
 
-Full contract for the app: [`docs/platform-api.md`](../docs/platform-api.md).
+Routes for the app: `src/myner/api/platform.py`.
 
 - **Watchers** (`watch` tool, `core/watchers.py`): a promise ("Every Monday I compare your
   subscriptions…") bound to one of the agent's scripts and a trigger (daily/weekly/monthly and/or
