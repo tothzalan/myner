@@ -109,15 +109,24 @@ enum Fixtures {
 
     @Test func onboardingProfileDecodesBackendFieldsAndEncodesRequestKeys() throws {
         let profile = try Fixtures.decode(OnboardingProfile.self, """
-        {"age_group":"25-34","current_situation":"Student","spending_habits":"I track my spending occasionally",
-         "biggest_challenge":"Saving money","financial_goals":["Build an emergency fund"],
-         "overspending_triggers":["Weekends"],"purchase_decisions":"I research before buying",
+        {"name":"Sam","age_group":"25-34","current_situation":"Student","spending_habits":"I track my spending occasionally",
+         "biggest_challenge":["Saving money","Debt"],"financial_goals":["Build an emergency fund"],
          "app_values":["Track subscriptions"],"completed_at":"2026-12-05T10:00:00+00:00"}
         """)
-        #expect(profile.ageGroup == "25-34" && profile.completedAt != nil)
-        let encoded = try JSONEncoder().encode(OnboardingProfileRequest(profile))
+        #expect(profile.name == "Sam" && profile.ageGroup == "25-34" && profile.completedAt != nil)
+        let encoded = try JSONEncoder().encode(OnboardingProfileRequest(
+            name: "Sam",
+            ageGroup: "25-34",
+            currentSituation: "Student",
+            spendingHabits: "I track my spending occasionally",
+            biggestChallenge: ["Saving money", "Debt"],
+            financialGoals: ["Build an emergency fund"],
+            appValues: ["Track subscriptions"]
+        ))
         let json = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        #expect(json["name"] as? String == "Sam")
         #expect(json["age_group"] as? String == "25-34")
+        #expect(json["biggest_challenge"] as? [String] == ["Saving money", "Debt"])
         #expect(json["app_values"] as? [String] == ["Track subscriptions"])
     }
 

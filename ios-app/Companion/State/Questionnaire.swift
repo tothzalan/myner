@@ -3,7 +3,7 @@ import Foundation
 struct QuestionnaireQuestion: Equatable, Sendable, Identifiable {
     enum Selection: Equatable, Sendable {
         case single
-        case multiple(limit: Int?, exclusive: String?)
+        case multiple(limit: Int?)
     }
 
     let id: Int
@@ -26,48 +26,46 @@ struct QuestionnaireQuestion: Equatable, Sendable, Identifiable {
                 "I try to budget but often exceed it", "I track my spending occasionally",
                 "I actively manage my finances",
               ], selection: .single),
-        .init(id: 3, title: "Biggest challenge", prompt: "What is your biggest financial challenge?",
+        .init(id: 3, title: "Biggest challenges", prompt: "What are your biggest financial challenges?",
               options: [
                 "Saving money", "Overspending", "Debt", "Investing", "Growing my income",
                 "Planning for the future", "Managing subscriptions", "Staying consistent",
-              ], selection: .single),
+              ], selection: .multiple(limit: nil)),
         .init(id: 4, title: "Financial goals", prompt: "What are your financial goals?",
               options: [
                 "Build an emergency fund", "Save for a home", "Save for a car", "Become debt free",
                 "Travel more", "Invest more", "Retire comfortably", "Increase my income",
                 "Stop living paycheck to paycheck",
-              ], selection: .multiple(limit: nil, exclusive: nil)),
-        .init(id: 5, title: "Spending triggers", prompt: "When are you most likely to overspend?",
-              options: [
-                "Right after payday", "Online shopping", "Weekends", "Traveling", "Going out with friends",
-                "Sales and discounts", "Stressful periods", "I rarely overspend",
-              ], selection: .multiple(limit: nil, exclusive: "I rarely overspend")),
-        .init(id: 6, title: "Purchase decisions", prompt: "How do you usually make purchase decisions?",
-              options: [
-                "I buy things immediately", "I think about it for a day or two", "I research before buying",
-                "I compare multiple options", "I rarely buy non-essential items",
-              ], selection: .single),
-        .init(id: 7, title: "What matters to you", prompt: "What would make this app valuable to you?",
+              ], selection: .multiple(limit: nil)),
+        .init(id: 5, title: "What matters to you", prompt: "What would make this app valuable to you?",
               options: [
                 "Find ways to save money", "Help me avoid impulse purchases", "Help me reach goals faster",
                 "Track subscriptions", "Improve my spending habits", "Investment guidance",
                 "Future financial projections", "Personalized financial coaching",
-              ], selection: .multiple(limit: 2, exclusive: nil)),
+              ], selection: .multiple(limit: 3)),
     ]
 }
 
 struct QuestionnaireDraft: Equatable, Sendable {
+    var name = ""
     private(set) var selections: [[String]] = Array(repeating: [], count: QuestionnaireQuestion.all.count)
 
-    func selected(for question: Int) -> [String] { selections[question] }
+    func selected(for question: Int) -> [String] {
+        guard selections.indices.contains(question) else { return [] }
+        return selections[question]
+    }
 
-    func canContinue(question: Int) -> Bool { !selections[question].isEmpty }
+    func canContinue(step: Int) -> Bool {
+        if step == 0 { return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return !selected(for: step - 1).isEmpty
+    }
 
     func canSelect(_ option: String, question: Int) -> Bool {
         guard let item = QuestionnaireQuestion.all.first(where: { $0.id == question }),
               item.options.contains(option) else { return false }
-        guard !selections[question].contains(option) else { return true }
-        if case .multiple(let limit, _) = item.selection, let limit, selections[question].count >= limit {
+        let current = selected(for: question)
+        guard !current.contains(option) else { return true }
+        if case .multiple(let limit) = item.selection, let limit, current.count >= limit {
             return false
         }
         return true
@@ -79,30 +77,27 @@ struct QuestionnaireDraft: Equatable, Sendable {
         switch item.selection {
         case .single:
             selections[question] = [option]
-        case .multiple(_, let exclusive):
+        case .multiple:
             if selections[question].contains(option) {
                 selections[question].removeAll { $0 == option }
-            } else if option == exclusive {
-                selections[question] = [option]
             } else {
-                if let exclusive { selections[question].removeAll { $0 == exclusive } }
                 selections[question].append(option)
             }
         }
     }
 
-    var profile: OnboardingProfile? {
-        guard selections.count == QuestionnaireQuestion.all.count,
+    var profile: OnboardingProfileRequest? {
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty, selections.count == QuestionnaireQuestion.all.count,
               selections.allSatisfy({ !$0.isEmpty }) else { return nil }
-        return OnboardingProfile(
+        return OnboardingProfileRequest(
+            name: cleanName,
             ageGroup: selections[0][0],
             currentSituation: selections[1][0],
             spendingHabits: selections[2][0],
-            biggestChallenge: selections[3][0],
+            biggestChallenge: selections[3],
             financialGoals: selections[4],
-            overspendingTriggers: selections[5],
-            purchaseDecisions: selections[6][0],
-            appValues: selections[7]
+            appValues: selections[5]
         )
     }
 }

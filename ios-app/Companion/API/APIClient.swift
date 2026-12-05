@@ -148,11 +148,11 @@ struct APIClient: Sendable {
         }
     }
 
-    func saveOnboardingProfile(_ profile: OnboardingProfile) async throws -> OnboardingProfile {
+    func saveOnboardingProfile(_ profile: OnboardingProfileRequest) async throws -> OnboardingProfile {
         try await send(
             "users/\(userId)/onboarding-profile",
             method: "PUT",
-            body: OnboardingProfileRequest(profile)
+            body: profile
         )
     }
 
