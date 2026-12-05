@@ -32,6 +32,9 @@ final class AppStore {
     /// The user's latest pause choice wins over what the last glance said.
     var isPaused: Bool { settings.shown?.paused ?? glance.value?.paused ?? false }
     private(set) var sources: LoadState<[Source]> = .idle
+    private(set) var questionnaireSaving = false
+    private(set) var questionnaireError: String?
+    private(set) var onboardingProfile: OnboardingProfile?
     private(set) var reconnectingSources: Set<String> = []
     private(set) var sourceReconnectErrors: [String: String] = [:]
     private(set) var recap: Story?
@@ -109,33 +112,34 @@ final class AppStore {
         pollTask = nil
     }
 
-    /// Onboarding or the tabs: an empty source list means nothing is connected yet.
+    /// First-run questions, bank onboarding, or the tabs depend on saved profile and source state.
     func checkSources() async {
         if case .failed = gate { gate.send(.retry) }
         sources.send(.start)
         do {
-            let list = try await api.sources()
+            async let sourceRequest = api.sources()
+            async let profileRequest = api.onboardingProfile()
+            let (list, profile) = try await (sourceRequest, profileRequest)
             sources.send(.succeeded(list))
-            gate.send(.sourcesLoaded(isEmpty: list.isEmpty))
+            onboardingProfile = profile
+            gate.send(.launchDataLoaded(hasProfile: profile != nil, hasSources: !list.isEmpty))
         } catch {
             sources.send(.failed(error.localizedDescription))
             gate.send(.loadFailed(error.localizedDescription))
         }
     }
 
-    func continueWithoutSources() { gate.send(.continueAnyway) }
-
-    /// "Look around with sample data first": seed the backend with disclosed mock data (no bank
-    /// connection needed), then go to Home. Seeding is best-effort — without it Home still shows
-    /// its empty states rather than blocking.
-    func lookAround() async {
-        try? await api.devSampleData()
-        if case .failed = gate {
-            gate.send(.continueAnyway)
-            await refresh()
-            return
+    func submitQuestionnaire(_ profile: OnboardingProfile) async {
+        guard !questionnaireSaving else { return }
+        questionnaireSaving = true
+        questionnaireError = nil
+        defer { questionnaireSaving = false }
+        do {
+            onboardingProfile = try await api.saveOnboardingProfile(profile)
+            gate.send(.questionnaireSaved(hasSources: !(sources.value ?? []).isEmpty))
+        } catch {
+            questionnaireError = error.localizedDescription
         }
-        finishOnboarding(skipped: true)
     }
 
     /// You › Sources › Add a source: the onboarding bank picker again, straight on the picker.
@@ -144,7 +148,7 @@ final class AppStore {
         firstLookTask?.cancel()
         onboarding = OnboardingMachine()
         onboarding.send(.begin)
-        gate.send(.reset)
+        gate.send(.addSource)
     }
 
     func refresh() async {
@@ -589,6 +593,7 @@ final class AppStore {
         insights = .idle
         proposals = .idle
         sources = .idle
+        onboardingProfile = nil
         gate.send(.reset)
         WidgetCenter.shared.reloadAllTimelines()
         // The reset forgot the timezone and the reminders: send the zone again, drop pending reminders.

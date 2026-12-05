@@ -140,6 +140,22 @@ struct APIClient: Sendable {
 
     func sources() async throws -> [Source] { try await get("users/\(userId)/sources") }
 
+    func onboardingProfile() async throws -> OnboardingProfile? {
+        do {
+            return try await get("users/\(userId)/onboarding-profile")
+        } catch let error as APIError where error.status == 404 {
+            return nil
+        }
+    }
+
+    func saveOnboardingProfile(_ profile: OnboardingProfile) async throws -> OnboardingProfile {
+        try await send(
+            "users/\(userId)/onboarding-profile",
+            method: "PUT",
+            body: OnboardingProfileRequest(profile)
+        )
+    }
+
     func connectSource(bank: String) async throws -> ConnectStart {
         try await send("users/\(userId)/sources/connect", method: "POST", body: ["bank": bank])
     }

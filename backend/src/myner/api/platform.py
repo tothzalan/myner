@@ -19,6 +19,9 @@ from myner.core import demo, loop
 from myner.core import insights as money_insights
 from myner.core.product import (
     GlanceStore,
+    OnboardingProfile,
+    OnboardingProfileIn,
+    OnboardingProfileStore,
     SettingsStore,
     Source,
     SourceStore,
@@ -390,6 +393,21 @@ class SettingsPatch(BaseModel):
 @router.get("/users/{user_id}/settings")
 def get_settings(user_id: str, c: Container = Depends(container)) -> UserSettings:
     return SettingsStore(c.state).get(user_id)
+
+
+@router.get("/users/{user_id}/onboarding-profile")
+def get_onboarding_profile(user_id: str, c: Container = Depends(container)) -> OnboardingProfile:
+    profile = OnboardingProfileStore(c.state).get(user_id)
+    if profile is None:
+        raise HTTPException(404, "onboarding questionnaire not completed")
+    return profile
+
+
+@router.put("/users/{user_id}/onboarding-profile")
+def put_onboarding_profile(
+    user_id: str, body: OnboardingProfileIn, c: Container = Depends(container)
+) -> OnboardingProfile:
+    return OnboardingProfileStore(c.state).put(user_id, body)
 
 
 @router.patch("/users/{user_id}/settings")

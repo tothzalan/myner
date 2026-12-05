@@ -1,34 +1,39 @@
 import Foundation
 
-/// Whether the app shows onboarding or the tabs, from `GET /users/{id}/sources`.
+/// Whether the app shows first-run questions, bank onboarding, or the tabs.
 ///
-///     checking ──sources []──▶ onboarding ──finished/skipped──▶ ready
-///         │   └─sources [..]──────────────────────────────────▶ ready ──reset──▶ onboarding
-///         └──failed──▶ failed ──retry──▶ checking   (or "look around anyway" ──▶ ready)
+///     checking ──no profile──▶ questionnaire ──saved──▶ onboarding (if no source) / ready
+///         │   └─profile + source──────────────────────────────▶ ready
+///         └──failed──▶ failed ──retry──▶ checking
 enum LaunchGate: Equatable, Sendable {
     case checking
+    case questionnaire
     case onboarding
     case ready
     case failed(String)
 
     enum Event: Equatable, Sendable {
         case retry
-        case sourcesLoaded(isEmpty: Bool)
+        case launchDataLoaded(hasProfile: Bool, hasSources: Bool)
+        case questionnaireSaved(hasSources: Bool)
         case loadFailed(String)
         case onboardingFinished
-        case continueAnyway
+        case addSource
         case reset
     }
 
     mutating func send(_ event: Event) {
         switch (self, event) {
         case (.failed, .retry): self = .checking
-        case (.checking, .sourcesLoaded(let isEmpty)), (.failed, .sourcesLoaded(let isEmpty)):
-            self = isEmpty ? .onboarding : .ready
+        case (.checking, .launchDataLoaded(let hasProfile, let hasSources)),
+            (.failed, .launchDataLoaded(let hasProfile, let hasSources)):
+            self = !hasProfile ? .questionnaire : hasSources ? .ready : .onboarding
+        case (.questionnaire, .questionnaireSaved(let hasSources)):
+            self = hasSources ? .ready : .onboarding
         case (.checking, .loadFailed(let reason)): self = .failed(reason)
         case (.onboarding, .onboardingFinished): self = .ready
-        case (.failed, .continueAnyway): self = .ready
-        case (_, .reset): self = .onboarding
+        case (.ready, .addSource): self = .onboarding
+        case (_, .reset): self = .questionnaire
         default: break
         }
     }

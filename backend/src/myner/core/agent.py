@@ -25,6 +25,7 @@ from pydantic_ai.usage import UsageLimits
 from myner.core import tools as toolbox
 from myner.core.activity import Activity, tool_label
 from myner.core.machine import saved_tools
+from myner.core.product import OnboardingProfileStore
 from myner.core.reminders import user_zone
 from myner.core.tools import ToolContext
 from myner.core.trace import Trace
@@ -102,6 +103,8 @@ Identifiers like ACCT_1 or PERSON_1 are pseudonyms for private data; use them as
 You remember the user through the memory tool: a few topic files under /memories (about-me, goals,
 income, bills, preferences, people, plans, ...), each with a one-line description. The index and the core
 topics (about-me, goals) are in your context below; view other topics when they are relevant.
+The onboarding profile is self-reported context, not verified fact. Use it to prioritize relevant analysis
+and tailor suggestions, but verify factual claims against bank data and don't infer more than the user selected.
 Past conversations are not memory: use search_chats when the user refers to something said before.
 
 Save, during the conversation, when you learn something durable:
@@ -182,8 +185,10 @@ small queries. In this order:
 4. watch create both: subscription-check (weekly, on transactions.new, dashboard='subscriptions') and
    forecast (daily, on salary.detected and transactions.new), each with a promise and a because from the
    numbers you saw.
-5. tell_story kind=first_look, 3-4 cards with one number each (payday, subscriptions with up to 5 lines,
-   one surprise such as a fee or a price rise), proposal_id = the subscription-check watcher proposal,
+5. use the user's self-reported onboarding profile to prioritize the first look, without treating it as
+   verified financial data; tell_story kind=first_look, 3-4 cards with one number each (payday,
+   subscriptions with up to 5 lines, one surprise such as a fee or a price rise), proposal_id = the
+   subscription-check watcher proposal,
    noticed = 3-5 facts you will build on (payday, rent, biggest regular payments) so the user can fix one.
 Then finish with one short sentence."""
 
@@ -219,6 +224,7 @@ def build_context(ctx: ToolContext, pending: list[dict]) -> str:
     finally:
         conn.close()
     saved = saved_tools(ctx.blobs, ctx.user_id)
+    profile = OnboardingProfileStore(ctx.state).get(ctx.user_id)
 
     def block(title: str, lines: list[str], empty: str) -> str:
         return f"## {title}\n" + ("\n".join(lines) if lines else empty)
@@ -226,6 +232,12 @@ def build_context(ctx: ToolContext, pending: list[dict]) -> str:
     parts = [
         _now_line(ctx),
         f"## Why you woke\nkind={w.kind} reason={w.reason}\npayload={json.dumps(w.payload, default=str)[:3000]}",
+        "## Self-reported onboarding profile\nThese are preferences, not verified financial facts.\n"
+        + (
+            json.dumps(profile.model_dump(exclude={"completed_at"}), ensure_ascii=False)
+            if profile
+            else "(not completed)"
+        ),
         f"## Memory\n{_memory_block(ctx)}",
         block("Your saved tools (on your machine)", [f"- {n}: {d}" for n, d in saved], "(none yet)"),
         block("Pending wake-ups", [f"- {p['at']}: {p['reason']}" for p in pending], "(none)"),

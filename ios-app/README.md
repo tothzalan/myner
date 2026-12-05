@@ -32,7 +32,7 @@ xcodebuild test -project Companion.xcodeproj -scheme Companion -destination 'pla
 
 | Screen | What it shows | Backend calls |
 |---|---|---|
-| Onboarding (when `sources` is empty) | "I can look, never touch." → bank picker (popular tiles, list, search) → the bank's page: for a real bank (Enable Banking) an in-app web view that catches the provider's redirect and hands it to the backend (`Store/BankWebView.swift`); for the mock bank `ASWebAuthenticationSession` (`otis://` callback, ephemeral) → "Connected. I'm only looking." with accounts and Otis's live steps → first-look story → its decision ("Yes, watch them" / "Not now"). "Look around with sample data first" skips to Home | `GET /banks`, `POST sources/connect`, `POST sources/callback`, `GET stories/latest?kind=first_look`, `GET proposals`, `POST proposals/{pid}/decision`, `POST stories/{sid}/seen` |
+| First run | Eight native questionnaire steps (age group, situation, spending, challenge, goals, spending triggers, purchase decisions, and app priorities) → save the self-reported profile to the backend → read-only explainer → bank picker → bank consent (in-app web view for Enable Banking, ephemeral system browser for the fixture bank) → Connected → first-look story and decision. Bank connection is required before Home. Returning users with a saved profile aren't asked again. | `GET/PUT onboarding-profile`, `GET /banks`, `POST sources/connect`, `POST sources/callback`, `GET stories/latest?kind=first_look`, `GET proposals`, `POST proposals/{pid}/decision`, `POST stories/{sid}/seen` |
 | Home | Otis's line and mood (`glance.headline`), "Safe to spend until payday · about €212 · 8 days ≈ €26 a day" with a native runway sparkline (tapping opens **Your money**: interactive Swift Charts for Balance Runway, Everyday Pace vs. Usual, Fixed vs. Everyday Breakdown, and Otis's saved charts), "Your week" banner while the recap is unseen, Otis's live work, "Needs you · n of 3" cards (approve / Not now), a toast after each answer, "Ask Otis anything" bar (opens Ask as a sheet) | `GET glance`, `GET insights?period=cycle`, `GET proposals?status=open` every poll; `GET stories/latest?kind=recap`; `POST …/decision` |
 | Your money | Segmented period switcher (`This cycle` · `30 days` · `3 months`), interactive Swift Charts with touch scrubbing (`chartXSelection`) and `.privacySensitive()` amounts: Balance Runway to Payday, Everyday Spending Pace vs. Usual, Where It Goes (Fixed vs. Everyday + tap-to-expand top payees), and Charts Otis Made | `GET insights?period=cycle\|30d\|90d`, `GET dashboards`, `GET dashboards/{name}` |
 | Approval sheet | Title, Because, "If you say yes" (effect), "What changes", Otis's attached chart or automatic multi-charge receipt history chart, the payments behind it, "Ask about this" (chat prefilled with "About: …"), Yes / Not now / Fewer like this | `GET transactions?ids=…`, `GET dashboards/{name}` |
@@ -49,7 +49,7 @@ All UI state is an explicit, pure state machine in `Companion/State/`, unit-test
 `AppStore` only runs the effects (HTTP, the bank's web page, notifications, polling, widget reloads)
 and feeds results back as events.
 
-- `LaunchGate`: checking → onboarding (no sources) / ready / failed (retry or look around anyway).
+- `LaunchGate`: checking → questionnaire (no saved profile) → bank onboarding (no source) / ready; returning users with a profile and source go straight to the tabs. Server failures require retry.
 - `OnboardingMachine`: explainer → picker → connecting → authorizing → finishing → connected (waits for
   the first look; after 90 s offers to go on) → story → done. Cancel and errors return to the picker
   with a gentle line; the story's decision ignores double taps and can be retried after a failure.
@@ -88,10 +88,9 @@ the widget also compiles `Companion/API` and `Companion/Theme`.
 
 - The app name is a placeholder: the target is `Companion`, and the display name is "Otis".
 - `/dev/...` endpoints (Demo menu, Everything I did) only exist outside the cloud.
-- "Look around with sample data first" (and the launch-failure "Look around anyway") seeds **disclosed mock
-  data** via `POST /dev/users/{id}/sample-data`: the fixture bank, a forecast, a mock source, open
-  proposals, one watcher and a first-look story — no LLM or credentials needed, so every screen is
-  explorable before a real bank is connected. MOCK.
+- The first-run flow intentionally requires a bank connection after the questionnaire. Use the local
+  fixture bank for demos; questionnaire answers are self-reported and included in the agent's context
+  to prioritize analysis, not treated as verified financial facts.
 - All charts render natively with **Swift Charts** (`Views/MoneyOverviewView.swift`, `Views/DashboardView.swift`, `State/ChartSpec.swift`)—both deterministic bank-data charts (`GET /users/{id}/insights`) and Otis's custom `save_dashboard` specs (Myner Chart v1 templates + Vega-Lite v5 adapter), completely offline with zero `WKWebView` or CDN dependencies.
 - The Otis artwork in `Resources/Assets.xcassets` is exported from the design canvas component; the
   sleeping mood is the calm face dimmed with a "z".

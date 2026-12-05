@@ -169,31 +169,40 @@ private func authorizing() -> OnboardingMachine {
 }
 
 @Suite struct LaunchGateTests {
-    @Test func emptySourcesShowOnboardingAndAnyShowTheTabs() {
+    @Test func questionnairePrecedesBankOnboardingAndRunsOnce() {
         var g = LaunchGate.checking
-        g.send(.sourcesLoaded(isEmpty: true))
+        g.send(.launchDataLoaded(hasProfile: false, hasSources: false))
+        #expect(g == .questionnaire)
+        g.send(.questionnaireSaved(hasSources: false))
         #expect(g == .onboarding)
         g.send(.onboardingFinished)
         #expect(g == .ready)
 
         var h = LaunchGate.checking
-        h.send(.sourcesLoaded(isEmpty: false))
+        h.send(.launchDataLoaded(hasProfile: true, hasSources: true))
         #expect(h == .ready)
-        h.send(.reset)
+        h.send(.addSource)
         #expect(h == .onboarding)
     }
 
-    @Test func failureCanBeRetriedOrSkipped() {
+    @Test func existingBankSkipsBankSetupAfterQuestionnaireAndResetStartsOver() {
+        var existingBank = LaunchGate.checking
+        existingBank.send(.launchDataLoaded(hasProfile: false, hasSources: true))
+        #expect(existingBank == .questionnaire)
+        existingBank.send(.questionnaireSaved(hasSources: true))
+        #expect(existingBank == .ready)
+
+        existingBank.send(.reset)
+        #expect(existingBank == .questionnaire)
+    }
+
+    @Test func failureCanBeRetried() {
         var g = LaunchGate.checking
         g.send(.loadFailed("404"))
         #expect(g == .failed("404"))
         g.send(.retry)
         #expect(g == .checking)
         g.send(.loadFailed("404"))
-        g.send(.continueAnyway)
-        #expect(g == .ready)
-        // Once ready, a later failed check doesn't throw the user out.
-        g.send(.loadFailed("500"))
-        #expect(g == .ready)
+        #expect(g == .failed("404"))
     }
 }

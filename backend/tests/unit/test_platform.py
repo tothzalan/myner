@@ -9,7 +9,12 @@ from fastapi.testclient import TestClient
 
 from myner.api import app as api
 from myner.core import activity, loop
-from myner.core.product import GlanceIn, GlanceStore, SettingsStore, SourceStore
+from myner.core.product import (
+    GlanceIn,
+    GlanceStore,
+    SettingsStore,
+    SourceStore,
+)
 from myner.core.proposals import Conflict, Proposal, ProposalStore
 from myner.core.watchers import ContractError, parse_output
 from myner.devclock import enqueue_sync, fire, inject_salary
@@ -353,6 +358,49 @@ def test_first_story_and_recap(c, client):
     assert client.post(f"/users/alice/stories/{story['id']}/seen").status_code == 204
     assert client.get("/users/alice/stories/latest?kind=recap").json()["seen"]
     assert any(i["template"] == "summary" for i in client.get("/users/alice/inbox").json())
+
+
+def test_onboarding_profile_is_saved_once_and_validated(c, client):
+    profile = {
+        "age_group": "25-34",
+        "current_situation": "Early Career Professional",
+        "spending_habits": "I try to budget but often exceed it",
+        "biggest_challenge": "Saving money",
+        "financial_goals": ["Build an emergency fund", "Save for a home"],
+        "overspending_triggers": ["Online shopping", "Weekends"],
+        "purchase_decisions": "I research before buying",
+        "app_values": ["Find ways to save money", "Track subscriptions"],
+    }
+    assert client.get("/users/alice/onboarding-profile").status_code == 404
+
+    saved = client.put("/users/alice/onboarding-profile", json=profile)
+    assert saved.status_code == 200
+    completed_at = saved.json()["completed_at"]
+    assert client.get("/users/alice/onboarding-profile").json() == saved.json()
+
+    again = client.put("/users/alice/onboarding-profile", json=profile)
+    assert again.json()["completed_at"] == completed_at
+
+    invalid = {**profile, "overspending_triggers": ["I rarely overspend", "Weekends"]}
+    assert client.put("/users/alice/onboarding-profile", json=invalid).status_code == 422
+    invalid = {**profile, "app_values": ["Find ways to save money", "Track subscriptions", "Investing"]}
+    assert client.put("/users/alice/onboarding-profile", json=invalid).status_code == 422
+
+
+def test_onboarding_profile_is_removed_by_dev_reset(client):
+    profile = {
+        "age_group": "25-34",
+        "current_situation": "Student",
+        "spending_habits": "I actively manage my finances",
+        "biggest_challenge": "Saving money",
+        "financial_goals": ["Build an emergency fund"],
+        "overspending_triggers": ["Weekends"],
+        "purchase_decisions": "I research before buying",
+        "app_values": ["Find ways to save money"],
+    }
+    assert client.put("/users/alice/onboarding-profile", json=profile).status_code == 200
+    assert client.post("/dev/users/alice/reset").status_code == 204
+    assert client.get("/users/alice/onboarding-profile").status_code == 404
 
 
 def test_never_slows_the_watcher_and_tells_the_agent(c, client):

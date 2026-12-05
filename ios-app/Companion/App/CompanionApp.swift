@@ -33,15 +33,14 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .groundBackground()
                 .accessibilityLabel("Otis is getting ready")
+            case .questionnaire:
+                QuestionnaireView()
             case .failed(let reason):
                 VStack(alignment: .leading, spacing: 18) {
                     OtisView(mood: .calm, size: 80)
                     Text("I can't reach the server right now.").font(Theme.otis(24)).foregroundStyle(Theme.ink)
                     Text(reason).font(.footnote).foregroundStyle(Theme.mute).lineLimit(4)
                     Button("Try again") { Task { await store.checkSources() } }.buttonStyle(PrimaryButtonStyle())
-                    Button("Look around anyway") { Task { await store.lookAround() } }
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
