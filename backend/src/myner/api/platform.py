@@ -12,10 +12,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, field_validator
 
-from myner.api.deps import container
+from myner.api.deps import admin, container
 from myner.container import Container
 from myner.core import connect as bank_connect
-from myner.core import loop
+from myner.core import demo, loop
 from myner.core.product import (
     GlanceStore,
     SettingsStore,
@@ -35,12 +35,6 @@ from myner.devclock import enqueue_sync
 from myner.models import WakeMessage, utcnow
 
 router = APIRouter(tags=["platform"])
-
-
-def _dev(c: Container = Depends(container)) -> Container:
-    if c.settings.env == "cloud":
-        raise HTTPException(404)
-    return c
 
 
 # ---------- watchers ----------
@@ -89,7 +83,7 @@ def delete_watcher(user_id: str, wid: str, c: Container = Depends(container)) ->
 
 
 @router.post("/dev/users/{user_id}/watchers/{wid}/run", status_code=202)
-def run_watcher(user_id: str, wid: str, c: Container = Depends(_dev)) -> dict:
+def run_watcher(user_id: str, wid: str, c: Container = Depends(admin)) -> dict:
     if loop.watchers(c).get(user_id, wid) is None:
         raise HTTPException(404, "no such watcher")
     msg = WakeMessage(user_id=user_id, kind="watch", reason=wid, payload={"watcher": wid, "event": "manual"})
@@ -201,7 +195,7 @@ def story_seen(user_id: str, sid: str, c: Container = Depends(container)) -> Res
 
 
 @router.post("/dev/users/{user_id}/recap", status_code=202)
-def run_recap(user_id: str, c: Container = Depends(_dev)) -> dict:
+def run_recap(user_id: str, c: Container = Depends(admin)) -> dict:
     msg = WakeMessage(user_id=user_id, kind="recap", reason="recap (dev trigger)")
     c.queue.send(msg)
     return {"wake_id": msg.id}
@@ -397,15 +391,16 @@ def cancel_reminder(user_id: str, rid: str, c: Container = Depends(container)) -
 
 
 @router.post("/dev/users/{user_id}/reset", status_code=204)
-def reset(user_id: str, c: Container = Depends(_dev)) -> Response:
+def reset(user_id: str, c: Container = Depends(admin)) -> Response:
     loop.reset_user(c, user_id)
     return Response(status_code=204)
 
 
 @router.post("/dev/users/{user_id}/price-rise", status_code=202)
-def price_rise(user_id: str, c: Container = Depends(_dev)) -> dict:
-    txn = loop.inject_price_rise(c, user_id)
-    if txn is None:
-        raise HTTPException(409, "no monthly charge found to raise; connect a bank first")
-    msg = enqueue_sync(c, user_id)
-    return {"wake_id": msg.id, "counterparty": txn.counterparty, "amount": txn.amount}
+def price_rise(user_id: str, c: Container = Depends(admin)) -> dict:
+    try:
+        r = demo.run_scenario(c, user_id, "price_rise")
+    except demo.NoBankData:
+        raise HTTPException(409, "no monthly charge found to raise; connect a bank first") from None
+    txn = r["added"][0]
+    return {"wake_id": r["wake_id"], "counterparty": txn["counterparty"], "amount": txn["amount"]}

@@ -27,6 +27,7 @@ from myner.core.activity import Activity, tool_label
 from myner.core.machine import saved_tools
 from myner.core.reminders import user_zone
 from myner.core.tools import ToolContext
+from myner.core.trace import Trace
 from myner.llm.router import AllProvidersDown, ProviderDown, provider_of
 
 log = logging.getLogger(__name__)
@@ -246,7 +247,11 @@ class RepeatGuard:
 
 
 def _agent_tool(
-    spec: toolbox.Tool, guard: RepeatGuard, calls: list[dict], activity: Activity | None = None
+    spec: toolbox.Tool,
+    guard: RepeatGuard,
+    calls: list[dict],
+    activity: Activity | None = None,
+    trace: Trace | None = None,
 ) -> Tool[ToolContext]:
     """Expose one platform tool to Pydantic AI. Our toolbox validates, unmasks, runs and masks, as before."""
 
@@ -257,9 +262,12 @@ def _agent_tool(
             started = time.monotonic()
             raw = json.dumps(args, default=str)
             step = activity.step_started(tool_label(spec.name, raw), spec.name) if activity else -1
+            traced = trace.tool_started(spec.name, raw) if trace else -1
             output, is_error = toolbox.execute(run.deps, spec.name, raw)
             if activity:
                 activity.step_finished(step, error=is_error)
+            if trace:
+                trace.tool_finished(traced, output, is_error)
             log.info("tool %s %s in %.2fs", spec.name, "error" if is_error else "ok", time.monotonic() - started)
         calls.append({"name": spec.name, "error": is_error})
         return output
@@ -284,6 +292,7 @@ def run_agent(
     max_repeats: int,
     pending: list[dict] | None = None,
     activity: Activity | None = None,
+    trace: Trace | None = None,
 ) -> RunResult:
     """Run one wake's agent. Raises AllProvidersDown when no LLM provider answers."""
     result = RunResult(text="", turns=0, stopped="answer")
@@ -292,14 +301,18 @@ def run_agent(
         model,
         deps_type=ToolContext,
         instructions=SYSTEM_PROMPT,
-        tools=[_agent_tool(t, guard, result.tool_calls, activity) for t in tools_for_wake(ctx)],
+        tools=[_agent_tool(t, guard, result.tool_calls, activity, trace) for t in tools_for_wake(ctx)],
         retries=3,  # malformed tool arguments go back to the model this many times
     )
     messages: list[ModelMessage] = []
 
+    context = build_context(ctx, pending or [])
+    if trace:
+        trace.start(SYSTEM_PROMPT, context)
+
     async def go() -> None:
         async with agent.iter(
-            build_context(ctx, pending or []),
+            context,
             deps=ctx,
             usage_limits=UsageLimits(request_limit=max_turns),
             timeout=deadline_s,
@@ -308,6 +321,8 @@ def run_agent(
                 async for node in run:
                     if activity and Agent.is_model_request_node(node):
                         activity.set_phase("thinking")
+                    if trace and Agent.is_call_tools_node(node):
+                        trace.model_turn(node.model_response.parts, provider_of(node.model_response))
             finally:
                 messages.extend(run.all_messages())
                 u = run.usage
@@ -322,6 +337,8 @@ def run_agent(
     except RunTimedOut:
         result.stopped = "deadline"
     except (FallbackExceptionGroup, ProviderDown) as e:
+        if trace:
+            trace.fail(f"every LLM provider is down: {e}")
         raise AllProvidersDown(str(e)) from e
     except UnexpectedModelBehavior as e:
         log.warning("run stopped: %s", e)
@@ -332,4 +349,13 @@ def run_agent(
     if result.stopped != "answer":
         result.text = result.text or f"(run stopped: {result.stopped})"
     result.text = ctx.pseudo.unmask(result.text)
+    if trace:
+        u = result.usage
+        trace.finish(
+            stopped=result.stopped,
+            text=result.text,
+            turns=result.turns,
+            provider=result.provider,
+            usage={"input": u.input_tokens, "output": u.output_tokens, "cached": u.cached_tokens},
+        )
     return result

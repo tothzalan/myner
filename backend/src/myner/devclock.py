@@ -19,7 +19,7 @@ from datetime import UTC, date, datetime
 
 from myner.container import Container, get_container
 from myner.core.memory import Memory
-from myner.models import Transaction, WakeMessage, new_id
+from myner.models import Transaction, WakeMessage
 
 
 def pending(c: Container, user: str | None = None) -> list[dict]:
@@ -47,18 +47,21 @@ def enqueue_sync(c: Container, user: str) -> WakeMessage:
 
 
 def inject_salary(c: Container, user: str, amount: float) -> Transaction:
+    """Demo trigger: a salary credit today, as a demo row in the overlay (the real bank is untouched)."""
+    if c.overlay is None:
+        raise RuntimeError("demo data needs the admin page on (set MYNER_ADMIN_TOKEN in the cloud)")
     account = c.bank.accounts(user)[0]
     txn = Transaction(
-        id=new_id()[:16],
+        id="demo-",
         account_id=account.id,
         booking_date=date.today(),
         amount=amount,
+        currency=account.currency,
         counterparty="Employer",
         description="Salary",
         category="salary",
     )
-    c.bank.inject(user, txn)
-    return txn
+    return c.overlay.add(user, txn)
 
 
 def llm_check(c: Container) -> int:

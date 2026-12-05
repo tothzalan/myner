@@ -92,7 +92,8 @@ build/lambda: $(shell find src fixtures -type f) pyproject.toml uv.lock
 deploy: build/lambda ## build and deploy the SAM stack (make deploy ALERT_EMAIL=you@example.com)
 	sam build --use-container --template template.yaml
 	sam deploy --stack-name $(STACK) --resolve-s3 --capabilities CAPABILITY_IAM \
-	  --parameter-overrides AlertEmail=$(ALERT_EMAIL) ApiToken="$$($(call SETTING,api_token))"
+	  --parameter-overrides AlertEmail=$(ALERT_EMAIL) ApiToken="$$($(call SETTING,api_token))" \
+	  AdminToken="$$($(call SETTING,admin_token))"
 
 set-key: ## copy DEEPSEEK_API_KEY from .env into the deployed secret
 	aws secretsmanager put-secret-value --secret-id $(STACK)/llm/deepseek --secret-string "$$($(call SETTING,deepseek_api_key))"

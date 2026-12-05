@@ -93,7 +93,15 @@ class Settings(BaseModel):
 
     # API
     api_token: str | None = None  # when set, every request needs header X-Myner-Token
+    # Admin page (/admin) and the /dev routes. Locally they are always on. In the cloud they are on only
+    # when this is set, and then every admin request must send it as X-Myner-Token.
+    admin_token: str | None = None
     public_base_url: str = "http://127.0.0.1:8000"  # where the app can reach the API (mock bank consent links)
+
+    @property
+    def admin_enabled(self) -> bool:
+        """The admin page, demo overlay and run traces: always locally, in the cloud only with an admin token."""
+        return self.env != "cloud" or bool(self.admin_token)
 
     @classmethod
     def from_env(cls, *, dotenv: bool = True) -> Settings:
@@ -141,5 +149,6 @@ class Settings(BaseModel):
             enable_banking_consent_days=int(_env("ENABLE_BANKING_CONSENT_DAYS", "85") or "85"),
             enable_banking_rules_path=Path(rules_path) if rules_path else None,
             api_token=_env("MYNER_API_TOKEN"),
+            admin_token=_env("MYNER_ADMIN_TOKEN") or None,
             public_base_url=_env("MYNER_PUBLIC_BASE_URL", "http://127.0.0.1:8000"),
         )

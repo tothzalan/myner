@@ -17,7 +17,7 @@ from myner.core.machine import home_key
 from myner.core.product import SettingsStore, SourceStore
 from myner.core.proposals import Decision, Proposal, ProposalStore
 from myner.core.watchers import WatcherStore
-from myner.models import Transaction, WakeMessage, new_id, sortable_id, utcnow
+from myner.models import WakeMessage, sortable_id, utcnow
 
 log = logging.getLogger(__name__)
 
@@ -171,35 +171,6 @@ def reset_user(c: Container, user_id: str) -> None:
         if "memory" in key:
             mem_blobs.delete(key)
     c.blobs.delete(home_key(user_id))
-
-
-def inject_price_rise(c: Container, user_id: str) -> Transaction | None:
-    """Demo trigger: the user's biggest subscription (else biggest steady monthly charge) goes up by 5 today."""
-    co = c.agent_dbs.checkout(user_id)
-    try:
-        conn = co.connect()
-        rows = conn.execute(
-            "SELECT counterparty, account_id, amount, category, count(*) n FROM bank_transactions "
-            "WHERE amount < 0 AND amount > -200 GROUP BY counterparty HAVING n >= 3 "
-            "AND max(amount) - min(amount) < 1 ORDER BY (category = 'subscription') DESC, amount ASC LIMIT 1"
-        ).fetchall()
-        conn.close()
-    finally:
-        c.agent_dbs.release(co)
-    if not rows:
-        return None
-    counterparty, account_id, amount, category, _ = rows[0]
-    txn = Transaction(
-        id=new_id()[:16],
-        account_id=account_id,
-        booking_date=date.today(),
-        amount=round(float(amount) - 5.0, 2),
-        counterparty=counterparty,
-        description=f"{counterparty} monthly",
-        category=category,
-    )
-    c.bank.inject(user_id, txn)
-    return txn
 
 
 def sources(c: Container) -> SourceStore:

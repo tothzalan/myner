@@ -183,6 +183,45 @@ Limits: on `make dev` the bank session lives in memory, so restarting the API me
 | `make sync` | enqueue a bank sync |
 | `GET /dev/users/{id}/runs`, `GET /dev/users/{id}/tools` | the run log; the saved tools |
 
+## Admin page (demo control room)
+
+Open `http://127.0.0.1:8000/admin` (add `?user=bob` for another user) next to the simulator. It shows:
+
+- **Live**: every wake as it happens (chat, bank event, schedule, bank sync, watcher), its steps, and
+  what reached the phone. The feed refreshes every 1.5 s.
+- **Run inspector**: one agent run in full: the system prompt, the context Otis woke with, each model
+  turn, every tool call with its arguments and result, tokens and provider. **What DeepSeek saw**
+  switches to the exact text the LLM got (IBANs and the user's name as `ACCT_1` / `PERSON_1`).
+- **Bank data**: accounts and transactions, each labelled real, demo, edited or hidden. You can edit,
+  hide or add a row. Four one-click scenarios add demo rows and sync:
+  - salary arrives
+  - subscription price rise
+  - hidden card fee
+  - impulse spending spree
+
+  **Clear demo data** goes back to the bank's data.
+- **Memory, Otis's helpers, Watchers & cards**: read and edit memory (with undo), read the scripts Otis
+  wrote on its machine, run or pause watchers, decide cards, cancel reminders.
+- **Controls**: chat as the user, fire planned wake-ups, trigger a recap, pause the agent, reset the user.
+
+**Demo data is a disclosed mock.** Changes live in an overlay (`myner/bank/overlay.py`, one JSON per user
+under `users/<id>/bank/`). Neither the bank nor its data is changed. The broker syncs through the
+overlay, so Otis sees demo rows as bank data and new ones fire the usual bank events. Demo row ids start
+with `demo-`. A user reset keeps the overlay, like the bank connection.
+
+**Locally** the page and the `/dev` routes are always on. **In the cloud** they are off (404) unless
+`MYNER_ADMIN_TOKEN` is set:
+
+```bash
+make deploy ALERT_EMAIL=you@example.com   # passes MYNER_ADMIN_TOKEN from .env as the AdminToken parameter
+```
+
+With the token set, open `https://<api>/admin` and paste the token into the header field. The page sends
+it as `X-Myner-Token` and keeps it in the browser's local storage. The admin token also opens the app's own
+routes, which the page reads. While the admin page is on, run traces are saved
+(`users/<id>/traces/<wake id>.json`, the newest 60 per user). They hold the same real data as `agent.db`,
+in the same bucket.
+
 ## Tests
 
 - `make test`: unit tests on memory adapters with a scripted fake LLM. No Docker, no keys.
@@ -206,6 +245,8 @@ AWS. Check it once after the first deploy.
   today), a static `GET /banks` list (letter tiles, no logos) and `/mock-bank/consent`, a local page
   standing in for the bank's sign-in. Sources made this way carry `mock: true`.
 - **Bank with Enable Banking configured**: real accounts, balances and transactions (see above).
+- **Demo data from the admin page**: overlay rows labelled demo, on top of whichever bank is connected
+  (see Admin page). Locally always available; in the cloud only with `MYNER_ADMIN_TOKEN`.
 - **Recap and watcher schedules locally**: fired by the dev clock ticker (memory env) or `make fire`.
 - **Tests**: a scripted fake LLM (`tests/conftest.py`) and an unisolated subprocess machine.
 - **Code Interpreter**: written to the API shapes, not yet run on AWS.

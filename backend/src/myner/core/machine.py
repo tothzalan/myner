@@ -23,6 +23,7 @@ import tempfile
 from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 from myner.core.agent_db import Checkout
 from myner.core.memory import Memory
@@ -104,6 +105,7 @@ class UserMachine:
 
 # ---------- what the worker reads without opening the machine ----------
 
+_CACHE = re.compile(r"(^|/)(__pycache__|\.cache|Library/Caches)/|\.pyc$")  # interpreter caches, not Otis's work
 _DOC = re.compile(r'^\s*(?:"""|\'\'\'|#)\s*(.+?)\s*(?:"""|\'\'\')?\s*$')
 
 
@@ -124,6 +126,27 @@ def saved_tools(blobs: BlobStore, user_id: str) -> list[tuple[str, str]]:
             match = _DOC.match(line)
             out.append((name, match.group(1)[:200] if match else "(no description)"))
     return sorted(out)
+
+
+def home_files(blobs: BlobStore, user_id: str, text_cap: int = 40_000) -> list[dict[str, Any]]:
+    """Every file in the user's saved machine home, with the text of small text files (admin page)."""
+    got = blobs.get(home_key(user_id))
+    if not got:
+        return []
+    out: list[dict[str, Any]] = []
+    with tarfile.open(fileobj=io.BytesIO(got[0]), mode="r:gz") as tar:
+        for m in tar.getmembers():
+            path = m.name.removeprefix("./")
+            if not m.isfile() or _CACHE.search(path):
+                continue
+            f = tar.extractfile(m)
+            raw = f.read(text_cap + 1) if f else b""
+            try:
+                text: str | None = raw[:text_cap].decode()
+            except UnicodeDecodeError:
+                text = None
+            out.append({"path": path, "size": m.size, "text": text})
+    return sorted(out, key=lambda x: (not x["path"].startswith("tools/"), x["path"]))
 
 
 # ---------- the read-only copy ----------
@@ -153,7 +176,7 @@ def _bank_db(agent_db: Path) -> bytes:
         out = Path(d) / "bank.db"
         with closing(sqlite3.connect(out)) as conn:
             conn.execute("ATTACH DATABASE ? AS src", (str(agent_db),))
-            for table in ("bank_accounts", "bank_transactions"):
+            for table in ("bank_accounts", "bank_balances", "bank_transactions"):
                 conn.execute(f"CREATE TABLE {table} AS SELECT * FROM src.{table}")
             conn.execute("CREATE INDEX bank_transactions_date ON bank_transactions(booking_date)")
             conn.commit()

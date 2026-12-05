@@ -10,6 +10,7 @@ from pydantic_ai.models import Model
 from myner.bank.broker import BankBroker
 from myner.bank.enable_banking import EnableBankingClient, EnableBankingConfig, EnableBankingSource
 from myner.bank.fixture import FixtureBank
+from myner.bank.overlay import DemoOverlay
 from myner.config import Settings
 from myner.core.agent_db import AgentDbStore
 from myner.core.inbox import Inbox, NotificationGate
@@ -41,8 +42,13 @@ class Container:
         return MemoryDbStore(self.memory_blobs or self.blobs)
 
     @property
+    def overlay(self) -> DemoOverlay | None:
+        """The admin page's demo changes over the real bank. None when the admin page is off (cloud default)."""
+        return DemoOverlay(self.bank, self.blobs) if self.settings.admin_enabled else None
+
+    @property
     def broker(self) -> BankBroker:
-        return BankBroker(self.bank)
+        return BankBroker(self.overlay or self.bank)
 
     @property
     def inbox(self) -> Inbox:
