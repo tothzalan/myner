@@ -76,6 +76,26 @@ def test_pseudonymiser_roundtrip():
     assert p.unmask(masked) == "Alice Example paid from HU42117730161111101800000000 to DE89370400440532013000"
 
 
+def test_bank_identifiers_are_stably_pseudonymised_and_reversible():
+    p = Pseudonymiser(
+        account_ids=["account-123"],
+        transaction_ids=["transaction-456"],
+        scope="alice",
+    )
+    masked = p.mask("Account account-123 had transaction transaction-456")
+    assert "account-123" not in masked and "transaction-456" not in masked
+    assert "ACCOUNT_" in masked and "TXN_" in masked
+    assert p.unmask(masked) == "Account account-123 had transaction transaction-456"
+    stable = Pseudonymiser(
+        account_ids=["account-123", "another-account"],
+        transaction_ids=["transaction-456", "another-transaction"],
+        scope="alice",
+    )
+    assert stable.mask("account-123") == p.mask("account-123")
+    assert stable.mask("transaction-456") == p.mask("transaction-456")
+    assert Pseudonymiser(account_ids=["account-123"], scope="bob").mask("account-123") not in masked
+
+
 def test_gate_sends_one_follow_up_then_waits_for_the_user(c):
     c.settings.notify_daily_budget = 10
     c.settings.notify_weekly_budget = 10
