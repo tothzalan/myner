@@ -35,10 +35,25 @@ def poll_forever(c: Container, stop: threading.Event | None = None) -> None:
                 log.exception("wake %s failed; it will be redelivered", msg.id)
 
 
+def tick_forever(c: Container, stop: threading.Event, every_s: float = 30.0) -> None:
+    """Memory env only: fire due schedules (watchers, recaps, the agent's own wake-ups), as EventBridge
+    Scheduler does in the cloud. Without it nothing scheduled would ever run in `make dev`."""
+    from myner.devclock import fire
+
+    while not stop.wait(every_s):
+        try:
+            fired = fire(c, due_only=True)
+            if fired:
+                log.info("dev clock fired %s", fired)
+        except Exception:
+            log.exception("dev clock tick failed")
+
+
 def start_background(c: Container) -> threading.Event:
     """In-process worker thread (MYNER_ENV=memory: the API and worker share the memory adapters)."""
     stop = threading.Event()
     threading.Thread(target=poll_forever, args=(c, stop), daemon=True, name="myner-worker").start()
+    threading.Thread(target=tick_forever, args=(c, stop), daemon=True, name="myner-clock").start()
     return stop
 
 

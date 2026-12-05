@@ -12,17 +12,23 @@
 from __future__ import annotations
 
 import logging
+import shlex
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 from myner.bank.broker import events_for
 from myner.container import Container
+from myner.core import loop
+from myner.core.activity import Activity
 from myner.core.agent import run_agent
 from myner.core.agent_db import Checkout
 from myner.core.machine import MachineTooBig, UserMachine, readonly_copy
 from myner.core.memory import Memory, Policy, migrate_legacy
+from myner.core.product import GlanceIn, GlanceStore, SettingsStore, SourceStore
 from myner.core.tools import ToolContext
+from myner.core.watchers import MAX_FAILS, ContractError, Watcher, WatcherStore, parse_output
 from myner.llm.pseudonymise import Pseudonymiser
 from myner.llm.router import AllProvidersDown
 from myner.models import InboxItem, WakeMessage, utcnow
@@ -79,7 +85,21 @@ class WakeHandler:
         if not self._claim(msg):
             return Outcome("duplicate")
         try:
-            outcome = self._bank_sync(msg) if msg.kind == "bank_sync" else self._agent(msg)
+            if msg.kind != "chat" and SettingsStore(self.c.state).get(msg.user_id).paused:
+                outcome = self._skip_paused(msg)
+            elif msg.kind == "bank_sync":
+                outcome = self._bank_sync(msg)
+            elif msg.kind == "watch":
+                outcome = self._watch(msg)
+            else:
+                if msg.kind == "recap":
+                    msg = msg.model_copy(update={"payload": {**msg.payload, **loop.recap_payload(self.c, msg.user_id)}})
+                outcome = self._agent(msg)
+                if msg.kind == "recap":
+                    loop.schedule_recap(self.c, msg.user_id)
+                if msg.kind == "event" and msg.reason == "bank.connected":
+                    # Turn limit or outage: never leave onboarding waiting. A later agent story supersedes it.
+                    loop.ensure_first_look(self.c, msg.user_id)
         except BaseException:
             self._release(msg)  # let SQS redeliver
             raise
@@ -90,17 +110,127 @@ class WakeHandler:
         return outcome
 
     def _bank_sync(self, msg: WakeMessage) -> Outcome:
+        act = Activity(self.c.state, msg)
+        step = act.step_started("Checking your bank")
         co = self.c.agent_dbs.checkout(msg.user_id)
         try:
             with co.connect() as conn:
                 result = self.c.broker.sync(msg.user_id, conn)
             conn.close()
             self.c.agent_dbs.commit(co)
+        except BaseException:
+            act.finish("failed", "Couldn't reach your bank")
+            raise
         finally:
             self.c.agent_dbs.release(co)
+        act.step_finished(step)
+        n = len(result.new)
+        act.finish("done", f"{n} new transaction{'s' if n != 1 else ''}" if n else "Nothing new")
+        SourceStore(self.c.state).touch_synced(msg.user_id)
         for detail_type, detail in events_for(msg.user_id, result):
             self.c.bus.publish("myner.bank", detail_type, detail)
+            loop.fan_out_event(self.c, msg.user_id, detail_type)
         return Outcome("done", f"{len(result.new)} new transactions")
+
+    def _skip_paused(self, msg: WakeMessage) -> Outcome:
+        """The user paused Otis: read nothing, say nothing. Watchers keep their place in the schedule."""
+        if msg.kind == "watch" and msg.payload.get("schedule"):
+            ws = WatcherStore(self.c.state, self.c.scheduler)
+            w = ws.get(msg.user_id, msg.payload["watcher"])
+            if w is not None and w.state == "active":
+                ws.schedule(msg.user_id, w)
+        if msg.kind == "recap":
+            loop.schedule_recap(self.c, msg.user_id)
+        return Outcome("done", "paused by the user")
+
+    # ---- watchers: run the script, no model ----
+
+    def _watch(self, msg: WakeMessage) -> Outcome:
+        ws = WatcherStore(self.c.state, self.c.scheduler)
+        w = ws.get(msg.user_id, msg.payload.get("watcher", ""))
+        scheduled = bool(msg.payload.get("schedule"))
+        if w is not None and scheduled and w.next_schedule and w.next_schedule.startswith(msg.payload["schedule"]):
+            w.next_schedule = None  # this is that run; a new one is booked below
+        if w is None or w.state != "active":
+            return Outcome("done", "watcher not active")
+        act = Activity(self.c.state, msg)
+        act.set_phase("working")
+        step = act.step_started(w.title, "watch")
+        co = self.c.agent_dbs.checkout(msg.user_id)
+        mco = self.c.memory_dbs.checkout(msg.user_id)
+        mconn = mco.connect()
+        machine = UserMachine(msg.user_id, self.c.machines, self.c.blobs, lambda: readonly_copy(co, Memory(mconn)))
+        error = ""
+        out = None
+        try:
+            res = machine.session().run(f"python {shlex.quote(w.script)}", timeout_s=120)
+            if res.exit_code != 0:
+                error = f"exit {res.exit_code}: {res.stderr[-1500:]}"
+            else:
+                try:
+                    out = parse_output(res.stdout)
+                except ContractError as e:
+                    error = f"output contract: {e}; output: {res.stdout[-500:]}"
+            try:
+                machine.save()  # caches the script keeps in its home; losing a race here is harmless
+            except (ConflictError, MachineTooBig) as e:
+                log.info("watcher %s: home not saved: %s", w.id, e)
+        finally:
+            machine.close()
+            mconn.close()
+            self.c.agent_dbs.release(co)
+            self.c.memory_dbs.release(mco)
+
+        event = msg.payload.get("event")
+        if out is None:
+            w.fails += 1
+            ws.record_run(msg.user_id, w, "error", "I couldn't run this check", event=bool(event))
+            act.step_finished(step, error=True)
+            if w.fails >= MAX_FAILS:
+                w.state = "broken"
+                ws.schedule(msg.user_id, w)
+                self.c.queue.send(
+                    WakeMessage(
+                        user_id=msg.user_id,
+                        kind="finding",
+                        reason=f"watcher {w.id} is broken",
+                        payload={"watcher": _brief(w), "broken": error},
+                    )
+                )
+                act.finish("failed", "One of my checks broke. I'm fixing it")
+            else:
+                ws.schedule(msg.user_id, w) if not event else ws.put(msg.user_id, w)
+                act.finish("failed", "That check didn't work. I'll try again next time")
+            return Outcome("done", f"watcher error: {error[:200]}")
+
+        w.fails = 0
+        fresh = ws.new_findings(w, out.findings)
+        if out.glance is not None:
+            try:
+                GlanceStore(self.c.state).save_forecast(msg.user_id, GlanceIn.model_validate(out.glance), w.id)
+            except ValueError as e:
+                log.warning("watcher %s: glance refused: %s", w.id, e)
+        ws.record_run(msg.user_id, w, "finding" if fresh else "quiet", out.summary, event=bool(event))
+        if event:
+            ws.put(msg.user_id, w)
+            if w.next_run_at is None and w.schedule:
+                ws.schedule(msg.user_id, w)
+        else:
+            ws.schedule(msg.user_id, w)
+        act.step_finished(step)
+        if fresh:
+            self.c.queue.send(
+                WakeMessage(
+                    user_id=msg.user_id,
+                    kind="finding",
+                    reason=f"{w.title}: {len(fresh)} new",
+                    payload={"watcher": _brief(w), "findings": fresh[:10]},
+                )
+            )
+            act.finish("done", out.summary)
+        else:
+            act.finish("done", f"{w.title} · {out.summary}")
+        return Outcome("done", f"{len(fresh)} new findings")
 
     def _pseudonymiser(self, co: Checkout, mem: Memory) -> Pseudonymiser:
         conn = co.connect()
@@ -118,9 +248,26 @@ class WakeHandler:
             return Policy(wake_id=msg.id, writable=False, read_only_reason="this is an incognito chat")
         if mem.flag("memory_paused"):
             return Policy(wake_id=msg.id, notes_only=True)
-        return Policy(wake_id=msg.id, notes_only=msg.kind != "chat")
+        # A decision is the user's own answer ("stop asking about Storytel"), so it may be remembered.
+        return Policy(wake_id=msg.id, notes_only=msg.kind not in ("chat", "decision"))
 
     def _agent(self, msg: WakeMessage) -> Outcome:
+        act = Activity(self.c.state, msg)
+        act.set_phase("starting")
+        try:
+            outcome = self._agent_run(msg, act)
+        except BaseException:
+            act.finish("failed", "Something went wrong; I'll try again")
+            raise
+        if outcome.status == "requeued":
+            act.finish("waiting", "My AI helpers are busy. I'll retry shortly")
+        elif outcome.status == "gave_up":
+            act.finish("failed", "I couldn't reach my AI helpers")
+        else:
+            act.finish("done")
+        return outcome
+
+    def _agent_run(self, msg: WakeMessage, act: Activity) -> Outcome:
         s = self.c.settings
         co = self.c.agent_dbs.checkout(msg.user_id)
         mco = self.c.memory_dbs.checkout(msg.user_id)
@@ -156,10 +303,11 @@ class WakeHandler:
                 result = run_agent(
                     self.c.agent_model(),
                     ctx,
-                    max_turns=s.max_turns,
+                    max_turns=s.max_turns_build if _builds(msg) else s.max_turns,
                     deadline_s=s.run_timeout_s,
                     max_repeats=s.max_tool_repeats,
                     pending=pending,
+                    activity=act,
                 )
             except AllProvidersDown as e:
                 return self._requeue(msg, str(e))
@@ -204,7 +352,7 @@ class WakeHandler:
                 InboxItem(
                     user_id=msg.user_id,
                     kind="chat_reply",
-                    title="myner",
+                    title="Otis",
                     body=result.text,
                     wake_id=msg.id,
                     data={"in_reply_to": msg.payload.get("message_id")},
@@ -237,7 +385,7 @@ class WakeHandler:
                     InboxItem(
                         user_id=msg.user_id,
                         kind="chat_reply",
-                        title="myner",
+                        title="Otis",
                         wake_id=msg.id,
                         body="Sorry, I couldn't reach my AI providers. Please try again later.",
                     )
@@ -247,3 +395,16 @@ class WakeHandler:
         self.c.queue.send(msg.model_copy(update={"attempt": msg.attempt + 1}), delay_s=delay)
         log.warning("wake %s requeued in %ss (attempt %d): %s", msg.id, delay, msg.attempt + 1, why)
         return Outcome("requeued", why)
+
+
+def _brief(w: Watcher) -> dict[str, Any]:
+    return {"id": w.id, "title": w.title, "promise": w.promise, "script": w.script}
+
+
+def _builds(msg: WakeMessage) -> bool:
+    """Wakes that set things up (first look, recap, fixing a watcher) get a bigger turn budget."""
+    return (
+        msg.kind == "recap"
+        or (msg.kind == "event" and msg.reason == "bank.connected")
+        or (msg.kind == "finding" and "broken" in msg.payload)
+    )

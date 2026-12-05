@@ -64,6 +64,7 @@ class Settings(BaseModel):
 
     # Agent limits
     max_turns: int = 15
+    max_turns_build: int = 40  # first look, recap, fixing a broken watcher
     max_tool_repeats: int = 3
     run_timeout_s: float = 300.0
 
@@ -92,6 +93,7 @@ class Settings(BaseModel):
 
     # API
     api_token: str | None = None  # when set, every request needs header X-Myner-Token
+    public_base_url: str = "http://127.0.0.1:8000"  # where the app can reach the API (mock bank consent links)
 
     @classmethod
     def from_env(cls, *, dotenv: bool = True) -> Settings:
@@ -139,4 +141,5 @@ class Settings(BaseModel):
             enable_banking_consent_days=int(_env("ENABLE_BANKING_CONSENT_DAYS", "85") or "85"),
             enable_banking_rules_path=Path(rules_path) if rules_path else None,
             api_token=_env("MYNER_API_TOKEN"),
+            public_base_url=_env("MYNER_PUBLIC_BASE_URL", "http://127.0.0.1:8000"),
         )

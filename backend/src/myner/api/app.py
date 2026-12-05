@@ -15,9 +15,11 @@ from mangum import Mangum
 from pydantic import BaseModel, Field
 
 from myner.api import memory as memory_routes
+from myner.api import platform as platform_routes
 from myner.api.deps import container
 from myner.container import Container, get_container
-from myner.core.inbox import Feedback
+from myner.core import activity
+from myner.core.inbox import Feedback, mark_active
 from myner.core.machine import saved_tools
 from myner.devclock import enqueue_sync, fire, inject_salary
 from myner.models import InboxItem, WakeMessage, new_id
@@ -40,6 +42,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="myner", version="0.1.0", lifespan=lifespan)
 app.include_router(memory_routes.router)
+app.include_router(platform_routes.router)
 
 
 def dev_only(c: Container = Depends(container)) -> Container:
@@ -75,6 +78,7 @@ def health(c: Container = Depends(container)) -> dict:
 
 @app.post("/users/{user_id}/chat", status_code=202)
 def chat(user_id: str, body: ChatIn, c: Container = Depends(container)) -> Accepted:
+    mark_active(c.state, user_id)
     message_id = new_id()
     payload = {"message": body.message, "message_id": message_id}
     if body.incognito:
@@ -97,6 +101,12 @@ def feedback(user_id: str, item_id: str, body: FeedbackIn, c: Container = Depend
         return c.inbox.feedback(user_id, item_id, body.action)
     except KeyError:
         raise HTTPException(404, "no such inbox item") from None
+
+
+@app.get("/users/{user_id}/activity")
+def recent_activity(user_id: str, limit: int = 5, c: Container = Depends(container)) -> list[dict]:
+    """What Otis is doing now and just did: newest wake first, with friendly step labels."""
+    return activity.recent(c.state, user_id, limit=min(max(limit, 1), 20))
 
 
 @app.get("/users/{user_id}/dashboards")
