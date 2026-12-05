@@ -146,6 +146,14 @@ final class AppStore {
         }
     }
 
+    /// "Look around with sample data first": seed the backend with disclosed mock data (no bank
+    /// connection needed), then go to Home. Seeding is best-effort — without it Home still shows
+    /// its empty states rather than blocking.
+    func lookAround() async {
+        try? await api.devSampleData()
+        finishOnboarding(skipped: true)
+    }
+
     /// You › Sources › Add a source: the onboarding bank picker again, straight on the picker.
     /// Skipping it goes back to the tabs; connecting runs the same connect flow and first look.
     func addSource() {

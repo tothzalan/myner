@@ -76,18 +76,6 @@ class OnboardingProfileFields(BaseModel):
         "I track my spending occasionally",
         "I actively manage my finances",
     ]
-    biggest_challenge: list[
-        Literal[
-            "Saving money",
-            "Overspending",
-            "Debt",
-            "Investing",
-            "Growing my income",
-            "Planning for the future",
-            "Managing subscriptions",
-            "Staying consistent",
-        ]
-    ] = Field(min_length=1, max_length=8)
     financial_goals: list[
         Literal[
             "Build an emergency fund",
@@ -114,7 +102,7 @@ class OnboardingProfileFields(BaseModel):
         ]
     ] = Field(min_length=1, max_length=3)
 
-    @field_validator("biggest_challenge", "financial_goals", "app_values")
+    @field_validator("financial_goals", "app_values")
     @classmethod
     def unique_options(cls, values: list[str]) -> list[str]:
         if len(values) != len(set(values)):
@@ -147,8 +135,7 @@ class OnboardingProfileStore:
         if not item:
             return None
         profile = _strip(item)
-        if isinstance(profile.get("biggest_challenge"), str):
-            profile["biggest_challenge"] = [profile["biggest_challenge"]]
+        profile.pop("biggest_challenge", None)  # question removed from onboarding
         profile.pop("overspending_triggers", None)
         profile.pop("purchase_decisions", None)
         return OnboardingProfile.model_validate(profile)
