@@ -3,8 +3,9 @@
 1. claim the wake id (DynamoDB conditional put), so a redelivered message runs once
 2. check out the user's agent.db from S3
 3. bank_sync: broker pulls the bank into agent.db, publishes bank events (no LLM)
-   otherwise: run the agent loop with the six tools
-4. commit agent.db (If-Match); a lost race raises, and SQS redelivers the wake
+   otherwise: run the agent (Pydantic AI) with the platform tools; its machine opens on first use
+4. save the machine's home, commit memory.db and agent.db (If-Match); a lost race raises, and SQS
+   redelivers the wake
 5. every LLM provider down: requeue with back-off, tell a waiting chat user
 """
 
@@ -19,6 +20,8 @@ from myner.bank.broker import events_for
 from myner.container import Container
 from myner.core.agent import run_agent
 from myner.core.agent_db import Checkout
+from myner.core.machine import MachineTooBig, UserMachine, readonly_copy
+from myner.core.memory import Memory, Policy, migrate_legacy
 from myner.core.tools import ToolContext
 from myner.llm.pseudonymise import Pseudonymiser
 from myner.llm.router import AllProvidersDown
@@ -99,30 +102,51 @@ class WakeHandler:
             self.c.bus.publish("myner.bank", detail_type, detail)
         return Outcome("done", f"{len(result.new)} new transactions")
 
-    def _pseudonymiser(self, co: Checkout) -> Pseudonymiser:
+    def _pseudonymiser(self, co: Checkout, mem: Memory) -> Pseudonymiser:
         conn = co.connect()
         try:
             ibans = [r[0] for r in conn.execute("SELECT iban FROM bank_accounts") if r[0]]
-            names = [r[0] for r in conn.execute("SELECT value FROM memory WHERE key IN ('name', 'user.name')")]
         finally:
             conn.close()
+        names = [n for n in [mem.setting("display_name")] if n]
         return Pseudonymiser(ibans=ibans, names=names)
+
+    @staticmethod
+    def _policy(msg: WakeMessage, mem: Memory) -> Policy:
+        """Chat runs curate memory; background runs (bank events, schedules) write only their own notes."""
+        if msg.kind == "chat" and msg.payload.get("incognito"):
+            return Policy(wake_id=msg.id, writable=False, read_only_reason="this is an incognito chat")
+        if mem.flag("memory_paused"):
+            return Policy(wake_id=msg.id, notes_only=True)
+        return Policy(wake_id=msg.id, notes_only=msg.kind != "chat")
 
     def _agent(self, msg: WakeMessage) -> Outcome:
         s = self.c.settings
         co = self.c.agent_dbs.checkout(msg.user_id)
+        mco = self.c.memory_dbs.checkout(msg.user_id)
+        mconn = mco.connect()
+        machine: UserMachine | None = None
         try:
+            mem = Memory(mconn)
+            legacy = co.connect()
+            try:
+                migrate_legacy(mem, legacy)
+            finally:
+                legacy.close()
+            machine = UserMachine(msg.user_id, self.c.machines, self.c.blobs, lambda: readonly_copy(co, mem))
             ctx = ToolContext(
                 user_id=msg.user_id,
                 wake=msg,
                 checkout=co,
                 settings=s,
-                sandbox=self.c.sandbox,
+                machine=machine,
                 scheduler=self.c.scheduler,
                 state=self.c.state,
                 blobs=self.c.blobs,
                 gate=self.c.gate,
-                pseudo=self._pseudonymiser(co),
+                pseudo=self._pseudonymiser(co, mem),
+                memory=mem,
+                policy=self._policy(msg, mem),
             )
             schedule = msg.payload.get("schedule")
             if msg.kind == "schedule" and schedule:
@@ -130,7 +154,7 @@ class WakeHandler:
             pending = self.c.state.query(f"user#{msg.user_id}", "sched#", newest_first=False)
             try:
                 result = run_agent(
-                    self.c.router,
+                    self.c.agent_model(),
                     ctx,
                     max_turns=s.max_turns,
                     deadline_s=s.run_timeout_s,
@@ -140,21 +164,40 @@ class WakeHandler:
             except AllProvidersDown as e:
                 return self._requeue(msg, str(e))
 
+            incognito = msg.kind == "chat" and bool(msg.payload.get("incognito"))
             conn = co.connect()
             with conn:
                 conn.execute(
                     "INSERT OR REPLACE INTO runs(wake_id, kind, reason, started_at, summary) VALUES (?,?,?,?,?)",
-                    (msg.id, msg.kind, msg.reason, utcnow().isoformat(), result.text[:2000]),
+                    (
+                        msg.id,
+                        msg.kind,
+                        msg.reason,
+                        utcnow().isoformat(),
+                        "(incognito chat)" if incognito else result.text[:2000],
+                    ),
                 )
-                if msg.kind == "chat":
-                    conn.execute(
-                        "INSERT INTO chat(role, content) VALUES ('user', ?)", (msg.payload.get("message", ""),)
-                    )
-                    conn.execute("INSERT INTO chat(role, content) VALUES ('assistant', ?)", (result.text,))
             conn.close()
-            self.c.agent_dbs.commit(co)  # ConflictError -> handle() releases the claim, SQS redelivers
+            if msg.kind == "chat" and not incognito:
+                with mconn:
+                    mem.add_turn("user", msg.payload.get("message", ""), msg.id)
+                    mem.add_turn("assistant", result.text, msg.id)
+            mconn.close()
+            # Any ConflictError below -> handle() releases the claim and SQS redelivers the whole wake.
+            try:
+                machine.save()
+            except MachineTooBig as e:
+                log.warning("wake %s: machine not saved: %s", msg.id, e)
+            # memory.db before agent.db: a user editing memory in the app is the likelier race.
+            if mem.dirty:
+                self.c.memory_dbs.commit(mco)
+            self.c.agent_dbs.commit(co)
         finally:
+            if machine is not None:
+                machine.close()
+            mconn.close()
             self.c.agent_dbs.release(co)
+            self.c.memory_dbs.release(mco)
 
         if msg.kind == "chat":
             self.c.inbox.add(

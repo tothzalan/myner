@@ -2,8 +2,8 @@
 
 MYNER_ENV picks the adapters (see myner.container):
   memory  in-process fakes; unit tests and quick hacking, no Docker, no credentials
-  local   AWS Emulator for AWS services + Docker sandbox + fixture bank (the default dev setup)
-  cloud   real AWS: same AWS adapters, Code Interpreter sandbox
+  local   AWS Emulator for AWS services + a Docker machine per wake + fixture bank (the default dev setup)
+  cloud   real AWS: same AWS adapters, a Code Interpreter session per wake
 """
 
 from __future__ import annotations
@@ -42,6 +42,7 @@ class Settings(BaseModel):
     region: str = "us-east-1"
 
     bucket: str = "myner-user-data"
+    memory_bucket: str = "myner-memory"  # memory.db only: its own bucket, IAM grants and KMS key
     table: str = "myner-state"
     wake_queue: str = "agent-wake"
     event_bus: str = "myner-events"
@@ -66,7 +67,7 @@ class Settings(BaseModel):
     max_tool_repeats: int = 3
     run_timeout_s: float = 300.0
 
-    # Sandbox
+    # The user's machine
     sandbox_image: str = "myner-sandbox:py312"
     sandbox_timeout_s: int = 60
     code_interpreter_id: str = "aws.codeinterpreter.v1"
@@ -91,6 +92,7 @@ class Settings(BaseModel):
             env=_env("MYNER_ENV", "memory"),  # type: ignore[arg-type]
             region=_env("AWS_REGION", "us-east-1"),
             bucket=_env("MYNER_BUCKET", "myner-user-data"),
+            memory_bucket=_env("MYNER_MEMORY_BUCKET", "myner-memory"),
             table=_env("MYNER_TABLE", "myner-state"),
             wake_queue=_env("MYNER_WAKE_QUEUE", "agent-wake"),
             event_bus=_env("MYNER_EVENT_BUS", "myner-events"),

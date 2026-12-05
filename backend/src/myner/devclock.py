@@ -18,6 +18,7 @@ import json
 from datetime import UTC, date, datetime
 
 from myner.container import Container, get_container
+from myner.core.memory import Memory
 from myner.models import Transaction, WakeMessage, new_id
 
 
@@ -61,21 +62,22 @@ def inject_salary(c: Container, user: str, amount: float) -> Transaction:
 
 
 def llm_check(c: Container) -> int:
-    from myner.container import build_providers
-    from myner.llm.types import Message
+    from pydantic_ai import Agent
 
-    providers = build_providers(c.settings, c.secrets)
-    if not providers:
+    from myner.container import build_models
+
+    models = build_models(c.settings, c.secrets)
+    if not models:
         print("no LLM provider configured: put DEEPSEEK_API_KEY in backend/.env (cp .env.example .env)")
         return 1
     failed = 0
-    for p in providers:
+    for m in models:
         try:
-            out = p.complete([Message("user", "Reply with the single word: ok")], [])
-            print(f"{p.name:9} ok    model={out.model} reply={out.message.content.strip()[:40]!r}")
+            out = Agent(m.model).run_sync("Reply with the single word: ok")
+            print(f"{m.name:9} ok    model={m.model.model_name} reply={str(out.output).strip()[:40]!r}")
         except Exception as e:  # report every provider, keep going
             failed += 1
-            print(f"{p.name:9} FAIL  {type(e).__name__}: {str(e)[:160]}")
+            print(f"{m.name:9} FAIL  {type(e).__name__}: {str(e)[:160]}")
     return failed
 
 
@@ -93,6 +95,9 @@ def main() -> None:
     ch = sub.add_parser("chat")
     ch.add_argument("user")
     ch.add_argument("message")
+    ch.add_argument("--incognito", action="store_true")
+    sub.add_parser("memory").add_argument("user")
+    sub.add_parser("tools").add_argument("user")
     sub.add_parser("llm-check")
     a = p.parse_args()
     c = get_container()
@@ -110,9 +115,28 @@ def main() -> None:
         print(inject_salary(c, a.user, a.amount).model_dump_json())
         print(enqueue_sync(c, a.user).id)
     elif a.cmd == "chat":
-        msg = WakeMessage(user_id=a.user, kind="chat", reason="user message", payload={"message": a.message})
+        payload = {"message": a.message, **({"incognito": True} if a.incognito else {})}
+        msg = WakeMessage(user_id=a.user, kind="chat", reason="user message", payload=payload)
         c.queue.send(msg)
         print(msg.id)
+    elif a.cmd == "tools":
+        from myner.core.machine import saved_tools
+
+        tools = saved_tools(c.blobs, a.user)
+        for name, description in tools:
+            print(f"{name}  {description}")
+        print(f"{len(tools)} tools on {a.user}'s machine")
+    elif a.cmd == "memory":
+        from myner.api.memory import read
+
+        def show(m: Memory) -> None:
+            print(f"settings: {json.dumps(m.settings())}\n")
+            for t in m.topics():
+                row = m.get(t["path"])
+                print(f"{t['path']}  ({t['description']}; {t['updated_at']})\n{row['content']}\n")
+            print(f"{len(m.recent_turns(10_000))} chat turns")
+
+        read(c, a.user, show)
 
 
 if __name__ == "__main__":

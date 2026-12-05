@@ -1,6 +1,6 @@
 """Seed the environment: AWS resources (local emulator only; SAM owns them in the cloud) and test users.
 
-  MYNER_ENV=local  creates bucket, table, queue, bus + rule, scheduler role and secret (idempotent),
+  MYNER_ENV=local  creates buckets, table, queue, bus + rule, scheduler role and secret (idempotent),
                    then syncs every fixture user's bank data into their agent.db
   MYNER_ENV=cloud  only syncs fixture users (resources come from template.yaml)
 
@@ -16,6 +16,7 @@ import sys
 
 import boto3
 
+from myner.api import memory as memory_routes
 from myner.config import Settings
 from myner.container import build
 
@@ -37,12 +38,14 @@ def ensure_resources(s: Settings) -> list[tuple[str, str]]:
     log: list[tuple[str, str]] = []
 
     s3 = session.client("s3")
-    if s.bucket in {b["Name"] for b in s3.list_buckets().get("Buckets", [])}:
-        log.append(("s3 bucket", "exists"))
-    else:
-        s3.create_bucket(Bucket=s.bucket)
-        log.append(("s3 bucket", "created"))
-    s3.put_bucket_versioning(Bucket=s.bucket, VersioningConfiguration={"Status": "Enabled"})
+    existing = {b["Name"] for b in s3.list_buckets().get("Buckets", [])}
+    for label, bucket in (("s3 bucket", s.bucket), ("s3 memory bucket", s.memory_bucket)):
+        if bucket in existing:
+            log.append((label, "exists"))
+        else:
+            s3.create_bucket(Bucket=bucket)
+            log.append((label, "created"))
+        s3.put_bucket_versioning(Bucket=bucket, VersioningConfiguration={"Status": "Enabled"})
 
     ddb = session.client("dynamodb")
     if s.table in ddb.list_tables()["TableNames"]:
@@ -132,6 +135,9 @@ def seed_users(s: Settings, *, connect: bool) -> list[tuple[str, str]]:
             c.agent_dbs.commit(co)
         finally:
             c.agent_dbs.release(co)
+        name = c.bank.display_name(user)
+        if name:  # the pseudonymiser masks it before any text reaches an LLM
+            memory_routes.write(c, user, lambda m, n=name: m.set_setting("display_name", n))
         log.append((f"user {user}", f"{len(result.new)} new transactions"))
         if connect:
             c.bus.publish("myner.bank", "bank.connected", {"user_id": user, "transactions": len(result.new)})

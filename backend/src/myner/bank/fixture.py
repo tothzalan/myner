@@ -45,6 +45,9 @@ class FixtureBank:
             raise KeyError(f"no fixture for user {user_id!r}")
         return json.loads(path.read_text())
 
+    def display_name(self, user_id: str) -> str:
+        return self._spec(user_id).get("display_name", "")
+
     def accounts(self, user_id: str) -> list[Account]:
         return [Account(**a) for a in self._spec(user_id)["accounts"]]
 

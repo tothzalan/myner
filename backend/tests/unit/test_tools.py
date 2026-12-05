@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from myner.core import tools
+from myner.core.machine import UserMachine, readonly_copy
 from myner.core.tools import ToolContext
 from myner.llm.pseudonymise import Pseudonymiser
 from myner.models import WakeMessage
@@ -16,18 +17,20 @@ def ctx(c):
     co = c.agent_dbs.checkout("alice")
     with co.connect() as conn:
         c.broker.sync("alice", conn)
+    machine = UserMachine("alice", c.machines, c.blobs, lambda: readonly_copy(co, None))
     yield ToolContext(
         user_id="alice",
         wake=WakeMessage(user_id="alice", kind="chat", reason="test"),
         checkout=co,
         settings=c.settings,
-        sandbox=c.sandbox,
+        machine=machine,
         scheduler=c.scheduler,
         state=c.state,
         blobs=c.blobs,
         gate=c.gate,
         pseudo=Pseudonymiser(ibans=["HU42117730161111101800000000"]),
     )
+    machine.close()
     c.agent_dbs.release(co)
 
 
@@ -36,47 +39,55 @@ def run(ctx, tool, **args):
     return json.loads(out), err
 
 
-def test_sql_own_tables_ok_bank_tables_read_only(ctx):
-    res, err = run(ctx, "sql", query="CREATE TABLE goals (name TEXT, target REAL)")
-    assert not err and ctx.db_dirty
-    run(ctx, "sql", query="INSERT INTO goals VALUES (?, ?)", params=["house", 50000])
-    res, err = run(ctx, "sql", query="SELECT * FROM goals")
-    assert res["rows"] == [["house", 50000.0]]
-    for q in (
-        "DELETE FROM bank_transactions",
-        "UPDATE bank_accounts SET name='x'",
-        "DROP TABLE bank_transactions",
-        "ATTACH DATABASE '/tmp/x.db' AS x",
-    ):
-        res, err = run(ctx, "sql", query=q)
-        assert err and "not authorized" in res["error"], q
-
-
-def test_get_transactions_filters_and_masks(ctx):
-    res, err = run(ctx, "get_transactions", category="subscription", limit=500)
-    assert not err and res["count"] > 5
-    assert {t["category"] for t in res["transactions"]} == {"subscription"}
-    accounts, _ = run(ctx, "sql", query="SELECT iban FROM bank_accounts")
-    assert accounts["rows"] == [["ACCT_1"]]  # the real IBAN never reaches the model
-
-
-def test_run_code_sees_db_and_returns_files(ctx):
-    code = (
-        "import sqlite3, json, os\n"
-        "con = sqlite3.connect(DB_PATH)\n"
-        "n = con.execute('select count(*) from bank_transactions').fetchone()[0]\n"
-        "con.execute(\"insert into memory(key, value) values ('txn_count', ?)\", (str(n),)); con.commit()\n"
-        "spec = {'$schema': 'https://vega.github.io/schema/vega-lite/v5.json', 'data': {'values': [{'n': n}]},"
-        " 'mark': 'bar', 'encoding': {'y': {'field': 'n', 'type': 'quantitative'}}}\n"
-        "open(os.path.join(OUT_DIR, 'chart.json'), 'w').write(json.dumps(spec))\n"
-        "print(n)\n"
+def test_shell_reads_bank_data_and_masks_ibans(ctx):
+    script = (
+        "import sqlite3; db = sqlite3.connect('readonly/bank.db');"
+        " print(db.execute('select count(*), (select iban from bank_accounts) from bank_transactions').fetchone())"
     )
-    res, err = run(ctx, "run_code", code=code)
-    assert not err and res["exit_code"] == 0 and res["db_changed"] and "chart.json" in res["files"]
-    mem = ctx.checkout.connect().execute("select value from memory where key='txn_count'").fetchone()[0]
-    assert mem == res["stdout"].strip()
+    res, err = run(ctx, "shell", command=f'python3 -c "{script}"')
+    assert not err and res["exit_code"] == 0, res
+    assert "ACCT_1" in res["stdout"] and "HU42" not in res["stdout"]  # the real IBAN never reaches the model
 
-    saved, err = run(ctx, "save_dashboard", name="txn-count", title="Transactions", from_file="chart.json")
+
+def test_shell_reports_failures_and_timeouts(ctx):
+    res, err = run(ctx, "shell", command="echo oops >&2; exit 3")
+    assert not err and res["exit_code"] == 3 and "oops" in res["stderr"]
+    res, _ = run(ctx, "shell", command="sleep 5", timeout_s=1)
+    assert res["exit_code"] == 124 and "Timed out" in res["stderr"]
+
+
+def test_edit_file_create_view_replace_insert(ctx):
+    res, err = run(ctx, "edit_file", command="create", path="tools/hello.py", file_text='"""Say hi."""\nprint("hi")\n')
+    assert not err, res
+    res, err = run(ctx, "edit_file", command="str_replace", path="tools/hello.py", old_str='"hi"', new_str='"hello"')
+    assert not err, res
+    res, err = run(ctx, "edit_file", command="insert", path="tools/hello.py", insert_line=1, insert_text="import sys")
+    assert not err, res
+    res, _ = run(ctx, "edit_file", command="view", path="tools/hello.py")
+    assert res["content"] == '     1\t"""Say hi."""\n     2\timport sys\n     3\tprint("hello")'
+    res, _ = run(ctx, "shell", command="python3 tools/hello.py")
+    assert res["stdout"] == "hello\n"
+    res, _ = run(ctx, "edit_file", command="view", path=".")
+    assert "./tools/hello.py" in res["listing"]
+    res, err = run(ctx, "edit_file", command="str_replace", path="tools/hello.py", old_str="nothing", new_str="x")
+    assert err and "exactly once" in res["error"]
+
+
+@pytest.mark.parametrize("path", ["/etc/passwd", "../x", "~/.ssh/id", "readonly/bank.db", "readonly/memories/x.md"])
+def test_edit_file_stays_in_home_and_off_readonly(ctx, path):
+    res, err = run(ctx, "edit_file", command="create", path=path, file_text="x")
+    assert err, path
+
+
+def test_save_dashboard_from_a_file_on_the_machine(ctx):
+    spec = {
+        "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+        "data": {"values": [{"n": 1}]},
+        "mark": "bar",
+        "encoding": {"y": {"field": "n", "type": "quantitative"}},
+    }
+    run(ctx, "edit_file", command="create", path="out/chart.json", file_text=json.dumps(spec))
+    saved, err = run(ctx, "save_dashboard", name="txn-count", title="Transactions", from_file="out/chart.json")
     assert not err and saved["saved"] == "txn-count"
     assert ctx.blobs.get("users/alice/dashboards/txn-count.json") is not None
 

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import pytest
+from pydantic_ai import Agent
+from pydantic_ai.exceptions import FallbackExceptionGroup
 
 from myner.llm.pseudonymise import Pseudonymiser
-from myner.llm.router import AllProvidersDown, CircuitBreaker, LLMRouter
-from myner.llm.types import Message, ProviderError
-from tests.conftest import ScriptedProvider, answer
+from myner.llm.router import AllProvidersDown, CircuitBreaker, ProviderDown, failover_model, provider_of
+from tests.conftest import ScriptedModel, answer, down
 
 
 def notify(
@@ -38,23 +39,30 @@ def test_gate_backs_off_after_dismissals_and_respects_mute(c):
     assert "muted" in notify(c, "m2", template="alert").reason
 
 
-def test_router_fails_over_and_opens_breaker(c):
-    down = ScriptedProvider("deepseek", [ProviderError("boom")] * 5)
-    backup = ScriptedProvider("fallback", [answer("hi")] * 5)
-    router = LLMRouter([down, backup], CircuitBreaker(c.state))
+def _ask(model) -> str:
+    out = Agent(model).run_sync("x")
+    return provider_of(out.all_messages()[-1])
+
+
+def test_failover_skips_a_down_provider_and_opens_its_breaker(c):
+    dead = ScriptedModel("deepseek", [down("boom")] * 5)
+    backup = ScriptedModel("fallback", [answer("hi")] * 5)
+    model = failover_model([dead.named(), backup.named()], CircuitBreaker(c.state))
     for _ in range(3):
-        assert router.complete([Message("user", "x")], []).provider == "fallback"
-    assert len(down.calls) == 3
-    router.complete([Message("user", "x")], [])
-    assert len(down.calls) == 3  # breaker open: deepseek skipped
+        assert _ask(model) == "fallback"
+    assert len(dead.calls) == 3
+    _ask(model)
+    assert len(dead.calls) == 3  # breaker open: deepseek skipped
 
 
-def test_router_force_fail_and_all_down(c):
-    ok = ScriptedProvider("deepseek", [answer("hi")])
-    router = LLMRouter([ok], CircuitBreaker(c.state), force_fail={"deepseek"})
-    with pytest.raises(AllProvidersDown):
-        router.complete([Message("user", "x")], [])
+def test_force_fail_and_all_down(c):
+    ok = ScriptedModel("deepseek", [answer("hi")])
+    model = failover_model([ok.named()], CircuitBreaker(c.state), force_fail={"deepseek"})
+    with pytest.raises((FallbackExceptionGroup, ProviderDown)):
+        _ask(model)
     assert ok.calls == []
+    with pytest.raises(AllProvidersDown):
+        failover_model([], CircuitBreaker(c.state))
 
 
 def test_pseudonymiser_roundtrip():

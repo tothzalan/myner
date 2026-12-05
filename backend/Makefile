@@ -10,12 +10,12 @@ LOCAL := source scripts/emulator_env.sh &&
 SETTING = uv run python -c "from myner.config import Settings; print(Settings.from_env().$(1) or '')"
 
 .PHONY: help setup images up down seed connect api worker dev test test-int lint fmt \
-        salary sync fire chat inbox llm-check env deploy set-key nuke
+        salary sync fire chat memory tools inbox llm-check env deploy set-key nuke
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
-setup: env images ## install Python deps, create .env, build the emulator + sandbox images
+setup: env images ## install Python deps, create .env, build the emulator + machine images
 	uv sync
 
 env: ## create backend/.env from .env.example (never overwrites)
@@ -52,7 +52,7 @@ dev: ## no Docker at all: API + in-process worker on memory adapters
 test: ## unit tests (memory adapters, scripted LLM; no Docker, no keys)
 	uv run pytest
 
-test-int: ## integration tests against the running emulator and the Docker sandbox
+test-int: ## integration tests against the running emulator and a Docker machine (make images first)
 	$(LOCAL) uv run pytest -m integration tests/integration
 
 lint:
@@ -70,8 +70,14 @@ sync: ## enqueue a bank sync for USER_ID
 fire: ## fire every pending scheduled wake-up now
 	$(LOCAL) uv run python -m myner.devclock fire
 
-chat: ## make chat MSG="How much do I spend on takeaway?"
-	$(LOCAL) uv run python -m myner.devclock chat $(USER_ID) "$(MSG)"
+chat: ## make chat MSG="How much do I spend on takeaway?"  (INCOGNITO=1: not stored, no memory writes)
+	$(LOCAL) uv run python -m myner.devclock chat $(USER_ID) "$(MSG)" $(if $(INCOGNITO),--incognito)
+
+memory: ## print what USER_ID's agent remembers (topics, settings, chat count)
+	$(LOCAL) uv run python -m myner.devclock memory $(USER_ID)
+
+tools: ## list the tools USER_ID's agent saved on its machine (tools/*.py in its home)
+	$(LOCAL) uv run python -m myner.devclock tools $(USER_ID)
 
 inbox: ## print USER_ID's inbox from the running API
 	curl -s http://127.0.0.1:8000/users/$(USER_ID)/inbox | python3 -m json.tool

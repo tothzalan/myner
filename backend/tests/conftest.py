@@ -2,44 +2,96 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from pydantic_ai.exceptions import ModelAPIError
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    RetryPromptPart,
+    SystemPromptPart,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+    UserPromptPart,
+)
+from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from myner.config import BACKEND_DIR, Settings
 from myner.container import Container, build
-from myner.llm.types import Completion, Message, ProviderError, ToolCall, ToolSpec
-
-Step = Message | Exception | Callable[[list[Message]], Message]
+from myner.llm.router import NamedModel
 
 
-class ScriptedProvider:
-    """A fake LLM: returns the scripted steps in order and records what it was sent."""
+@dataclass
+class Msg:
+    """A flattened view of what the model was sent, so tests can read prompts and tool results."""
+
+    role: str  # system | user | tool | assistant
+    content: str
+
+
+Step = ModelResponse | Exception | Callable[[list[Msg]], ModelResponse]
+
+
+def down(message: str = "provider down") -> ModelAPIError:
+    """A provider outage (5xx, timeout): the next provider is tried."""
+    return ModelAPIError("scripted", message)
+
+
+def _flatten(messages: list[ModelMessage], info: AgentInfo) -> list[Msg]:
+    out = [Msg("system", info.instructions)] if info.instructions else []
+    for m in messages:
+        for part in m.parts:
+            if isinstance(part, SystemPromptPart):
+                out.append(Msg("system", part.content))
+            elif isinstance(part, UserPromptPart):
+                out.append(Msg("user", str(part.content)))
+            elif isinstance(part, ToolReturnPart | RetryPromptPart):
+                out.append(
+                    Msg("tool", part.model_response() if isinstance(part, RetryPromptPart) else str(part.content))
+                )
+            elif isinstance(part, TextPart):
+                out.append(Msg("assistant", part.content))
+            elif isinstance(part, ToolCallPart):
+                out.append(Msg("assistant", f"call {part.tool_name} {part.args_as_json_str()}"))
+    return out
+
+
+class ScriptedModel:
+    """A fake LLM provider: returns the scripted steps in order and records what it was sent."""
 
     def __init__(self, name: str = "deepseek", steps: list[Step] | None = None) -> None:
         self.name = name
         self.steps = list(steps or [])
-        self.calls: list[list[Message]] = []
+        self.calls: list[list[Msg]] = []
+        self.tools: list[list[str]] = []
 
-    def complete(self, messages: list[Message], tools: list[ToolSpec]) -> Completion:
-        self.calls.append(list(messages))
+    def __call__(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        flat = _flatten(messages, info)
+        self.calls.append(flat)
+        self.tools.append([t.name for t in info.function_tools])
         if not self.steps:
-            raise ProviderError(f"{self.name}: script exhausted")
+            raise down(f"{self.name}: script exhausted")
         step = self.steps.pop(0)
         if isinstance(step, Exception):
             raise step
-        msg = step(messages) if callable(step) else step
-        return Completion(message=msg, provider=self.name, model="scripted")
+        return step(flat) if callable(step) else step
+
+    def named(self) -> NamedModel:
+        return NamedModel(self.name, FunctionModel(self, model_name=f"scripted-{self.name}"))
 
 
-def call(name: str, **args) -> Message:
-    return Message(
-        "assistant", tool_calls=[ToolCall(id=f"call_{name}_{len(args)}", name=name, arguments=json.dumps(args))]
-    )
+_ids = iter(range(1, 1_000_000))
 
 
-def answer(text: str) -> Message:
-    return Message("assistant", text)
+def call(name: str, **args) -> ModelResponse:
+    return ModelResponse(parts=[ToolCallPart(name, json.dumps(args), tool_call_id=f"call_{next(_ids)}")])
+
+
+def answer(text: str) -> ModelResponse:
+    return ModelResponse(parts=[TextPart(text)])
 
 
 @pytest.fixture
@@ -54,11 +106,11 @@ def c(settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Co
 
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     container = build(settings)
-    container.providers = []
+    container.models = []
     return container
 
 
-def with_llm(c: Container, *providers: ScriptedProvider) -> Container:
-    c.providers = list(providers)
-    c._router = None
-    return c
+def with_llm(c: Container, *models: ScriptedModel) -> ScriptedModel:
+    """Use these fake providers, in failover order. Returns the first, to inspect what it was sent."""
+    c.models = [m.named() for m in models]
+    return models[0]

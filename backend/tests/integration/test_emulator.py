@@ -18,7 +18,7 @@ from myner.container import build
 from myner.core.wake import WakeHandler
 from myner.models import WakeMessage, new_id
 from myner.ports import ConflictError
-from tests.conftest import ScriptedProvider, answer, call, with_llm
+from tests.conftest import ScriptedModel, answer, call, with_llm
 
 pytestmark = [
     pytest.mark.integration,
@@ -79,51 +79,102 @@ def test_scheduler_at_delivers_wake_message(c):
     assert msg.id == sent.id and msg.kind == "schedule"
 
 
-@pytest.mark.skipif(shutil.which("docker") is None, reason="needs Docker")
-def test_docker_sandbox_is_offline_and_round_trips_the_db(c, tmp_path):
+def _need_image(c) -> None:
+    if shutil.which("docker") is None:
+        pytest.skip("needs Docker")
     image = c.settings.sandbox_image
     if subprocess.run(["docker", "image", "inspect", image], capture_output=True).returncode:
-        pytest.skip(f"build the sandbox image first: make images ({image})")
-    import sqlite3
-
-    db = tmp_path / "agent.db"
-    sqlite3.connect(db).execute("create table t (x)").connection.commit()
-    code = (
-        "import sqlite3, socket, pandas\n"
-        "con = sqlite3.connect(DB_PATH); con.execute('insert into t values (42)'); con.commit()\n"
-        "open(OUT_DIR + '/hello.txt', 'w').write('hi')\n"
-        "try:\n    socket.create_connection(('1.1.1.1', 53), timeout=2); print('ONLINE')\n"
-        "except OSError:\n    print('offline')\n"
-    )
-    res = c.sandbox.run("it-user", code, db, timeout_s=60)
-    assert res.exit_code == 0, res.stderr
-    assert res.stdout.strip() == "offline" and res.db_changed and res.files == {"hello.txt": b"hi"}
-    assert sqlite3.connect(db).execute("select x from t").fetchone()[0] == 42
+        pytest.skip(f"build the machine image first: make images ({image})")
 
 
-def test_full_wake_on_emulator_with_scripted_llm(c):
-    """bank sync -> EventBridge -> SQS -> agent run (scripted LLM, real sandbox) -> agent.db in S3 -> inbox."""
+def test_docker_machine_is_offline_keeps_home_and_locks_readonly(c):
+    _need_image(c)
+    m = c.machines.open("it-user")
+    try:
+        m.restore(None, {"bank.db": b"not really a db", "memories/goals.md": b"- save 6,000"})
+        net = m.run(
+            "python -c \"import socket\ntry:\n socket.create_connection(('1.1.1.1', 53), timeout=2); print('ONLINE')"
+            "\nexcept OSError:\n print('offline')\"",
+            timeout_s=30,
+        )
+        assert net.stdout.strip() == "offline", net
+        assert m.run("echo x > readonly/memories/goals.md", timeout_s=10).exit_code != 0
+        assert m.run("rm -rf readonly", timeout_s=10).exit_code != 0
+        assert m.run("sqlite3 --version && python -c 'import pandas'", timeout_s=30).exit_code == 0
+        before = m.fingerprint()
+        m.write_file("tools/hello.py", b'"""Say hello."""\nprint("hello")\n')
+        assert m.fingerprint() != before
+        home = m.archive()
+    finally:
+        m.close()
+    m2 = c.machines.open("it-user")
+    try:
+        m2.restore(home, {})
+        assert m2.run("python tools/hello.py", timeout_s=30).stdout == "hello\n"
+        assert m2.read_file("readonly/memories/goals.md") is None  # never archived
+    finally:
+        m2.close()
+
+
+def test_salary_wake_builds_a_tool_on_the_machine_and_nudges_once(c):
+    """The demo loop on the emulator and a real Docker machine, with a scripted LLM:
+    salary lands -> bank sync -> salary.detected -> the agent writes a script, runs it, keeps it as a tool,
+    and sends one nudge. The next salary wake finds the tool already saved."""
+    _need_image(c)
     user = f"alice-it-{new_id()[:6]}"
     fixtures = c.settings.fixtures_dir
     (fixtures / f"{user}.json").write_text((fixtures / "alice.json").read_text())
+    script = (
+        '"""Salary-day check: latest salary and how much could go to the retirement goal."""\n'
+        "import sqlite3\n"
+        "db = sqlite3.connect('readonly/bank.db')\n"
+        "amount, day = db.execute(\"select amount, booking_date from bank_transactions where category='salary'"
+        ' order by booking_date desc limit 1").fetchone()\n'
+        "print(f'salary {amount:.0f} on {day}; invest {amount * 0.1:.0f}')\n"
+    )
     try:
         drain(c, want=100, timeout=1)
-        llm = ScriptedProvider(
-            steps=[
-                call("sql", query="INSERT INTO memory(key, value) VALUES ('goal', 'emergency fund')"),
-                call("notify_user", template="insight", title="Hello", body="All set up.", dedupe_key="it"),
-                answer("done"),
-            ]
-        )
-        with_llm(c, llm)
         handler = WakeHandler(c)
         assert handler.handle(WakeMessage(user_id=user, kind="bank_sync", reason="it")).status == "done"
-        (event,) = drain(c, want=1)
-        assert event.reason == "bank.connected"
-        assert handler.handle(event).status == "done"
-        co = c.agent_dbs.checkout(user)
-        assert co.connect().execute("select value from memory where key='goal'").fetchone()[0] == "emergency fund"
-        c.agent_dbs.release(co)
-        assert [i.title for i in c.inbox.list(user)] == ["Hello"]
+        (connected,) = drain(c, want=1)
+        with_llm(c, ScriptedModel(steps=[answer("connected")]))
+        assert handler.handle(connected).status == "done"
+
+        from myner.devclock import inject_salary
+
+        inject_salary(c, user, 3200.0)
+        assert handler.handle(WakeMessage(user_id=user, kind="bank_sync", reason="salary")).status == "done"
+        events = drain(c, want=1)
+        salary = next(e for e in events if e.reason == "salary.detected")
+
+        def nudge(msgs):
+            out = msgs[-1].content
+            assert "invest" in out, out
+            return call(
+                "notify_user",
+                template="reminder",
+                title="Salary day",
+                body="Your salary landed: move 320 to your retirement fund today?",
+                dedupe_key="salary-it",
+            )
+
+        llm = with_llm(
+            c,
+            ScriptedModel(
+                steps=[
+                    call("edit_file", command="create", path="tools/salary_check.py", file_text=script),
+                    call("shell", command="python tools/salary_check.py"),
+                    nudge,
+                    answer("Saved tools/salary_check.py and nudged the user once."),
+                ]
+            ),
+        )
+        assert handler.handle(salary).status == "done"
+        assert "readonly/bank.db" in llm.calls[0][1].content
+        assert [i.title for i in c.inbox.list(user)] == ["Salary day"]
+
+        llm = with_llm(c, ScriptedModel(steps=[answer("Tool already saved.")]))
+        handler.handle(WakeMessage(user_id=user, kind="event", reason="salary.detected"))
+        assert "tools/salary_check.py: Salary-day check" in llm.calls[0][1].content
     finally:
         (fixtures / f"{user}.json").unlink()

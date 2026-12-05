@@ -6,9 +6,8 @@ myner.container wires the right adapters for MYNER_ENV.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, datetime
-from pathlib import Path
 from typing import Any, Protocol
 
 from myner.models import Account, Transaction, WakeMessage
@@ -57,24 +56,34 @@ class Scheduler(Protocol):
 
 
 @dataclass
-class SandboxResult:
+class CommandResult:
+    exit_code: int  # 124: timed out
     stdout: str
     stderr: str
-    exit_code: int
     duration_s: float
-    db_changed: bool = False
-    files: dict[str, bytes] = field(default_factory=dict)
 
 
-class Sandbox(Protocol):
-    def run(self, user_id: str, code: str, db_path: Path, *, timeout_s: int) -> SandboxResult:
-        """Run Python against a copy of the user's agent.db; write the changed db back to db_path.
+class MachineSession(Protocol):
+    """One user's machine, open for one wake. No network, no credentials.
 
-        The code starts with two globals defined: DB_PATH (the db, read-write) and OUT_DIR (files
-        written there come back in SandboxResult.files). Implementations give the code no network
-        and no credentials.
-        """
+    The working directory is the user's home; every path is relative to it. `readonly/` inside it holds
+    copies written by restore() that the agent can't change and that archive() leaves out.
+    """
+
+    def restore(self, home: bytes | None, readonly: dict[str, bytes]) -> None:
+        """Unpack the home archive (tar.gz, or None for a new user) and write the read-only copies."""
         ...
+
+    def run(self, command: str, *, timeout_s: int) -> CommandResult: ...
+    def read_file(self, path: str) -> bytes | None: ...  # None: missing or not a regular file
+    def write_file(self, path: str, data: bytes) -> None: ...
+    def fingerprint(self) -> str: ...  # changes when any file in home (outside readonly/) changes
+    def archive(self) -> bytes: ...  # tar.gz of home without readonly/
+    def close(self) -> None: ...
+
+
+class Machines(Protocol):
+    def open(self, user_id: str) -> MachineSession: ...
 
 
 class BankSource(Protocol):

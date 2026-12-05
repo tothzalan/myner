@@ -9,14 +9,16 @@ from __future__ import annotations
 import json
 import logging
 from contextlib import asynccontextmanager
-from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Response
 from mangum import Mangum
 from pydantic import BaseModel, Field
 
+from myner.api import memory as memory_routes
+from myner.api.deps import container
 from myner.container import Container, get_container
 from myner.core.inbox import Feedback
+from myner.core.machine import saved_tools
 from myner.devclock import enqueue_sync, fire, inject_salary
 from myner.models import InboxItem, WakeMessage, new_id
 
@@ -37,13 +39,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="myner", version="0.1.0", lifespan=lifespan)
-
-
-def container(x_myner_token: str | None = Header(default=None)) -> Container:
-    c = get_container()
-    if c.settings.api_token and x_myner_token != c.settings.api_token:
-        raise HTTPException(401, "missing or wrong X-Myner-Token")
-    return c
+app.include_router(memory_routes.router)
 
 
 def dev_only(c: Container = Depends(container)) -> Container:
@@ -54,6 +50,7 @@ def dev_only(c: Container = Depends(container)) -> Container:
 
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
+    incognito: bool = Field(False, description="Not stored, not searchable later, no memory writes")
 
 
 class Accepted(BaseModel):
@@ -79,9 +76,10 @@ def health(c: Container = Depends(container)) -> dict:
 @app.post("/users/{user_id}/chat", status_code=202)
 def chat(user_id: str, body: ChatIn, c: Container = Depends(container)) -> Accepted:
     message_id = new_id()
-    msg = WakeMessage(
-        user_id=user_id, kind="chat", reason="user message", payload={"message": body.message, "message_id": message_id}
-    )
+    payload = {"message": body.message, "message_id": message_id}
+    if body.incognito:
+        payload["incognito"] = True
+    msg = WakeMessage(user_id=user_id, kind="chat", reason="user message", payload=payload)
     c.queue.send(msg)
     return Accepted(wake_id=msg.id, message_id=message_id)
 
@@ -138,18 +136,22 @@ def dev_fire(user: str | None = None, c: Container = Depends(dev_only)) -> dict:
     return {"fired": fire(c, user=user)}
 
 
-@app.get("/dev/users/{user_id}/agent-db/{table}")
-def dev_table(
-    user_id: str, table: Literal["memory", "tools", "runs", "chat"], c: Container = Depends(dev_only)
-) -> list:
+@app.get("/dev/users/{user_id}/runs")
+def dev_runs(user_id: str, c: Container = Depends(dev_only)) -> list:
     co = c.agent_dbs.checkout(user_id)
     try:
         conn = co.connect()
-        rows = [dict(r) for r in conn.execute(f"SELECT * FROM {table}")]  # table is from the Literal above
+        rows = [dict(r) for r in conn.execute("SELECT * FROM runs ORDER BY started_at DESC")]
         conn.close()
         return json.loads(json.dumps(rows, default=str))
     finally:
         c.agent_dbs.release(co)
+
+
+@app.get("/dev/users/{user_id}/tools")
+def dev_tools(user_id: str, c: Container = Depends(dev_only)) -> list:
+    """The tools the agent saved on its machine (tools/*.py in its home archive)."""
+    return [{"name": n, "description": d} for n, d in saved_tools(c.blobs, user_id)]
 
 
 handler = Mangum(app, lifespan="off")

@@ -24,6 +24,7 @@ Globals:
       Variables:
         MYNER_ENV: cloud
         MYNER_BUCKET: !Ref UserData
+        MYNER_MEMORY_BUCKET: !Ref MemoryData
         MYNER_TABLE: !Ref State
         MYNER_WAKE_QUEUE: !GetAtt WakeQueue.QueueName
         MYNER_EVENT_BUS: !Ref Events
@@ -38,6 +39,39 @@ Resources:
     Properties:
       BucketName: !Sub myner-user-data-${AWS::AccountId}
       VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration:
+        { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 14 }
+
+  # memory.db alone: its own bucket and KMS key, so only the roles granted below can read what the agent
+  # remembers about a user. The agent's machine never gets credentials for either.
+  MemoryKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: myner memory.db encryption key
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AccountAdmin
+            Effect: Allow
+            Principal: { AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root" }
+            Action: kms:*
+            Resource: "*"
+
+  MemoryData:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub myner-memory-${AWS::AccountId}
+      VersioningConfiguration: { Status: Enabled }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: aws:kms, KMSMasterKeyID: !GetAtt MemoryKey.Arn }
+            BucketKeyEnabled: true
       PublicAccessBlockConfiguration:
         { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
       LifecycleConfiguration:
@@ -127,6 +161,9 @@ Resources:
       Timeout: 29
       Policies:
         - S3CrudPolicy: { BucketName: !Ref UserData }
+        - S3CrudPolicy: { BucketName: !Ref MemoryData }
+        - KMSEncryptPolicy: { KeyId: !Ref MemoryKey }
+        - KMSDecryptPolicy: { KeyId: !Ref MemoryKey }
         - DynamoDBCrudPolicy: { TableName: !Ref State }
         - SQSSendMessagePolicy: { QueueName: !GetAtt WakeQueue.QueueName }
       Events:
@@ -142,6 +179,9 @@ Resources:
       ReservedConcurrentExecutions: 5 # caps LLM + sandbox spend
       Policies:
         - S3CrudPolicy: { BucketName: !Ref UserData }
+        - S3CrudPolicy: { BucketName: !Ref MemoryData }
+        - KMSEncryptPolicy: { KeyId: !Ref MemoryKey }
+        - KMSDecryptPolicy: { KeyId: !Ref MemoryKey }
         - DynamoDBCrudPolicy: { TableName: !Ref State }
         - SQSSendMessagePolicy: { QueueName: !GetAtt WakeQueue.QueueName }
         - EventBridgePutEventsPolicy: { EventBusName: !Ref Events }
