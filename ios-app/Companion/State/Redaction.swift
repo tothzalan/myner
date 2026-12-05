@@ -17,8 +17,9 @@ enum Redaction {
     }
 }
 
-/// Words for the Helpers tab: the small helpers Otis built from the user's payments. Each card leads
-/// with what the helper found, then what it does, then that Otis built it.
+/// Words for the Automations tab: small automations Otis set up from the user's payments. Each card reads
+/// like a Shortcuts automation: its latest result, then When (schedule and bank events) and Then (what it
+/// does). In code and the API they are still "watchers".
 enum WatcherCopy {
     enum Pill: Equatable, Sendable { case notOn, on, new, paused, fixing }
 
@@ -41,33 +42,62 @@ enum WatcherCopy {
         }
     }
 
-    /// The big line on a card: the helper's latest result, in its own words.
+    /// The big line on a card: the latest result, in its own words.
     static func headline(_ w: Watcher) -> String {
         let summary = w.lastSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !summary.isEmpty { return summary }
         return w.state == .preview ? "Ready when you are" : "Nothing new yet"
     }
 
-    /// "I check once a week and when new payments come in."
-    static func doesLine(_ w: Watcher) -> String {
-        guard let when = checks(w) else { return "I check when you ask me to." }
-        return "I check \(when.prefix(1).lowercased() + when.dropFirst())."
+    /// "Once a week and when new payments come in"
+    static func whenLine(_ w: Watcher) -> String { checks(w) ?? "Only when you run it" }
+
+    /// One small symbol per trigger: a clock for the schedule, a card for new payments, a note for salary.
+    static func whenIcons(_ w: Watcher) -> [String] {
+        var icons: [String] = []
+        if w.schedule != nil { icons.append("clock") }
+        for e in w.onEvents ?? [] {
+            switch e {
+            case "transactions.new": icons.append("creditcard")
+            case "salary.detected": icons.append("banknote")
+            default: break
+            }
+        }
+        return icons.isEmpty ? ["hand.tap"] : icons
     }
 
-    /// "Checked 4 min ago · next look Mon 7 Dec", "Turn it on and I'll keep checking", …
+    /// "Compare your subscriptions with last month and tell you if a price changes". From `does`, or, for
+    /// automations made before it existed, from the promise with its timing taken off.
+    static func thenLine(_ w: Watcher) -> String {
+        let does = w.does?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !does.isEmpty { return trimmedSentence(does) }
+        var text = w.promise.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let r = text.range(of: #"^(Every|Once|Each|On|When|Whenever)\b[^,]*?\bI(?:'ll| will)?\s+"#, options: .regularExpression) {
+            text.removeSubrange(r)
+        }
+        return trimmedSentence(text.prefix(1).uppercased() + text.dropFirst())
+    }
+
+    /// The card's last line: "Last run 4 min ago · Next Sat 12 Dec", or what state it is in.
     static func statusLine(_ w: Watcher, now: Date) -> String {
         switch w.state {
-        case .preview: return "Turn it on and I'll keep checking for you."
+        case .preview: return "Turn it on and it runs by itself."
         case .broken: return "I'm fixing this one. It'll be back on its own."
         case .paused:
             guard let at = w.lastRunDate else { return "Paused. Turn it back on any time." }
-            return "Paused · last checked \(RelativeTime.format(at, now: now))"
+            return "Paused · last run \(RelativeTime.format(at, now: now))"
         case .active:
             var parts: [String] = []
-            if let at = w.lastRunDate { parts.append("Checked \(RelativeTime.format(at, now: now))") }
-            if let next = w.nextRunAt.flatMap(ISO8601.parse), next > now { parts.append("next look \(shortDay(next))") }
-            return parts.isEmpty ? "On. The first check is coming." : parts.joined(separator: " · ")
+            if let at = w.lastRunDate { parts.append("Last run \(RelativeTime.format(at, now: now))") }
+            if let next = nextRun(w, now: now) { parts.append("Next \(next)") }
+            return parts.isEmpty ? "On. The first run is coming." : parts.joined(separator: " · ")
         }
+    }
+
+    /// "Sat 12 Dec", or nil when nothing is booked (paused, events only, or the time has passed).
+    static func nextRun(_ w: Watcher, now: Date) -> String? {
+        guard w.state == .active, let next = w.nextRunAt.flatMap(ISO8601.parse), next > now else { return nil }
+        return shortDay(next)
     }
 
     /// "Built by Otis · 5 Dec" (on cards) and "Built by Otis on 5 Dec, from your payments." (detail).
@@ -81,17 +111,46 @@ enum WatcherCopy {
         return "Built by Otis on \(shortDate(d)), from your payments."
     }
 
-    /// "Checked 6 times · found 1 thing", from the recent checks the server keeps (the last 10).
+    /// "Ran 6 times · found 1 thing", from the recent runs the server keeps (the last 10).
     static func tally(_ w: Watcher) -> String? {
         let runs = w.recentRuns
         guard !runs.isEmpty else { return nil }
         let found = runs.filter { $0.result == .finding }.count
-        let checked = runs.count == 1 ? "Checked once" : "Checked \(runs.count) times"
+        let ran = runs.count == 1 ? "Ran once" : "Ran \(runs.count) times"
         let things = found == 0 ? "nothing new so far" : found == 1 ? "found 1 thing" : "found \(found) things"
-        return "\(checked) · \(things)"
+        return "\(ran) · \(things)"
     }
 
-    /// Helpers with something new first, then the ones that are on, then paused and fixing.
+    /// One line of the run log.
+    struct LogEntry: Equatable, Sendable {
+        let date: Date?
+        let result: Watcher.Result
+        let text: String
+        let trigger: String
+    }
+
+    static func log(_ w: Watcher) -> [LogEntry] {
+        w.recentRuns.map { run in
+            let summary = run.summary.trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = switch run.result {
+            case .error: "Couldn't run"
+            case .finding: summary.isEmpty ? "Found something new" : summary
+            case .quiet: summary.isEmpty ? "Nothing new" : summary
+            }
+            return LogEntry(date: run.date, result: run.result, text: text, trigger: triggerLabel(run.trigger))
+        }
+    }
+
+    static func triggerLabel(_ trigger: String?) -> String {
+        switch trigger {
+        case "manual": "You ran it"
+        case "event": "New payments"
+        case "setup": "First run"
+        default: "On schedule"
+        }
+    }
+
+    /// Something new first, then the ones that are on, then fixing and paused.
     static func sorted(_ list: [Watcher]) -> [Watcher] {
         func rank(_ w: Watcher) -> Int {
             switch pill(w) {
@@ -105,11 +164,45 @@ enum WatcherCopy {
         return list.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     }
 
-    static let lessOftenCaption = "Less often checks half as often, and new-payment checks at most weekly."
-    static let howItWorks = "I wrote a small check for this once. It runs by itself, and I only step in when it finds something new."
-    static let readOnly = "Helpers only read your payments. They can't move money or share your data."
+    static let lessOftenCaption = "Less often runs half as often, and new-payment runs at most weekly."
+    static let howItWorks = "I wrote this automation once. It runs by itself, and I only step in when it finds something new."
+    static let readOnly = "Automations only read your payments. They can't move money or share your data."
+    static let runNowLimited = "It just ran. Try again in a minute."
 
-    /// SF Symbol for the helper's tile, from what it is about.
+    /// A ready-made automation to ask Otis for, Shortcuts-gallery style.
+    struct Idea: Equatable, Sendable, Identifiable {
+        let icon: String
+        let title: String
+        let when: String
+        let then: String
+        let prompt: String
+        var id: String { title }
+    }
+
+    static let ideas: [Idea] = [
+        Idea(icon: "arrow.triangle.2.circlepath", title: "Subscription check", when: "When new payments come in",
+             then: "Tell me if a regular payment goes up",
+             prompt: "Set up an automation that tells me when a subscription or regular payment goes up."),
+        Idea(icon: "calendar.badge.clock", title: "Safe to spend", when: "Every morning",
+             then: "Work out what I can spend until payday",
+             prompt: "Set up an automation that works out each morning how much I can safely spend until payday."),
+        Idea(icon: "banknote", title: "Payday plan", when: "When my salary lands",
+             then: "Suggest how much to set aside",
+             prompt: "Set up an automation that suggests how much to set aside when my salary lands."),
+        Idea(icon: "percent", title: "Fee finder", when: "Once a month",
+             then: "Look for bank fees I could avoid",
+             prompt: "Set up an automation that looks once a month for bank fees I could avoid."),
+    ]
+
+    /// Ideas the user doesn't already have an automation for (matched by the tile's symbol).
+    static func ideas(excluding list: [Watcher]) -> [Idea] {
+        let have = Set(list.map(icon))
+        return ideas.filter { !have.contains($0.icon) }
+    }
+
+    static let askPrefill = "Set up an automation that "
+
+    /// SF Symbol for the automation's tile, from what it is about.
     static func icon(_ w: Watcher) -> String {
         let t = (w.title + " " + w.id).lowercased()
         if t.contains("safe") || t.contains("spend") || t.contains("forecast") || t.contains("tight") { return "calendar.badge.clock" }
@@ -145,6 +238,10 @@ enum WatcherCopy {
         }
     }
 
+    private static func trimmedSentence(_ s: String) -> String {
+        s.hasSuffix(".") ? String(s.dropLast()) : s
+    }
+
     private static func shortDate(_ d: Date) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_GB")
@@ -175,11 +272,11 @@ extension WatcherCopy {
         case .few, .daily: "Only when something changes, never more than once a day"
         }
         return [
-            Detail(label: "Checks", value: checks(w) ?? "When you ask"),
+            Detail(label: "Runs", value: checks(w) ?? "When you run it"),
             Detail(label: "Reads", value: "Your bank payments, read-only"),
             Detail(label: "May message you", value: reach),
             Detail(label: "Never", value: "Moves money, pays anyone or shares your data"),
-            Detail(label: "Turn it off", value: "Any time, here in Helpers"),
+            Detail(label: "Turn it off", value: "Any time, here in Automations"),
         ]
     }
 }

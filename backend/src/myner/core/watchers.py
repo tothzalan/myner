@@ -51,6 +51,7 @@ class Watcher(BaseModel):
     state: State = "preview"
     frequency: Literal["normal", "less"] = "normal"
     because: str = ""
+    does: str = ""  # the "Then" line of the automation card: what it does, without the timing
     created_at: str = Field(default_factory=lambda: utcnow().isoformat())
     last_run_at: str | None = None
     last_result: Literal["quiet", "finding", "error"] | None = None
@@ -197,10 +198,14 @@ class WatcherStore:
     def for_event(self, user_id: str, event: str) -> list[Watcher]:
         return [w for w in self.list(user_id) if w.state == "active" and event in w.on_events and event_allowed(w)]
 
-    def record_run(self, user_id: str, w: Watcher, result: str, summary: str, *, event: bool = False) -> Watcher:
+    def record_run(
+        self, user_id: str, w: Watcher, result: str, summary: str, *, event: bool = False, trigger: str = "schedule"
+    ) -> Watcher:
+        """trigger: what started the run ("schedule", "event" or "manual"), shown in the app's run log."""
         now = utcnow()
         w.last_run_at, w.last_result, w.last_summary = now.isoformat(), result, summary  # type: ignore[assignment]
-        w.runs = [{"at": now.isoformat(), "result": result, "summary": summary}, *w.runs][:MAX_RUNS_KEPT]
+        run = {"at": now.isoformat(), "result": result, "summary": summary, "trigger": trigger}
+        w.runs = [run, *w.runs][:MAX_RUNS_KEPT]
         if event:
             w.last_event_run_at = now.isoformat()
         return w

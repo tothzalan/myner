@@ -12,7 +12,7 @@ enum MoneyCopy {
         let detail: String?
     }
 
-    /// Safe to spend once the forecast helper is on; until then, today's balance (never an empty card).
+    /// Safe to spend once the forecast automation is on; until then, today's balance (never an empty card).
     static func headline(_ g: Glance, runway: RunwaySeries?) -> Headline? {
         if let spend = GlanceCopy.spend(g) {
             return Headline(label: spend.title, amount: spend.amount, detail: spend.detail)

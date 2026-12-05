@@ -50,7 +50,7 @@ struct RootView: View {
             case .ready:
                 TabView {
                     Tab("Home", systemImage: "house.fill") { HomeView() }
-                    Tab("Helpers", systemImage: "sparkles") { WatchingView() }
+                    Tab("Automations", systemImage: "clock.arrow.circlepath") { WatchingView() }
                     Tab("You", systemImage: "person.crop.circle") { YouView() }
                 }
             }

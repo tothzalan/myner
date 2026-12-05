@@ -232,9 +232,13 @@ class WakeHandler:
             self.c.memory_dbs.release(mco)
 
         event = msg.payload.get("event")
+        # A "Run now" from the app is run like an event (the schedule stays as it was), but it does not count
+        # towards the once-a-week limit on event runs.
+        trigger = "manual" if event == "manual" else "event" if event else "schedule"
+        counts = bool(event) and trigger != "manual"
         if out is None:
             w.fails += 1
-            ws.record_run(msg.user_id, w, "error", "I couldn't run this check", event=bool(event))
+            ws.record_run(msg.user_id, w, "error", "I couldn't run this check", event=counts, trigger=trigger)
             act.step_finished(step, error=True)
             if w.fails >= MAX_FAILS:
                 w.state = "broken"
@@ -260,7 +264,7 @@ class WakeHandler:
                 GlanceStore(self.c.state).save_forecast(msg.user_id, GlanceIn.model_validate(out.glance), w.id)
             except ValueError as e:
                 log.warning("watcher %s: glance refused: %s", w.id, e)
-        ws.record_run(msg.user_id, w, "finding" if fresh else "quiet", out.summary, event=bool(event))
+        ws.record_run(msg.user_id, w, "finding" if fresh else "quiet", out.summary, event=counts, trigger=trigger)
         if event:
             ws.put(msg.user_id, w)
             if w.next_run_at is None and w.schedule:
