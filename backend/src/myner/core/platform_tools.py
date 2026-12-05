@@ -243,7 +243,11 @@ class StoryArgs(BaseModel):
     kind: Literal["first_look", "recap"]
     title: str = Field(description="e.g. 'First look' or 'Your week · 14 to 20 December'", max_length=60)
     cards: list[StoryCard] = Field(
-        description="2-4 cards, one number each: {headline, number, caption, lines:[{label, value}], evidence}",
+        description=(
+            "2-4 cards, one number each: {headline, number, caption, lines:[{label, value}], evidence}. "
+            "Every figure on a card must come from your script's output and agree with the others "
+            "(counts in the caption add up to the lines)."
+        ),
         min_length=1,
         max_length=5,
     )

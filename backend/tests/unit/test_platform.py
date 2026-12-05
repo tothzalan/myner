@@ -372,7 +372,7 @@ def test_price_rise_demo_trigger_raises_the_biggest_monthly_charge(c, client):
     connect_with_watcher(c)
     with_llm(c, ScriptedModel(steps=[answer("ok")] * 5))
     r = client.post("/dev/users/alice/price-rise").json()
-    assert r["counterparty"] and r["amount"] < 0
+    assert r["counterparty"] == "FitLife Gym" and r["amount"] == -44.0  # a subscription, not the power bill
     drain(c)
     co = c.agent_dbs.checkout("alice")
     try:

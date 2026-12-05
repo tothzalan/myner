@@ -172,14 +172,14 @@ def reset_user(c: Container, user_id: str) -> None:
 
 
 def inject_price_rise(c: Container, user_id: str) -> Transaction | None:
-    """Demo trigger: the user's biggest monthly charge goes up by 5 today."""
+    """Demo trigger: the user's biggest subscription (else biggest steady monthly charge) goes up by 5 today."""
     co = c.agent_dbs.checkout(user_id)
     try:
         conn = co.connect()
         rows = conn.execute(
             "SELECT counterparty, account_id, amount, category, count(*) n FROM bank_transactions "
             "WHERE amount < 0 AND amount > -200 GROUP BY counterparty HAVING n >= 3 "
-            "AND max(amount) - min(amount) < 1 ORDER BY amount ASC LIMIT 1"
+            "AND max(amount) - min(amount) < 1 ORDER BY (category = 'subscription') DESC, amount ASC LIMIT 1"
         ).fetchall()
         conn.close()
     finally:
