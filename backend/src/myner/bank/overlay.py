@@ -1,7 +1,5 @@
 """Demo overlay: bank data changed from the admin page, laid over the real bank at sync. MOCK.
 
-On wherever the admin page is on (always locally; in the cloud only with MYNER_ADMIN_TOKEN).
-
 The real bank (Enable Banking or the fixture bank) is never changed. The overlay holds, per user:
   added   transactions the bank never sent (scenario buttons, the add form). Ids start with "demo-".
   edits   changes to real transactions (amount, counterparty, description, category), with the original

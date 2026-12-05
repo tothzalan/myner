@@ -1,7 +1,6 @@
 """The demo admin page (GET /admin) and its API (/dev/...).
 
-Locally it is always on. In the cloud it is a 404 unless MYNER_ADMIN_TOKEN is set, and then every API call
-must send that token (see deps.admin); the page asks for it and keeps it in the browser.
+Always on, locally and in the cloud, with no token (hackathon demo).
 
 It watches what the agent does (live feed, full run traces with what the LLM saw), shows Otis's memory
 and machine, and changes the demo: bank data through the DemoOverlay, scenarios, dev triggers.
@@ -21,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from myner.api.deps import admin
 from myner.bank.enable_banking import EnableBankingSource
-from myner.container import Container, build_models, get_container
+from myner.container import Container, build_models
 from myner.core import activity, demo, loop
 from myner.core import trace as traces
 from myner.core.machine import home_files
@@ -38,9 +37,6 @@ PAGE = Path(__file__).with_name("admin.html")
 
 @router.get("/admin", response_class=HTMLResponse, include_in_schema=False)
 def page() -> HTMLResponse:
-    # No token here: the page holds no data. Its API calls send the admin token as X-Myner-Token.
-    if not get_container().settings.admin_enabled:
-        raise HTTPException(404)
     return HTMLResponse(PAGE.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
 
 

@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
-from myner.models import Transaction, utcnow
+from myner.models import Account, Transaction, utcnow
 from myner.ports import BankSource
 
 INITIAL_LOOKBACK_DAYS = 180
@@ -30,17 +30,12 @@ class BankBroker:
         self.source = source
 
     def sync(self, user_id: str, conn: sqlite3.Connection) -> SyncResult:
-        last = conn.execute("SELECT max(booking_date) FROM bank_transactions").fetchone()[0]
-        first = last is None
-        since = (
-            date.today() - timedelta(days=INITIAL_LOOKBACK_DAYS)
-            if first
-            else date.fromisoformat(last) - timedelta(days=OVERLAP_DAYS)
-        )
+        first = conn.execute("SELECT 1 FROM bank_transactions LIMIT 1").fetchone() is None
         accounts = self.source.accounts(user_id)
         now = utcnow().isoformat()
         new: list[Transaction] = []
         with conn:
+            self._retire_old_accounts(conn, accounts)
             for a in accounts:
                 conn.execute(
                     "INSERT INTO bank_accounts(id, name, iban, currency) VALUES (?,?,?,?) "
@@ -52,7 +47,7 @@ class BankBroker:
                         "INSERT OR REPLACE INTO bank_balances(account_id, amount, currency, as_of) VALUES (?,?,?,?)",
                         (a.id, a.balance, a.currency, (a.balance_date or date.today()).isoformat()),
                     )
-                for t in self.source.transactions(user_id, a.id, since):
+                for t in self.source.transactions(user_id, a.id, self._since(conn, a.id)):
                     cur = conn.execute(
                         "INSERT OR IGNORE INTO bank_transactions VALUES (?,?,?,?,?,?,?,?,?)",
                         (
@@ -70,6 +65,46 @@ class BankBroker:
                     if cur.rowcount:
                         new.append(t)
         return SyncResult(first_sync=first, accounts=len(accounts), new=new)
+
+    @staticmethod
+    def _retire_old_accounts(conn: sqlite3.Connection, accounts: list[Account]) -> None:
+        """A reconnect gives the same bank account a new id. Move its history to the new id and drop the old
+        account and balance, so the balance is never counted twice. Accounts the bank no longer lists lose
+        their balance (their transactions stay as history). An empty list (a bank hiccup) changes nothing."""
+        if not accounts:
+            return
+        current = {a.id for a in accounts}
+        for a in accounts:
+            iban = a.iban.replace(" ", "")
+            if not iban:
+                continue
+            for (old,) in conn.execute(
+                "SELECT id FROM bank_accounts WHERE replace(iban, ' ', '') = ? AND id != ?", (iban, a.id)
+            ).fetchall():
+                if old not in current:
+                    conn.execute("UPDATE bank_transactions SET account_id = ? WHERE account_id = ?", (a.id, old))
+        marks = ",".join("?" * len(current))
+        conn.execute(f"DELETE FROM bank_balances WHERE account_id NOT IN ({marks})", tuple(current))
+        conn.execute(f"DELETE FROM bank_accounts WHERE id NOT IN ({marks})", tuple(current))
+
+    @staticmethod
+    def _since(conn: sqlite3.Connection, account_id: str) -> date:
+        """Per account: a newly added (or reconnected) account gets its full history, not another
+        account's last date. Future-dated rows (value dates, demo edits) never push the window past today."""
+        today = date.today()
+        last = conn.execute(
+            "SELECT max(booking_date) FROM bank_transactions WHERE account_id = ?", (account_id,)
+        ).fetchone()[0]
+        if last is None:
+            return today - timedelta(days=INITIAL_LOOKBACK_DAYS)
+        return min(date.fromisoformat(last), today) - timedelta(days=OVERLAP_DAYS)
+
+
+def purge(conn: sqlite3.Connection) -> None:
+    """Forget every synced bank row (the user disconnected their bank)."""
+    with conn:
+        for table in ("bank_transactions", "bank_balances", "bank_accounts"):
+            conn.execute(f"DELETE FROM {table}")
 
 
 def _brief(t: Transaction) -> dict[str, Any]:

@@ -7,6 +7,7 @@ names stay: the agent needs them to find subscriptions and fees.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 
 IBAN_RE = re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?\b")
@@ -24,6 +25,9 @@ class Pseudonymiser:
         self._fwd: dict[str, str] = {}
         self._rev: dict[str, str] = {}
         self._scope = scope
+        self._compiled: re.Pattern[str] | None = None
+        self._compiled_size = -1
+        self._lookup: dict[str, str] = {}
         for iban in ibans or []:
             self._token(iban.replace(" ", ""), "ACCT")
         for name in names or []:
@@ -50,9 +54,23 @@ class Pseudonymiser:
         if not text:
             return text
         text = IBAN_RE.sub(lambda m: self._token(m.group(0).replace(" ", ""), "ACCT"), text)
-        for value, token in sorted(self._fwd.items(), key=lambda kv: -len(kv[0])):
-            text = text.replace(value, token)
-        return text
+        pattern, lookup = self._pattern()
+        return pattern.sub(lambda m: lookup[m.group(0)], text) if lookup else text
+
+    def _pattern(self) -> tuple[re.Pattern[str], dict[str, str]]:
+        """One regex for every known value, longest first, matched only as a whole word: a short bank
+        reference like "2026" must not rewrite dates, a name must not rewrite part of a merchant.
+        Each value is also matched in its JSON-escaped form ("D\\u00e1niel"): tool results are JSON."""
+        if self._compiled is None or self._compiled_size != len(self._fwd):
+            lookup: dict[str, str] = {}
+            for value, token in self._fwd.items():
+                lookup[value] = token
+                lookup.setdefault(json.dumps(value)[1:-1], token)
+            alts = "|".join(re.escape(v) for v in sorted(lookup, key=len, reverse=True))
+            self._compiled = re.compile(rf"(?<![\w-])(?:{alts})(?![\w-])") if alts else re.compile(r"(?!)")
+            self._compiled_size = len(self._fwd)
+            self._lookup = lookup
+        return self._compiled, self._lookup
 
     def unmask(self, text: str) -> str:
         if not text:

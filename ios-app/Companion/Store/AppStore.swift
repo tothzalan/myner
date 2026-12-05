@@ -9,10 +9,9 @@ import WidgetKit
 @Observable
 final class AppStore {
     // Connection settings are developer configuration, not UI: they come from the Xcode scheme's
-    // environment variables (MYNER_SERVER, MYNER_USER, MYNER_TOKEN), with local defaults.
+    // environment variables (MYNER_SERVER, MYNER_USER), with local defaults.
     let serverURL: String
     let userId: String
-    let token: String
 
     private(set) var connection: Connection = .connecting
     private(set) var activity = ActivityMachine()
@@ -53,11 +52,10 @@ final class AppStore {
         let env = ProcessInfo.processInfo.environment
         serverURL = env["MYNER_SERVER"] ?? SharedConfig.defaultServer
         userId = env["MYNER_USER"] ?? SharedConfig.defaultUser
-        token = env["MYNER_TOKEN"] ?? ""
     }
 
     var api: APIClient {
-        APIClient(baseURL: URL(string: serverURL) ?? URL(string: SharedConfig.defaultServer)!, userId: userId, token: token)
+        APIClient(baseURL: URL(string: serverURL) ?? URL(string: SharedConfig.defaultServer)!, userId: userId)
     }
 
     var displayName: String {
@@ -88,7 +86,7 @@ final class AppStore {
     func start() {
         if !started {
             started = true
-            SharedConfig.write(server: serverURL, user: userId, token: token)
+            SharedConfig.write(server: serverURL, user: userId)
             notifier.onFeedback = { [weak self] itemId, action in
                 Task { await self?.feedback(itemId, action) }
             }

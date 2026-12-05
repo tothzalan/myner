@@ -9,6 +9,8 @@ Bucket versioning keeps every committed version, so a bad run can be rolled back
 
 from __future__ import annotations
 
+import hashlib
+import os
 import shutil
 import sqlite3
 import tempfile
@@ -68,23 +70,37 @@ class SqliteBlobStore:
         self.cache_dir = cache_dir or Path(tempfile.gettempdir()) / "myner-agent-db"
         self.cache_dir.mkdir(parents=True, exist_ok=True)
 
-    def _cache(self, user_id: str) -> tuple[Path, Path]:
-        return self.cache_dir / f"{user_id}.{self.name}", self.cache_dir / f"{user_id}.{self.name}.etag"
+    # The local cache holds one immutable file per (user, ETag), written with an atomic rename. A cached
+    # file is therefore either absent or complete and always matches its ETag: concurrent checkouts and
+    # commits (API threads, the in-process worker) can never read a half-written or mismatched copy.
+    def _cached(self, user_id: str, etag: str) -> Path:
+        tag = hashlib.sha256(etag.encode()).hexdigest()[:16]
+        return self.cache_dir / f"{user_id}.{self.name}.{tag}"
+
+    def _store_cache(self, user_id: str, etag: str, data: bytes) -> None:
+        final = self._cached(user_id, etag)
+        fd, tmp = tempfile.mkstemp(dir=self.cache_dir, prefix=f".{user_id}.{self.name}.")
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, final)
+        for old in self.cache_dir.glob(f"{user_id}.{self.name}.*"):
+            if old != final:
+                old.unlink(missing_ok=True)
 
     def checkout(self, user_id: str) -> Checkout:
-        cached, cached_etag = self._cache(user_id)
-        remote_etag = self.blobs.etag(key_for(user_id, self.name))
-        if remote_etag is not None and not (
-            cached.exists() and cached_etag.exists() and cached_etag.read_text() == remote_etag
-        ):
-            got = self.blobs.get(key_for(user_id, self.name))
-            if got is not None:
-                data, remote_etag = got
-                cached.write_bytes(data)
-                cached_etag.write_text(remote_etag)
         work = Path(tempfile.mkdtemp(prefix=f"myner-{user_id}-")) / self.name
+        remote_etag = self.blobs.etag(key_for(user_id, self.name))
         if remote_etag is not None:
-            shutil.copyfile(cached, work)
+            try:
+                shutil.copyfile(self._cached(user_id, remote_etag), work)
+            except FileNotFoundError:
+                got = self.blobs.get(key_for(user_id, self.name))
+                if got is None:  # deleted since the HEAD (a reset): start fresh, like a new user
+                    remote_etag = None
+                else:
+                    data, remote_etag = got
+                    work.write_bytes(data)
+                    self._store_cache(user_id, remote_etag, data)
         with closing(connect(work)) as conn:
             conn.executescript(self.schema)
         return Checkout(user_id, work, remote_etag)
@@ -100,9 +116,7 @@ class SqliteBlobStore:
             etag = self.blobs.put(key, data, if_absent=True)
         else:
             etag = self.blobs.put(key, data, if_match=co.etag)
-        cached, cached_etag = self._cache(co.user_id)
-        shutil.copyfile(snapshot, cached)
-        cached_etag.write_text(etag)
+        self._store_cache(co.user_id, etag, data)
         co.etag = etag
         return etag
 

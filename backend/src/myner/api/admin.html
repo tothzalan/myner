@@ -205,7 +205,6 @@
   <label class="row muted" title="Bigger text for a projector"><input type="checkbox" id="bigText"> Big text</label>
   <div class="userbox">
     <span class="muted">User</span><input id="userId" spellcheck="false">
-    <input id="token" type="password" placeholder="Admin token (cloud)" title="Needed in the cloud: MYNER_ADMIN_TOKEN. Locally only if you set one." style="width:160px">
   </div>
 </header>
 
@@ -314,12 +313,10 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const params = new URLSearchParams(location.search);
 const S = {
   user: params.get("user") || localStorage.getItem("otisAdminUser") || "alice",
-  token: localStorage.getItem("otisAdminToken") || "",
   tab: "run", mode: "real", selected: null, trace: null, seen: new Set(), firstFeed: true,
   overview: null, bank: null, memTopic: null, file: null, files: [], editing: null,
 };
 $("#userId").value = S.user;
-$("#token").value = S.token;
 $("#bigText").checked = localStorage.getItem("otisAdminBig") === "1";
 document.body.classList.toggle("big", $("#bigText").checked);
 
@@ -333,7 +330,6 @@ function toast(msg, err = false) {
 
 async function api(path, opts = {}) {
   const headers = { ...(opts.body ? { "Content-Type": "application/json" } : {}) };
-  if (S.token) headers["X-Myner-Token"] = S.token;
   const r = await fetch(path, { ...opts, headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
   if (!r.ok) {
     let detail = r.statusText;
@@ -791,7 +787,6 @@ $("#userId").addEventListener("change", () => {
   $("#tab-run").innerHTML = `<div class="empty">Pick a run on the left.</div>`;
   refreshAll();
 });
-$("#token").addEventListener("change", () => { S.token = $("#token").value; localStorage.setItem("otisAdminToken", S.token); refreshAll(); });
 $("#bigText").addEventListener("change", () => { document.body.classList.toggle("big", $("#bigText").checked); localStorage.setItem("otisAdminBig", $("#bigText").checked ? "1" : "0"); });
 
 function refreshAll() { loadOverview(); loadFeed(); showTab(S.tab); }

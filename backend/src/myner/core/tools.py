@@ -302,8 +302,10 @@ def save_dashboard(ctx: ToolContext, a: SaveDashboardArgs) -> dict[str, Any]:
         if template not in ("bar", "line", "comparison", "forecast"):
             raise ToolError("Myner Chart v1 needs template in ('bar', 'line', 'comparison', 'forecast')")
         pts = spec.get("points")
-        if not isinstance(pts, list) or not pts or not all(
-            isinstance(p, dict) and "label" in p and isinstance(p.get("value"), (int, float)) for p in pts
+        if (
+            not isinstance(pts, list)
+            or not pts
+            or not all(isinstance(p, dict) and "label" in p and isinstance(p.get("value"), (int, float)) for p in pts)
         ):
             raise ToolError("Myner Chart v1 needs a non-empty 'points' list of {'label': str, 'value': number}")
     blob = json.dumps(spec).encode()
@@ -461,6 +463,7 @@ TOOLS: dict[str, Tool] = {
     ]
 }
 CHAT_SEARCH_TOOLS = {"search_chats", "recent_chats"}
+MACHINE_TOOLS = {"shell", "edit_file"}
 
 # The product-loop tools live in platform_tools (it imports ToolContext and ToolError from here).
 from myner.core import platform_tools as _pt  # noqa: E402
@@ -548,7 +551,10 @@ def execute(ctx: ToolContext, name: str, raw_args: str) -> tuple[str, bool]:
     if tool is None:
         return json.dumps({"error": f"unknown tool {name!r}; tools: {sorted(TOOLS)}"}), True
     try:
-        args = tool.args.model_validate(parse_arguments(ctx.pseudo.unmask(raw_args)))
+        # The machine (bank.db, files, scripts) lives in masked space: shell and edit_file get the model's
+        # tokens as they are, so ids match readonly/bank.db. Other tools act for the user and get real values.
+        raw = raw_args if name in MACHINE_TOOLS else ctx.pseudo.unmask(raw_args)
+        args = tool.args.model_validate(parse_arguments(raw))
         result = tool.fn(ctx, args)
         return ctx.pseudo.mask(json.dumps(result, default=str)), False
     except ValidationError as e:

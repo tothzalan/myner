@@ -42,13 +42,13 @@ class Container:
         return MemoryDbStore(self.memory_blobs or self.blobs)
 
     @property
-    def overlay(self) -> DemoOverlay | None:
-        """The admin page's demo changes over the real bank. None when the admin page is off (cloud default)."""
-        return DemoOverlay(self.bank, self.blobs) if self.settings.admin_enabled else None
+    def overlay(self) -> DemoOverlay:
+        """The admin page's demo changes over the real bank."""
+        return DemoOverlay(self.bank, self.blobs)
 
     @property
     def broker(self) -> BankBroker:
-        return BankBroker(self.overlay or self.bank)
+        return BankBroker(self.overlay)
 
     @property
     def inbox(self) -> Inbox:

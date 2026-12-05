@@ -5,7 +5,6 @@ import Foundation
 struct APIClient: Sendable {
     var baseURL: URL
     var userId: String
-    var token: String?
 
     enum APIError: LocalizedError {
         case http(Int, String)
@@ -206,7 +205,6 @@ struct APIClient: Sendable {
         if !query.isEmpty { comps.queryItems = (comps.queryItems ?? []) + query }
         var req = URLRequest(url: comps.url!, timeoutInterval: 15)
         req.httpMethod = method
-        if let token, !token.isEmpty { req.setValue(token, forHTTPHeaderField: "X-Myner-Token") }
         if let body {
             req.httpBody = body
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")

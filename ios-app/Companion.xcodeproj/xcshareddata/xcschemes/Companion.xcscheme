@@ -98,11 +98,6 @@
             isEnabled = "YES">
          </EnvironmentVariable>
          <EnvironmentVariable
-            key = "MYNER_TOKEN"
-            value = ""
-            isEnabled = "YES">
-         </EnvironmentVariable>
-         <EnvironmentVariable
             key = "MYNER_USER"
             value = "alice"
             isEnabled = "YES">

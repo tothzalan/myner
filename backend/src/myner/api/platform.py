@@ -326,7 +326,13 @@ def callback(user_id: str, body: CallbackIn, c: Container = Depends(container)) 
 
 @router.delete("/users/{user_id}/sources/{sid}", status_code=204)
 def delete_source(user_id: str, sid: str, c: Container = Depends(container)) -> Response:
-    SourceStore(c.state).delete(user_id, sid)
+    """Disconnect. With the last real bank gone, its session is dropped and a sync forgets the bank data."""
+    store = SourceStore(c.state)
+    store.delete(user_id, sid)
+    eb = bank_connect.enable_banking(c)
+    if eb is not None and not store.list(user_id):
+        eb.forget(user_id)
+        enqueue_sync(c, user_id)
     return Response(status_code=204)
 
 

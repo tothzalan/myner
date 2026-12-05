@@ -158,3 +158,33 @@ def test_without_enable_banking_the_mock_bank_stays(client):  # noqa: F811
     assert banks[0]["id"] == "ing"
     start = client.post("/users/alice/sources/connect", json={"bank": "ing"}).json()
     assert "/mock-bank/consent" in start["auth_url"] and "redirect_url" not in start
+
+
+def test_disconnecting_the_bank_stops_reading_it_and_forgets_its_data(c, client, fake):  # noqa: F811
+    sid = client.post("/users/alice/sources/connect", json={"bank": "Revolut"}).json()["session_id"]
+    client.get(f"/enable-banking/return?state={sid}&code=one-time-code", follow_redirects=False)
+    client.post("/users/alice/sources/callback", json={"session_id": sid})
+    drain(c)
+
+    def bank_rows() -> int:
+        co = c.agent_dbs.checkout("alice")
+        try:
+            conn = co.connect()
+            n = sum(
+                conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+                for t in ("bank_transactions", "bank_balances", "bank_accounts")
+            )
+            conn.close()
+            return n
+        finally:
+            c.agent_dbs.release(co)
+
+    assert bank_rows() > 0
+    assert client.delete("/users/alice/sources/src-revolut").status_code == 204
+    assert c.blobs.get("users/alice/enable_banking/session.json") is None
+    drain(c)
+    assert bank_rows() == 0
+    # The app's refresh after disconnecting reads nothing from the bank.
+    client.post("/users/alice/bank/sync")
+    drain(c)
+    assert bank_rows() == 0
