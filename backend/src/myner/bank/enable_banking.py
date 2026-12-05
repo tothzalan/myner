@@ -171,12 +171,13 @@ class EnableBankingSource:
         bank_name: str | None = None,
         country: str | None = None,
         redirect_url: str | None = None,
+        state: str | None = None,
     ) -> str:
         auth = self.client.start_auth(
             bank_name=bank_name,
             country=country,
             redirect_url=redirect_url,
-            state=user_id,
+            state=state or user_id,
         )
         return str(auth["url"])
 
@@ -211,8 +212,29 @@ class EnableBankingSource:
             iban = str((acct.get("account_id") or {}).get("iban") or "")
             currency = str(acct.get("currency") or "EUR")
             name = str(acct.get("product") or acct.get("name") or f"Account {currency}")
-            out.append(Account(id=uid, name=name, iban=iban, currency=currency))
+            balance, as_of = self._balance(uid)
+            out.append(Account(id=uid, name=name, iban=iban, currency=currency, balance=balance, balance_date=as_of))
         return out
+
+    # Booked balances first; banks differ in which types they report.
+    BALANCE_TYPES = ("CLBD", "ITBD", "XPCD", "ITAV", "CLAV", "OTHR")
+
+    def _balance(self, account_uid: str) -> tuple[float | None, date | None]:
+        """The account's current balance, or (None, None) when the bank won't say (never fails the sync)."""
+        try:
+            rows = self.client.get_balances(account_uid).get("balances") or []
+        except httpx.HTTPError:
+            return None, None
+        rank = {t: i for i, t in enumerate(self.BALANCE_TYPES)}
+        rows = sorted(rows, key=lambda b: rank.get(str(b.get("balance_type")), len(rank)))
+        for b in rows:
+            try:
+                amount = float((b.get("balance_amount") or {}).get("amount"))
+            except (TypeError, ValueError):
+                continue
+            ref = b.get("reference_date")
+            return amount, date.fromisoformat(str(ref)[:10]) if ref else None
+        return None, None
 
     def transactions(self, user_id: str, account_id: str, since: date) -> list[Transaction]:
         session = self.load_session(user_id)

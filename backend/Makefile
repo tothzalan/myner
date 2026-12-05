@@ -16,7 +16,7 @@ help: ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
 setup: env images ## install Python deps, create .env, build the emulator + machine images
-	uv sync
+	uv sync --extra banking
 
 env: ## create backend/.env from .env.example (never overwrites)
 	@[ -f .env ] && echo ".env exists" || (cp .env.example .env && echo "created .env: add DEEPSEEK_API_KEY")
@@ -41,13 +41,13 @@ connect: ## seed, then wake each fixture user's agent with bank.connected (uses 
 	$(LOCAL) uv run python scripts/seed.py --connect
 
 api: ## run the API on http://127.0.0.1:8000 against the emulator
-	$(LOCAL) uv run uvicorn myner.api.app:app --reload --port 8000
+	$(LOCAL) uv run --extra banking uvicorn myner.api.app:app --reload --port 8000
 
 worker: ## run the wake worker against the emulator
-	$(LOCAL) uv run python -m myner.worker
+	$(LOCAL) uv run --extra banking python -m myner.worker
 
 dev: ## no Docker at all: API + in-process worker on memory adapters
-	MYNER_ENV=memory uv run uvicorn myner.api.app:app --reload --port 8000
+	MYNER_ENV=memory uv run --extra banking uvicorn myner.api.app:app --reload --port 8000
 
 test: ## unit tests (memory adapters, scripted LLM; no Docker, no keys)
 	uv run pytest

@@ -193,6 +193,8 @@ def test_enable_banking_source_syncs_into_agent_db(c):
                     ],
                 },
             )
+        if request.url.path.endswith("/balances"):
+            return httpx.Response(200, json={"balances": []})  # a bank that reports no balance
         raise AssertionError(f"unexpected request {request.url}")
 
     cfg = EnableBankingConfig(app_id="test-app-id", private_key_pem=_test_pem(), bank_name="Sandbox Bank")

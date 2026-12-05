@@ -1,0 +1,283 @@
+import Foundation
+
+// Types for the platform API (backend/src/myner/api/platform.py): watchers, proposals, glance, stories, sources,
+// settings. Decoded with `convertFromSnakeCase`. Unknown enum values fall back to a safe case so a
+// newer backend never breaks decoding.
+
+/// Decodes a string enum, falling back to `fallback` for values this build does not know.
+protocol LenientEnum: RawRepresentable, Codable, Sendable where RawValue == String {
+    static var fallback: Self { get }
+}
+
+extension LenientEnum {
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = Self(rawValue: raw) ?? Self.fallback
+    }
+}
+
+// MARK: Watchers
+
+struct WatcherRun: Codable, Hashable, Sendable {
+    let at: String
+    let result: Watcher.Result
+    let summary: String
+
+    var date: Date? { ISO8601.parse(at) }
+}
+
+struct Watcher: Codable, Hashable, Sendable, Identifiable {
+    enum State: String, LenientEnum { case preview, active, paused, broken; static let fallback = State.active }
+    enum Frequency: String, LenientEnum { case normal, less; static let fallback = Frequency.normal }
+    enum Result: String, LenientEnum { case quiet, finding, error; static let fallback = Result.quiet }
+
+    let id: String
+    let title: String
+    let promise: String
+    let script: String?
+    let schedule: String?
+    let onEvents: [String]?
+    var state: State
+    var frequency: Frequency
+    let createdAt: String?
+    let lastRunAt: String?
+    let lastResult: Result?
+    let lastSummary: String?
+    let nextRunAt: String?
+    let runs: [WatcherRun]?
+    let dashboard: String?
+
+    var lastRunDate: Date? { lastRunAt.flatMap(ISO8601.parse) }
+    var recentRuns: [WatcherRun] { runs ?? [] }
+}
+
+/// PATCH /users/{id}/watchers/{wid}: either field, or both.
+struct WatcherPatch: Codable, Equatable, Sendable {
+    var state: Watcher.State?
+    var frequency: Watcher.Frequency?
+}
+
+// MARK: Proposals
+
+enum Decision: String, Codable, Sendable, CaseIterable {
+    case approve
+    case notNow = "not_now"
+    case never
+}
+
+struct Proposal: Codable, Hashable, Sendable, Identifiable {
+    enum Kind: String, LenientEnum { case action, watcher, question; static let fallback = Kind.action }
+    enum Confidence: String, LenientEnum { case high, medium, low; static let fallback = Confidence.medium }
+    enum Urgency: String, LenientEnum {
+        case now, soon, whenever
+        static let fallback = Urgency.whenever
+        /// Lower sorts first.
+        var rank: Int { switch self { case .now: 0; case .soon: 1; case .whenever: 2 } }
+    }
+    enum Status: String, LenientEnum {
+        case open, queued, approved, dismissed, muted, expired
+        static let fallback = Status.queued
+    }
+
+    let id: String
+    let kind: Kind
+    let title: String
+    let because: String
+    let action: String
+    let effect: String
+    let evidence: [String]?
+    let amount: Double?
+    let confidence: Confidence
+    let urgency: Urgency
+    var status: Status
+    let watcherId: String?
+    let createdAt: String
+    let expiresAt: String?
+    var decidedAt: String?
+    var decision: Decision?
+
+    var receipts: [String] { evidence ?? [] }
+}
+
+/// A bank transaction behind a proposal (`GET /users/{id}/transactions?ids=`).
+struct Transaction: Codable, Hashable, Sendable, Identifiable {
+    let id: String
+    let bookingDate: String
+    let amount: Double
+    let currency: String
+    let counterparty: String?
+    let description: String?
+    let category: String?
+}
+
+// MARK: Glance
+
+struct Glance: Codable, Hashable, Sendable {
+    enum Mood: String, LenientEnum { case calm, peeking, glad, sleeping; static let fallback = Mood.calm }
+
+    let safeToSpend: Double?
+    let low: Double?
+    let high: Double?
+    let currency: String
+    let payday: String?
+    let daysToPayday: Int?
+    let computedAt: String?
+    let mood: Mood
+    let headline: String
+    let openProposals: Int
+    let topProposal: Proposal?
+    let paused: Bool
+}
+
+// MARK: Stories
+
+struct StoryLine: Codable, Hashable, Sendable {
+    let label: String
+    let value: String
+}
+
+struct StoryCard: Codable, Hashable, Sendable {
+    let headline: String
+    let number: String?
+    let caption: String?
+    let lines: [StoryLine]?
+    let evidence: [String]?
+}
+
+struct Story: Codable, Hashable, Sendable, Identifiable {
+    enum Kind: String, LenientEnum {
+        case firstLook = "first_look", recap
+        static let fallback = Kind.recap
+    }
+
+    let id: String
+    let kind: Kind
+    let title: String
+    let createdAt: String
+    let cards: [StoryCard]
+    let proposalId: String?
+    /// First look only: facts Otis will build on, shown so the user can correct one.
+    var noticed: [StoryLine]? = nil
+    var seen: Bool
+}
+
+// MARK: Sources and banks
+
+struct Bank: Codable, Hashable, Sendable, Identifiable {
+    let id: String
+    let name: String
+    let short: String
+    let color: String
+    let popular: Bool
+
+    /// "#F26A1B" → 0xF26A1B; nil for anything else.
+    var hex: UInt32? {
+        let s = color.hasPrefix("#") ? String(color.dropFirst()) : color
+        guard s.count == 6 else { return nil }
+        return UInt32(s, radix: 16)
+    }
+}
+
+struct SourceAccount: Codable, Hashable, Sendable, Identifiable {
+    let id: String
+    let name: String
+    let ibanLast4: String?
+}
+
+struct Source: Codable, Hashable, Sendable, Identifiable {
+    enum Status: String, LenientEnum { case active, reconfirm, expired; static let fallback = Status.active }
+
+    let id: String
+    let kind: String
+    let bank: String
+    let name: String
+    let accounts: [SourceAccount]
+    let status: Status
+    let validUntil: String?
+    let connectedAt: String?
+    let lastSyncedAt: String?
+}
+
+struct ConnectStart: Codable, Hashable, Sendable {
+    let sessionId: String
+    let authUrl: String
+    /// Real banks (Enable Banking): the redirect URL the provider sends the user to when the bank is
+    /// done. Nothing serves it locally, so the app catches it and opens `returnUrl` with its query.
+    var redirectUrl: String?
+    var returnUrl: String?
+
+    /// Where to send the bank's redirect, when this connect needs it caught.
+    var redirectCatch: BankRedirect? {
+        guard let r = redirectUrl.flatMap(URL.init(string:)), let back = returnUrl.flatMap(URL.init(string:)) else { return nil }
+        return BankRedirect(redirect: r, returnTo: back)
+    }
+}
+
+/// Turns the provider's redirect (e.g. https://localhost:8000/callback?code=…&state=…) into our
+/// backend's return route with the same query. Pure, so it can be tested.
+struct BankRedirect: Hashable, Sendable {
+    let redirect: URL
+    let returnTo: URL
+
+    func rewrite(_ url: URL) -> URL? {
+        guard url.scheme == redirect.scheme, url.host == redirect.host, url.port == redirect.port,
+              url.path == redirect.path,
+              var back = URLComponents(url: returnTo, resolvingAgainstBaseURL: false) else { return nil }
+        back.percentEncodedQuery = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedQuery
+        return back.url
+    }
+}
+
+// MARK: Settings
+
+struct Settings: Codable, Hashable, Sendable {
+    enum Frequency: String, LenientEnum, CaseIterable {
+        case urgent, weekly, few, daily
+        static let fallback = Frequency.weekly
+    }
+    enum Tone: String, LenientEnum, CaseIterable { case warm, direct; static let fallback = Tone.warm }
+
+    var frequency: Frequency
+    var paused: Bool
+    var lockScreenAmounts: Bool
+    var tone: Tone
+    /// IANA name the backend reads reminder times in; the app sends `TimeZone.current` at launch.
+    var timezone: String? = nil
+
+    static let defaults = Settings(frequency: .weekly, paused: false, lockScreenAmounts: false, tone: .warm)
+}
+
+/// PATCH /users/{id}/settings: only the fields that changed are sent.
+struct SettingsPatch: Codable, Equatable, Sendable {
+    var frequency: Settings.Frequency?
+    var paused: Bool?
+    var lockScreenAmounts: Bool?
+    var tone: Settings.Tone?
+    var timezone: String?
+
+    enum CodingKeys: String, CodingKey {
+        case frequency, paused, tone, timezone
+        case lockScreenAmounts = "lock_screen_amounts"
+    }
+}
+
+/// A dated note Otis set (GET /users/{id}/reminders). The phone delivers it as a local notification,
+/// so it fires on time even offline; nothing on the server wakes for it.
+struct Reminder: Codable, Hashable, Identifiable, Sendable {
+    let id: String
+    let title: String
+    let body: String
+    /// ISO 8601 with the user's UTC offset, e.g. 2026-12-17T09:00:00+01:00.
+    let fireAt: String
+    let timezone: String
+    var because: String = ""
+    var watcherId: String?
+
+    var date: Date? { ISO8601.parse(fireAt) }
+}
+
+/// Body of PUT /users/{id}/memory/topics/{path}.
+struct TopicEdit: Codable, Equatable, Sendable {
+    let description: String
+    let content: String
+}

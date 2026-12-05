@@ -228,9 +228,13 @@ def ensure_first_look(c: Container, user_id: str) -> bool:
         spent = conn.execute(
             "SELECT -sum(amount) FROM bank_transactions WHERE amount < 0 AND booking_date >= date('now', '-30 day')"
         ).fetchone()[0]
+        cur_row = conn.execute(
+            "SELECT currency FROM bank_transactions GROUP BY currency ORDER BY count(*) DESC LIMIT 1"
+        ).fetchone()
         conn.close()
     finally:
         c.agent_dbs.release(co)
+    money = _money_format(cur_row[0] if cur_row else "EUR")
     cards = []
     if payday:
         days = (payday - date.today()).days
@@ -246,20 +250,22 @@ def ensure_first_look(c: Container, user_id: str) -> bool:
         cards.append(
             StoryCard(
                 headline=f"You have {len(recurring)} regular payments.",
-                number=f"€{total:,.2f}",
+                number=money(total),
                 caption="a month, from the same payees at the same amount",
-                lines=[StoryLine(label=str(r[0])[:60], value=f"€{-r[1]:,.2f}") for r in recurring[:5]],
+                lines=[StoryLine(label=str(r[0])[:60], value=money(-r[1])) for r in recurring[:5]],
             )
         )
     if spent:
-        cards.append(StoryCard(headline="Spent in the last 30 days", number=f"€{spent:,.0f}", caption="everything"))
+        cards.append(
+            StoryCard(headline="Spent in the last 30 days", number=money(spent, whole=True), caption="everything")
+        )
     if not cards:
         cards.append(StoryCard(headline="I'm still reading your history.", caption="I'll tell you what I find."))
     noticed = []
     if payday:
         noticed.append(StoryLine(label="Payday", value=f"around the {_ordinal(payday.day)}"))
     for r in recurring[:3]:
-        noticed.append(StoryLine(label=str(r[0])[:60], value=f"€{-r[1]:,.2f} a month"))
+        noticed.append(StoryLine(label=str(r[0])[:60], value=f"{money(-r[1])} a month"))
     open_watchers = [p for p in ProposalStore(c.state).open(user_id) if p.kind == "watcher"]
     stories.add(
         user_id,
@@ -273,6 +279,18 @@ def ensure_first_look(c: Container, user_id: str) -> bool:
     )
     log.warning("first look for %s: the agent wrote no story; wrote the plain one", user_id)
     return True
+
+
+def _money_format(currency: str):
+    """€1,234.50 for euros; 12,345 HUF style for currencies without a common symbol."""
+    symbol = {"EUR": "€", "GBP": "£", "USD": "$"}.get(currency.upper())
+
+    def fmt(amount: float, whole: bool = False) -> str:
+        if symbol:
+            return f"{symbol}{amount:,.0f}" if whole else f"{symbol}{amount:,.2f}"
+        return f"{amount:,.0f} {currency.upper()}"
+
+    return fmt
 
 
 def _ordinal(n: int) -> str:

@@ -1,0 +1,160 @@
+"""Connecting a real bank through Enable Banking, end to end against a fake Enable Banking API."""
+
+from __future__ import annotations
+
+import json
+from urllib.parse import parse_qs, urlparse
+
+import httpx
+import pytest
+
+from myner.bank.enable_banking import EnableBankingClient, EnableBankingConfig, EnableBankingSource
+from myner.core import connect as bank_connect
+from tests.unit.test_platform import client  # noqa: F401  (fixture)
+from tests.unit.test_wake_and_api import drain
+
+SESSION = {
+    "session_id": "eb-session",
+    "accounts": [
+        {
+            "uid": "acc1",
+            "account_id": {"iban": "HU00 1111 2222 1234"},
+            "currency": "HUF",
+            "name": "Alice Example",
+            "product": "Current account",
+        }
+    ],
+}
+TXNS = [
+    {
+        "entry_reference": "t1",
+        "booking_date": "2026-11-10",
+        "credit_debit_indicator": "CRDT",
+        "transaction_amount": {"amount": "650000", "currency": "HUF"},
+        "debtor": {"name": "Example Employer Kft"},
+        "remittance_information": ["Monthly salary"],
+    },
+    {
+        "entry_reference": "t2",
+        "booking_date": "2026-11-12",
+        "credit_debit_indicator": "DBIT",
+        "transaction_amount": {"amount": "4990", "currency": "HUF"},
+        "creditor": {"name": "Netflix"},
+        "remittance_information": ["NETFLIX.COM"],
+    },
+]
+
+
+class FakeEnableBanking:
+    def __init__(self) -> None:
+        self.auth_bodies: list[dict] = []
+        self.codes: list[str] = []
+
+    def __call__(self, req: httpx.Request) -> httpx.Response:
+        path = req.url.path
+        if path == "/aspsps":
+            return httpx.Response(
+                200,
+                json={
+                    "aspsps": [
+                        {"name": "Revolut", "country": "HU", "psu_types": ["personal", "business"], "logo": "l"},
+                        {"name": "SumUp", "country": "HU", "psu_types": ["business"]},
+                        {"name": "Gránit Bank", "country": "HU", "psu_types": ["personal"]},
+                    ]
+                },
+            )
+        if path == "/auth":
+            self.auth_bodies.append(json.loads(req.content))
+            return httpx.Response(200, json={"url": "https://bank.example/consent?x=1"})
+        if path == "/sessions":
+            self.codes.append(json.loads(req.content)["code"])
+            return httpx.Response(200, json=SESSION)
+        if path == "/accounts/acc1/balances":
+            return httpx.Response(
+                200,
+                json={
+                    "balances": [
+                        {"balance_type": "ITAV", "balance_amount": {"amount": "1", "currency": "HUF"}},
+                        {
+                            "balance_type": "CLBD",
+                            "balance_amount": {"amount": "123456.50", "currency": "HUF"},
+                            "reference_date": "2026-12-05",
+                        },
+                    ]
+                },
+            )
+        if path == "/accounts/acc1/transactions":
+            return httpx.Response(200, json={"transactions": TXNS})
+        return httpx.Response(404, json={"error": path})
+
+
+class UnsignedClient(EnableBankingClient):
+    """No JWT signing in tests (no key, no cryptography needed)."""
+
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": "Bearer test"}
+
+
+@pytest.fixture
+def fake(c):
+    api = FakeEnableBanking()
+    cfg = EnableBankingConfig(app_id="test-app", private_key_pem="unused", country="HU")
+    http = httpx.Client(base_url="https://api.enablebanking.test", transport=httpx.MockTransport(api))
+    c.bank = EnableBankingSource(UnsignedClient(cfg, http=http), c.blobs)
+    bank_connect._catalog.clear()
+    yield api
+    bank_connect._catalog.clear()
+
+
+def test_real_bank_connects_and_syncs_into_the_agent_db(c, client, fake):  # noqa: F811
+    banks = client.get("/banks").json()
+    assert [b["name"] for b in banks] == ["Revolut", "Gránit Bank"]  # personal only, popular first
+    assert banks[0]["popular"] and banks[0]["id"] == "Revolut" and banks[1]["short"] == "GB"
+    assert client.post("/users/alice/sources/connect", json={"bank": "Nope Bank"}).status_code == 422
+
+    start = client.post("/users/alice/sources/connect", json={"bank": "Revolut"}).json()
+    sid = start["session_id"]
+    assert start["auth_url"] == "https://bank.example/consent?x=1"
+    assert start["redirect_url"] == "https://localhost:8000/callback"
+    assert start["return_url"].endswith("/enable-banking/return")
+    assert fake.auth_bodies[0]["state"] == sid and fake.auth_bodies[0]["aspsp"] == {"name": "Revolut", "country": "HU"}
+
+    # Before the bank answers, finishing is refused.
+    assert client.post("/users/alice/sources/callback", json={"session_id": sid}).status_code == 409
+
+    back = client.get(f"/enable-banking/return?state={sid}&code=one-time-code", follow_redirects=False)
+    assert back.status_code == 302 and back.headers["location"] == f"otis://connected?session={sid}"
+    assert fake.codes == ["one-time-code"]
+
+    src = client.post("/users/alice/sources/callback", json={"session_id": sid}).json()
+    assert src["id"] == "src-revolut" and src["name"] == "Revolut" and src["mock"] is False
+    assert src["accounts"] == [{"id": "acc1", "name": "Current account", "iban_last4": "1234"}]
+
+    drain(c)
+    co = c.agent_dbs.checkout("alice")
+    try:
+        conn = co.connect()
+        rows = conn.execute("SELECT amount, currency, category FROM bank_transactions ORDER BY booking_date").fetchall()
+        balance = conn.execute("SELECT amount, as_of FROM bank_balances").fetchone()
+        conn.close()
+    finally:
+        c.agent_dbs.release(co)
+    assert [(r[0], r[1]) for r in rows] == [(650000.0, "HUF"), (-4990.0, "HUF")]
+    assert rows[0][2] == "salary"
+    assert tuple(balance) == (123456.5, "2026-12-05")  # the booked balance wins over "available"
+
+
+def test_bank_refusal_and_stale_links_go_back_to_the_app(c, client, fake):  # noqa: F811
+    sid = client.post("/users/alice/sources/connect", json={"bank": "Revolut"}).json()["session_id"]
+    denied = client.get(f"/enable-banking/return?state={sid}&error=access_denied", follow_redirects=False)
+    assert parse_qs(urlparse(denied.headers["location"]).query)["error"] == ["cancelled"]
+    stale = client.get("/enable-banking/return?state=nope&code=x", follow_redirects=False)
+    assert parse_qs(urlparse(stale.headers["location"]).query)["error"] == ["expired"]
+    assert fake.codes == []
+
+
+def test_without_enable_banking_the_mock_bank_stays(client):  # noqa: F811
+    banks = client.get("/banks").json()
+    assert banks[0]["id"] == "ing"
+    start = client.post("/users/alice/sources/connect", json={"bank": "ing"}).json()
+    assert "/mock-bank/consent" in start["auth_url"] and "redirect_url" not in start
