@@ -269,7 +269,8 @@ def callback(user_id: str, body: CallbackIn, c: Container = Depends(container)) 
     bank = bank_by_id(sess["bank"]) or {"id": sess["bank"], "name": sess["bank"]}
     try:
         accounts = [
-            {"id": a.id, "name": a.name, "iban_last4": a.iban.replace(" ", "")[-4:]} for a in c.bank.accounts(user_id)
+            {"id": a.id, "name": a.name, "iban_last4": a.iban.replace(" ", "")[-4:], "currency": a.currency}
+            for a in c.bank.accounts(user_id)
         ]
     except (KeyError, httpx.HTTPError) as e:
         raise HTTPException(502, f"couldn't read the accounts: {e}") from e

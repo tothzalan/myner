@@ -46,11 +46,11 @@ private struct SourceRow: View {
                 Spacer()
                 Pill(text: statusTitle, tone: source.status == .active ? .good : .attention)
             }
-            ForEach(source.accounts) { a in
+            ForEach(source.accountLines) { line in
                 HStack {
-                    Text(a.name).font(.subheadline)
+                    Text(line.count > 1 ? "\(line.title) ×\(line.count)" : line.title).font(.subheadline)
                     Spacer()
-                    if let last4 = a.ibanLast4 { Text("··\(last4)").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.mute) }
+                    if let last4 = line.ibanLast4 { Text("··\(last4)").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.mute) }
                 }
                 .padding(.leading, 48)
             }

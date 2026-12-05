@@ -128,7 +128,7 @@ def test_real_bank_connects_and_syncs_into_the_agent_db(c, client, fake):  # noq
 
     src = client.post("/users/alice/sources/callback", json={"session_id": sid}).json()
     assert src["id"] == "src-revolut" and src["name"] == "Revolut" and src["mock"] is False
-    assert src["accounts"] == [{"id": "acc1", "name": "Current account", "iban_last4": "1234"}]
+    assert src["accounts"] == [{"id": "acc1", "name": "Current account", "iban_last4": "1234", "currency": "HUF"}]
 
     drain(c)
     co = c.agent_dbs.checkout("alice")
