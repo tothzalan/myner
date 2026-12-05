@@ -84,7 +84,10 @@ how it handles them.
   the agent can create similar tools itself.
 - **Hackathon prioritisation:** a strong demo path is
   onboarding → banking connect → agent creates a tool (e.g. salary-day nudge or
-  subscription audit) → proactive notification on iOS.
+  subscription audit) → proactive notification on iOS. Weigh choices against
+  the judging criteria in `AGENTS.md` (value, UX and AI-native execution at 20%
+  each; real-vs-fake scope and trade-offs at 15%; originality at 10%): a real
+  core loop with a concrete payoff and disclosed mocks beats extra features.
 - **README / pitch:** the repo `README.md` still has placeholder Overview,
   Features and Tech Stack sections; fill them from this brief when asked.
 
