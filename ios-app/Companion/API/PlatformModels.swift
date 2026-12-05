@@ -263,7 +263,6 @@ struct OnboardingProfile: Decodable, Equatable, Sendable {
     let ageGroup: String
     let currentSituation: String
     let spendingHabits: String
-    let biggestChallenge: [String]
     let financialGoals: [String]
     let appValues: [String]
     var completedAt: String? = nil
@@ -274,7 +273,6 @@ struct OnboardingProfileRequest: Encodable, Equatable, Sendable {
     let ageGroup: String
     let currentSituation: String
     let spendingHabits: String
-    let biggestChallenge: [String]
     let financialGoals: [String]
     let appValues: [String]
 
@@ -283,7 +281,6 @@ struct OnboardingProfileRequest: Encodable, Equatable, Sendable {
         case ageGroup = "age_group"
         case currentSituation = "current_situation"
         case spendingHabits = "spending_habits"
-        case biggestChallenge = "biggest_challenge"
         case financialGoals = "financial_goals"
         case appValues = "app_values"
     }

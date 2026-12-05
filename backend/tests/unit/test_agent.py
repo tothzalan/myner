@@ -61,7 +61,6 @@ def test_questionnaire_profile_is_in_agent_context(c):
         age_group="25-34",
         current_situation="Student",
         spending_habits="I don't really track my spending",
-        biggest_challenge=["Saving money", "Debt"],
         financial_goals=["Build an emergency fund"],
         app_values=["Help me avoid impulse purchases", "Find ways to save money", "Track subscriptions"],
     )

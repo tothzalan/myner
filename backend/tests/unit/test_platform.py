@@ -394,7 +394,6 @@ def test_onboarding_profile_is_saved_once_and_validated(c, client):
         "age_group": "25-34",
         "current_situation": "Early Career Professional",
         "spending_habits": "I try to budget but often exceed it",
-        "biggest_challenge": ["Saving money", "Debt"],
         "financial_goals": ["Build an emergency fund", "Save for a home"],
         "app_values": ["Find ways to save money", "Track subscriptions", "Investment guidance"],
     }
@@ -403,7 +402,6 @@ def test_onboarding_profile_is_saved_once_and_validated(c, client):
     saved = client.put("/users/alice/onboarding-profile", json=profile)
     assert saved.status_code == 200
     assert saved.json()["name"] == "Sam"
-    assert saved.json()["biggest_challenge"] == ["Saving money", "Debt"]
     completed_at = saved.json()["completed_at"]
     assert client.get("/users/alice/onboarding-profile").json() == saved.json()
 
@@ -412,7 +410,7 @@ def test_onboarding_profile_is_saved_once_and_validated(c, client):
 
     invalid = {**profile, "name": " \n "}
     assert client.put("/users/alice/onboarding-profile", json=invalid).status_code == 422
-    invalid = {**profile, "biggest_challenge": ["Debt", "Debt"]}
+    invalid = {**profile, "financial_goals": ["Save for a home", "Save for a home"]}
     assert client.put("/users/alice/onboarding-profile", json=invalid).status_code == 422
     invalid = {
         **profile,
@@ -472,7 +470,6 @@ def test_onboarding_profile_is_removed_by_dev_reset(client):
         "age_group": "25-34",
         "current_situation": "Student",
         "spending_habits": "I actively manage my finances",
-        "biggest_challenge": ["Saving money"],
         "financial_goals": ["Build an emergency fund"],
         "app_values": ["Find ways to save money"],
     }
@@ -500,7 +497,7 @@ def test_legacy_onboarding_profile_is_migrated(c, client):
     response = client.get("/users/alice/onboarding-profile")
     assert response.status_code == 200
     assert response.json()["name"] is None
-    assert response.json()["biggest_challenge"] == ["Saving money"]
+    assert "biggest_challenge" not in response.json()
     assert "overspending_triggers" not in response.json()
     assert "purchase_decisions" not in response.json()
 

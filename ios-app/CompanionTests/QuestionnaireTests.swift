@@ -17,20 +17,19 @@ import Testing
         let profile = draft.profile
         #expect(profile?.name == "Sam")
         #expect(profile?.ageGroup == "18-24")
-        #expect(profile?.biggestChallenge == ["Saving money"])
         #expect(profile?.financialGoals == ["Build an emergency fund"])
         #expect(profile?.appValues == ["Find ways to save money"])
     }
 
-    @Test func challengesAreMultipleChoiceAndAppValuesCapAtThree() {
+    @Test func goalsAreMultipleChoiceAndAppValuesCapAtThree() {
         var draft = QuestionnaireDraft()
         draft.name = "Sam"
-        let challenges = QuestionnaireQuestion.all[3]
-        draft.choose(challenges.options[0], question: challenges.id)
-        draft.choose(challenges.options[1], question: challenges.id)
-        #expect(draft.selected(for: challenges.id) == Array(challenges.options.prefix(2)))
+        let goals = QuestionnaireQuestion.all[3]
+        draft.choose(goals.options[0], question: goals.id)
+        draft.choose(goals.options[1], question: goals.id)
+        #expect(draft.selected(for: goals.id) == Array(goals.options.prefix(2)))
 
-        let values = QuestionnaireQuestion.all[5]
+        let values = QuestionnaireQuestion.all[4]
         draft.choose(values.options[0], question: values.id)
         draft.choose(values.options[1], question: values.id)
         draft.choose(values.options[2], question: values.id)

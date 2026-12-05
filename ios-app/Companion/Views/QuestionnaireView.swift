@@ -116,7 +116,7 @@ struct QuestionnaireView: View {
 
     private var continueLabel: String {
         if store.questionnaireSaving { return "Saving…" }
-        return questionIndex == stepCount - 1 ? "Continue to my bank" : "Continue"
+        return questionIndex == stepCount - 1 ? "Connect bank" : "Continue"
     }
 
     private var selectionHint: String {
@@ -135,7 +135,9 @@ struct QuestionnaireView: View {
             withAnimation(.snappy) { draft.choose(option, question: answerIndex) }
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                Image(systemName: question.selection == .single
+                      ? (isSelected ? "checkmark.circle.fill" : "circle")
+                      : (isSelected ? "checkmark.square.fill" : "square"))
                     .font(.title3)
                     .foregroundStyle(isSelected ? Theme.primary : Theme.mute.opacity(0.55))
                 Text(option)

@@ -26,18 +26,13 @@ struct QuestionnaireQuestion: Equatable, Sendable, Identifiable {
                 "I try to budget but often exceed it", "I track my spending occasionally",
                 "I actively manage my finances",
               ], selection: .single),
-        .init(id: 3, title: "Biggest challenges", prompt: "What are your biggest financial challenges?",
-              options: [
-                "Saving money", "Overspending", "Debt", "Investing", "Growing my income",
-                "Planning for the future", "Managing subscriptions", "Staying consistent",
-              ], selection: .multiple(limit: nil)),
-        .init(id: 4, title: "Financial goals", prompt: "What are your financial goals?",
+        .init(id: 3, title: "Financial goals", prompt: "What are your financial goals?",
               options: [
                 "Build an emergency fund", "Save for a home", "Save for a car", "Become debt free",
                 "Travel more", "Invest more", "Retire comfortably", "Increase my income",
                 "Stop living paycheck to paycheck",
               ], selection: .multiple(limit: nil)),
-        .init(id: 5, title: "What matters to you", prompt: "What would make this app valuable to you?",
+        .init(id: 4, title: "What matters to you", prompt: "What would make this app valuable to you?",
               options: [
                 "Find ways to save money", "Help me avoid impulse purchases", "Help me reach goals faster",
                 "Track subscriptions", "Improve my spending habits", "Investment guidance",
@@ -95,9 +90,8 @@ struct QuestionnaireDraft: Equatable, Sendable {
             ageGroup: selections[0][0],
             currentSituation: selections[1][0],
             spendingHabits: selections[2][0],
-            biggestChallenge: selections[3],
-            financialGoals: selections[4],
-            appValues: selections[5]
+            financialGoals: selections[3],
+            appValues: selections[4]
         )
     }
 }
