@@ -86,7 +86,7 @@ struct MessageBody: View {
                 }
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
+            .cardBackground(radius: Theme.Radius.inner)
         }
     }
 }

@@ -19,20 +19,19 @@ struct YouView: View {
                     NavigationLink {
                         RunsScreen()
                     } label: {
-                        row("Everything I did", detail: "Every run, including the quiet ones", icon: "list.bullet.rectangle")
+                        row("Everything I did", detail: "Every check I ran, even when I found nothing", icon: "list.bullet.rectangle")
                     }
                 }
-                Section {
-                    Label("I can read balances and payments", systemImage: "eye")
-                    Label("I can't move money or pay anyone", systemImage: "hand.raised")
-                    Label("I can't see your bank password", systemImage: "key")
-                    Label("I don't keep profiles of the people you pay", systemImage: "person.crop.circle.badge.xmark")
-                    Label("I never ask for more data unless something you kept needs it", systemImage: "tray")
-                } header: {
-                    Text("Privacy")
+                Section("Privacy") {
+                    Group {
+                        Label("I can read balances and payments", systemImage: "eye")
+                        Label("I can't move money or pay anyone", systemImage: "hand.raised")
+                        Label("I can't see your bank password", systemImage: "key")
+                        Label("I don't keep profiles of the people you pay", systemImage: "person.crop.circle.badge.xmark")
+                        Label("I only ask for more data when an automation you turned on needs it", systemImage: "tray")
+                    }
+                    .foregroundStyle(Theme.ink)
                 }
-                .font(.subheadline)
-                .foregroundStyle(Theme.ink)
             }
             .scrollContentBackground(.hidden)
             .groundBackground()
@@ -51,7 +50,7 @@ struct YouView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 30, height: 30)
-                .background(RoundedRectangle(cornerRadius: 7).fill(Theme.primary))
+                .background(RoundedRectangle(cornerRadius: Theme.Radius.tile * 0.7, style: .continuous).fill(Theme.primary))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                 Text(detail).font(.caption).foregroundStyle(Theme.mute)

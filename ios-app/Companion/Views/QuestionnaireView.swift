@@ -62,7 +62,7 @@ struct QuestionnaireView: View {
                         .autocorrectionDisabled()
                         .font(.body)
                         .padding(14)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+                        .cardBackground(radius: Theme.Radius.inner)
                 } else {
                     VStack(spacing: 10) {
                         ForEach(question.options, id: \.self) { option in

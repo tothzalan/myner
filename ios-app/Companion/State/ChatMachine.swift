@@ -103,6 +103,9 @@ struct ChatMachine: Equatable, Sendable {
             }
 
         case .activityPolled(let items, let now):
+            // While Otis is busy with another wake, a message waits in line: give it longer before failing.
+            let busy = items.contains { $0.phase.isActive }
+            let patience = busy ? Self.pickupTimeout * 4 : Self.pickupTimeout
             for i in outgoing.indices {
                 guard case .awaitingReply(let mid, let since) = outgoing[i].phase else { continue }
                 if let run = items.first(where: { $0.messageId == mid }) {
@@ -110,7 +113,7 @@ struct ChatMachine: Equatable, Sendable {
                     if run.phase == .failed {
                         outgoing[i].phase = .failed(run.detail.isEmpty ? "Otis couldn't finish that." : run.detail)
                     }
-                } else if now.timeIntervalSince(since) > Self.pickupTimeout {
+                } else if now.timeIntervalSince(since) > patience {
                     outgoing[i].phase = .failed("Otis didn't pick that up.")
                 }
             }
@@ -131,7 +134,7 @@ struct ChatMachine: Equatable, Sendable {
         case .tick(let now):
             for i in outgoing.indices {
                 if case .awaitingReply(_, let since) = outgoing[i].phase, now.timeIntervalSince(since) > Self.replyTimeout {
-                    outgoing[i].phase = .failed("Otis didn't get back to you.")
+                    outgoing[i].phase = .failed("I couldn't answer that one. Try again?")
                 }
             }
 
@@ -149,6 +152,6 @@ struct ChatMachine: Equatable, Sendable {
     }
 
     private static func friendly(_ reason: String) -> String {
-        "Couldn't reach Otis. \(reason)"
+        "I couldn't get that. \(reason)"
     }
 }

@@ -94,7 +94,7 @@ struct OtisChartView: View {
                         .foregroundStyle(Theme.mute)
                         .privacySensitive()
                 } else if let note = selected.annotation {
-                    Chip(text: note, fg: Theme.amberText, bg: Theme.peach)
+                    Pill(text: note, tone: .attention)
                 }
                 Spacer(minLength: 0)
             }

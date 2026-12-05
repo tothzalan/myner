@@ -381,7 +381,7 @@ enum InsightPeriod: String, Codable, CaseIterable, Sendable, Identifiable {
 
     var label: String {
         switch self {
-        case .cycle: "This cycle"
+        case .cycle: "Since payday"
         case .thirtyDays: "30 days"
         case .ninetyDays: "3 months"
         }

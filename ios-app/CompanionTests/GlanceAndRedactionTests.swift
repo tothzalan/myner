@@ -55,10 +55,10 @@ private func glance(safe: Double?, days: Int?, paused: Bool = false, mood: Glanc
 
     @Test func money() {
         #expect(Money.format(12.99, currency: "EUR") == "€12.99")
-        #expect(Money.format(-4.9, currency: "EUR") == "-€4.90")
+        #expect(Money.format(-4.9, currency: "EUR") == "\u{2212}€4.90")
         #expect(Money.format(2840, currency: "EUR") == "€2,840")
         #expect(Money.format(12, currency: "EUR", cents: true) == "€12.00")
-        #expect(Money.format(1000, currency: "HUF") == "1,000 HUF")
+        #expect(Money.format(1000, currency: "HUF") == "1\u{00A0}000\u{00A0}Ft")
     }
 }
 
@@ -113,7 +113,7 @@ private func glance(safe: Double?, days: Int?, paused: Bool = false, mood: Glanc
     @Test func statusSaysWhenItLookedAndWhoBuiltIt() {
         let now = ISO8601.parse("2026-12-07T08:00:30+00:00")!
         let on = watcher(state: "active", lastRun: "2026-12-07T08:00:00+00:00", nextRun: "2026-12-14T08:00:00+00:00")
-        #expect(WatcherCopy.statusLine(on, now: now) == "Last run just now · Next Mon 14 Dec")
+        #expect(WatcherCopy.statusLine(on, now: now) == "Checked just now · Next Mon 14 Dec")
         #expect(WatcherCopy.statusLine(watcher(state: "preview"), now: now) == "Turn it on and it runs by itself.")
         #expect(WatcherCopy.nextRun(watcher(state: "paused", nextRun: "2026-12-14T08:00:00+00:00"), now: now) == nil)
         #expect(WatcherCopy.statusLine(watcher(state: "broken"), now: now).hasPrefix("I'm fixing this one"))

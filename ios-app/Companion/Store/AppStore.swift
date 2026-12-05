@@ -34,6 +34,9 @@ final class AppStore {
     private(set) var sources: LoadState<[Source]> = .idle
     private(set) var questionnaireSaving = false
     private(set) var questionnaireError: String?
+    /// "Look around with sample data first" is loading, or why it failed.
+    private(set) var seedingSample = false
+    private(set) var sampleError: String?
     private(set) var onboardingProfile: OnboardingProfile?
     private(set) var reconnectingSources: Set<String> = []
     private(set) var sourceReconnectErrors: [String: String] = [:]
@@ -148,10 +151,23 @@ final class AppStore {
     }
 
     /// "Look around with sample data first": seed the backend with disclosed mock data (no bank
-    /// connection needed), then go to Home. Seeding is best-effort — without it Home still shows
-    /// its empty states rather than blocking.
+    /// connection needed), then end on the same payoff as a real bank, the first-look story. A failure
+    /// stays on the welcome screen with a reason instead of landing on an empty Home.
     func lookAround() async {
-        try? await api.devSampleData()
+        guard !seedingSample else { return }
+        seedingSample = true
+        sampleError = nil
+        defer { seedingSample = false }
+        do {
+            try await api.devSampleData()
+        } catch {
+            sampleError = "I couldn't load the sample data. \(error.localizedDescription)"
+            return
+        }
+        if let story = try? await api.latestStory(.firstLook), onboarding.send(.sampleStoryArrived(story)) {
+            if let pid = story.proposalId { onboarding.send(.proposalLoaded(await proposal(pid))) }
+            return
+        }
         finishOnboarding(skipped: true)
     }
 
@@ -327,6 +343,9 @@ final class AppStore {
     }
 
     func dismissToast() { decisions.send(.dismissToast) }
+
+    /// The server can't be reached: Home shows one card for it instead of one per section.
+    var isOffline: Bool { if case .offline = connection { true } else { false } }
 
     /// The proposal behind a story or a notification: open ones are at hand, others are looked up.
     func proposal(_ id: String) async -> Proposal? {

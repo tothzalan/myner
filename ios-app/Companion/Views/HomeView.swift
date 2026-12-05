@@ -25,9 +25,7 @@ struct HomeView: View {
                     ActivitySlot()
                     NeedsYouSection(open: { detail = $0 })
                     if case .offline(let reason) = store.connection {
-                        RetryNote(text: "I can't reach the server right now.", detail: reason) { await store.refresh() }
-                            .padding(16)
-                            .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
+                        Card { RetryNote(text: "I can't reach the server right now.", detail: reason) { await store.refresh() } }
                     }
                 }
                 .padding(16)
@@ -37,15 +35,28 @@ struct HomeView: View {
             .navigationTitle(greeting)
             .toolbar {
                 #if DEBUG
-                ToolbarItem(placement: .topBarLeading) { DemoMenu() }
-                #endif
+                // Demo triggers hide behind a long-press on the status pill, so the first screen has no
+                // unlabeled tool in it.
+                ToolbarItem(placement: .topBarTrailing) { DemoMenu() }
+                #else
                 ToolbarItem(placement: .topBarTrailing) { ConnectionPill() }
+                #endif
             }
             .refreshable {
                 await store.refresh()
                 await store.loadRecap()
             }
-            .safeAreaInset(edge: .bottom) { AskBar { asking = AskRequest(prefill: "") } }
+            .safeAreaInset(edge: .bottom) {
+                AskBar { asking = AskRequest(prefill: "") }
+                    .background(alignment: .bottom) {
+                        LinearGradient(
+                            stops: [.init(color: Theme.ground.opacity(0), location: 0), .init(color: Theme.ground, location: 0.35)],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                        .padding(.top, -24)
+                        .ignoresSafeArea(edges: .bottom)
+                    }
+            }
             .overlay(alignment: .bottom) { ToastOverlay().padding(.bottom, 72) }
             .animation(.snappy, value: store.activity)
             .animation(.snappy, value: store.needsYou)
@@ -130,7 +141,8 @@ private struct GlanceCard: View {
                             }
                         }
                         if let runway {
-                            if let line = MoneyCopy.takeaway(runway) {
+                            if !runway.upcomingBills.isEmpty || (runway.projection.last?.balance ?? 0) < 0,
+                               let line = MoneyCopy.takeaway(runway) {
                                 Text(line)
                                     .font(.subheadline)
                                     .foregroundStyle(Theme.ink)
@@ -155,7 +167,7 @@ private struct GlanceCard: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityHint("Opens your money charts")
             }
-        } else if let error = store.glance.error {
+        } else if let error = store.glance.error, !store.isOffline {
             Card {
                 RetryNote(text: "I couldn't fetch today's number.", detail: error) { await store.loadGlance() }
             }
@@ -163,7 +175,7 @@ private struct GlanceCard: View {
     }
 }
 
-/// "Your call": up to three cards, or a calm Otis (unless Otis's headline already says all is calm).
+/// "Needs you": up to three cards, or a calm Otis (unless Otis's headline already says all is calm).
 private struct NeedsYouSection: View {
     @Environment(AppStore.self) private var store
     let open: (Proposal) -> Void
@@ -181,7 +193,9 @@ private struct NeedsYouSection: View {
         case .idle, .loading(previous: nil):
             HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, 24)
         case .failed(let error, previous: nil):
-            Card { RetryNote(text: "I couldn't fetch what needs you.", detail: error) { await store.loadProposals() } }
+            if !store.isOffline {
+                Card { RetryNote(text: "I couldn't fetch what needs you.", detail: error) { await store.loadProposals() } }
+            }
         default:
             if list.isEmpty {
                 if !store.activity.isBusy && !store.isPaused && ProposalList.showsCalmCard(headline: headline) {
@@ -197,8 +211,7 @@ private struct NeedsYouSection: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    SectionLabel(text: ProposalList.header(count: list.count))
-                        .accessibilityAddTraits(.isHeader)
+                    SectionLabel(text: ProposalList.header)
                     ForEach(list) { p in
                         ProposalCard(proposal: p) { open(p) }
                             .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
@@ -220,7 +233,7 @@ private struct RecapBanner: View {
                     .font(.title3)
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.amber))
+                    .background(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).fill(Theme.amber))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Your week").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
                     Text(story.title).font(.subheadline).foregroundStyle(Theme.mute).lineLimit(1)
@@ -229,7 +242,7 @@ private struct RecapBanner: View {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.mute)
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Theme.sand))
+            .cardBackground(Theme.sand)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Your week, \(story.title)")
@@ -301,15 +314,14 @@ private struct DemoMenu: View {
             if store.action.isRunning {
                 ProgressView()
             } else {
-                Label("Demo", systemImage: "wand.and.stars")
+                ConnectionPill()
             }
-        }
+        } primaryAction: {}
         .disabled(store.action.isRunning)
-        .accessibilityLabel("Demo triggers")
         .confirmationDialog("Start over?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Forget everything and start over", role: .destructive) { Task { await store.startOver() } }
         } message: {
-            Text("Otis forgets this user on the local backend: memory, watchers, proposals and the bank connection.")
+            Text("Otis forgets this user on the local backend: memory, automations, cards and the bank connection.")
         }
         .alert(
             failedTitle,

@@ -13,7 +13,7 @@ import Testing
         ]
         let visible = ProposalList.visible(list)
         #expect(visible.map(\.id) == ["now", "new-soon", "old-soon"])
-        #expect(ProposalList.header(count: visible.count) == "Your call")
+        #expect(ProposalList.header == "Needs you")
     }
 
     @Test func hiddenOnesMakeRoomButNeverQueuedOnes() {
@@ -215,6 +215,7 @@ import Testing
         #expect("I found four subscriptions".lowercasedFirst == "I found four subscriptions")
         #expect("ING charged a fee".lowercasedFirst == "ING charged a fee")
         #expect("Netflix went up".lowercasedFirst == "Netflix went up")
+        #expect("A few charges".lowercasedFirst == "a few charges")
         #expect("".lowercasedFirst == "")
     }
 }
@@ -228,7 +229,7 @@ import Testing
 
     @Test func theMoneyLineUsesTheCardsOwnCurrency() {
         let huf = Fixtures.proposal("a", extra: #""amount": 6900, "currency": "HUF", "#)
-        #expect(CardCopy.moneyLine(huf, fallbackCurrency: "EUR") == "6,900 HUF")
+        #expect(CardCopy.moneyLine(huf, fallbackCurrency: "EUR") == "6\u{00A0}900\u{00A0}Ft")
         // Older cards without a currency take the user's main one; with neither, no line rather than a guess.
         let old = Fixtures.proposal("b", extra: #""amount": 12.5, "#)
         #expect(CardCopy.moneyLine(old, fallbackCurrency: "EUR") == "€13")

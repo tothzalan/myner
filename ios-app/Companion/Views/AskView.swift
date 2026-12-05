@@ -22,7 +22,7 @@ struct AskView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        OtisMessage(text: "Ask me anything about your money. I'll look into it and get back to you.")
+                        OtisMessage(text: "Ask me anything about your money. I'll answer from your own payments.")
                         ForEach(store.chat.history) { line in
                             Group {
                                 if line.fromUser {
@@ -46,6 +46,7 @@ struct AskView: View {
                     .animation(.snappy, value: store.chat)
                 }
                 .defaultScrollAnchor(.bottom)
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: store.chat) {
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }

@@ -40,6 +40,14 @@ private func authorizing() -> OnboardingMachine {
         #expect(store.gate == initialGate)
     }
 
+    @Test func sampleDataGoesFromTheExplainerStraightToTheStory() {
+        var m = OnboardingMachine()
+        let ok = m.send(.sampleStoryArrived(story))
+        #expect(ok && m.step == .story(story) && m.firstLook == story)
+        let again = m.send(.sampleStoryArrived(story))
+        #expect(!again)  // only from the explainer
+    }
+
     @Test func happyPathToHome() {
         var m = OnboardingMachine()
         #expect(m.step == .explainer)
