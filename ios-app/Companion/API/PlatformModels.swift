@@ -248,6 +248,52 @@ struct Source: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+struct OnboardingProfile: Decodable, Equatable, Sendable {
+    let ageGroup: String
+    let currentSituation: String
+    let spendingHabits: String
+    let biggestChallenge: String
+    let financialGoals: [String]
+    let overspendingTriggers: [String]
+    let purchaseDecisions: String
+    let appValues: [String]
+    var completedAt: String? = nil
+
+}
+
+struct OnboardingProfileRequest: Encodable, Sendable {
+    let ageGroup: String
+    let currentSituation: String
+    let spendingHabits: String
+    let biggestChallenge: String
+    let financialGoals: [String]
+    let overspendingTriggers: [String]
+    let purchaseDecisions: String
+    let appValues: [String]
+
+    init(_ profile: OnboardingProfile) {
+        ageGroup = profile.ageGroup
+        currentSituation = profile.currentSituation
+        spendingHabits = profile.spendingHabits
+        biggestChallenge = profile.biggestChallenge
+        financialGoals = profile.financialGoals
+        overspendingTriggers = profile.overspendingTriggers
+        purchaseDecisions = profile.purchaseDecisions
+        appValues = profile.appValues
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case ageGroup = "age_group"
+        case currentSituation = "current_situation"
+        case spendingHabits = "spending_habits"
+        case biggestChallenge = "biggest_challenge"
+        case financialGoals = "financial_goals"
+        case overspendingTriggers = "overspending_triggers"
+        case purchaseDecisions = "purchase_decisions"
+        case appValues = "app_values"
+    }
+}
+
 struct ConnectStart: Codable, Hashable, Sendable {
     let sessionId: String
     let authUrl: String

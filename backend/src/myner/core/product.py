@@ -10,7 +10,7 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from myner.models import sortable_id, utcnow
 from myner.ports import StateStore
@@ -50,6 +50,119 @@ class SettingsStore:
         merged = UserSettings.model_validate({**self.get(user_id).model_dump(), **changes})
         self.state.put({"pk": _pk(user_id), "sk": "settings", **merged.model_dump()})
         return merged
+
+
+# ---------- first-run questionnaire ----------
+
+
+class OnboardingProfileIn(BaseModel):
+    age_group: Literal["18-24", "25-34", "35-44", "45-54", "55+"]
+    current_situation: Literal[
+        "Student",
+        "Early Career Professional",
+        "Mid-Career Professional",
+        "Senior Professional",
+        "Freelancer / Contractor",
+        "Business Owner",
+        "Between Jobs",
+        "Retired",
+    ]
+    spending_habits: Literal[
+        "I spend almost everything I earn",
+        "I don't really track my spending",
+        "I try to budget but often exceed it",
+        "I track my spending occasionally",
+        "I actively manage my finances",
+    ]
+    biggest_challenge: Literal[
+        "Saving money",
+        "Overspending",
+        "Debt",
+        "Investing",
+        "Growing my income",
+        "Planning for the future",
+        "Managing subscriptions",
+        "Staying consistent",
+    ]
+    financial_goals: list[
+        Literal[
+            "Build an emergency fund",
+            "Save for a home",
+            "Save for a car",
+            "Become debt free",
+            "Travel more",
+            "Invest more",
+            "Retire comfortably",
+            "Increase my income",
+            "Stop living paycheck to paycheck",
+        ]
+    ] = Field(min_length=1, max_length=9)
+    overspending_triggers: list[
+        Literal[
+            "Right after payday",
+            "Online shopping",
+            "Weekends",
+            "Traveling",
+            "Going out with friends",
+            "Sales and discounts",
+            "Stressful periods",
+            "I rarely overspend",
+        ]
+    ] = Field(min_length=1, max_length=8)
+    purchase_decisions: Literal[
+        "I buy things immediately",
+        "I think about it for a day or two",
+        "I research before buying",
+        "I compare multiple options",
+        "I rarely buy non-essential items",
+    ]
+    app_values: list[
+        Literal[
+            "Find ways to save money",
+            "Help me avoid impulse purchases",
+            "Help me reach goals faster",
+            "Track subscriptions",
+            "Improve my spending habits",
+            "Investment guidance",
+            "Future financial projections",
+            "Personalized financial coaching",
+        ]
+    ] = Field(min_length=1, max_length=2)
+
+    @field_validator("financial_goals", "overspending_triggers", "app_values")
+    @classmethod
+    def unique_options(cls, values: list[str]) -> list[str]:
+        if len(values) != len(set(values)):
+            raise ValueError("duplicate choices are not allowed")
+        return values
+
+    @model_validator(mode="after")
+    def rarely_overspends_is_exclusive(self) -> OnboardingProfileIn:
+        if "I rarely overspend" in self.overspending_triggers and len(self.overspending_triggers) > 1:
+            raise ValueError("'I rarely overspend' can't be combined with other triggers")
+        return self
+
+
+class OnboardingProfile(OnboardingProfileIn):
+    completed_at: str
+
+
+class OnboardingProfileStore:
+    def __init__(self, state: StateStore) -> None:
+        self.state = state
+
+    def get(self, user_id: str) -> OnboardingProfile | None:
+        item = self.state.get(_pk(user_id), "onboarding-profile")
+        return OnboardingProfile.model_validate(_strip(item)) if item else None
+
+    def put(self, user_id: str, profile: OnboardingProfileIn) -> OnboardingProfile:
+        existing = self.get(user_id)
+        saved = OnboardingProfile(
+            **profile.model_dump(),
+            completed_at=existing.completed_at if existing else utcnow().isoformat(),
+        )
+        self.state.put({"pk": _pk(user_id), "sk": "onboarding-profile", **saved.model_dump(mode="json")})
+        return saved
 
 
 # ---------- glance ----------

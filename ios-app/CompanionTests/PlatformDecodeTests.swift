@@ -107,6 +107,20 @@ enum Fixtures {
         #expect(t.first?.amount == -12.99 && t.first?.bookingDate == "2026-11-20")
     }
 
+    @Test func onboardingProfileDecodesBackendFieldsAndEncodesRequestKeys() throws {
+        let profile = try Fixtures.decode(OnboardingProfile.self, """
+        {"age_group":"25-34","current_situation":"Student","spending_habits":"I track my spending occasionally",
+         "biggest_challenge":"Saving money","financial_goals":["Build an emergency fund"],
+         "overspending_triggers":["Weekends"],"purchase_decisions":"I research before buying",
+         "app_values":["Track subscriptions"],"completed_at":"2026-12-05T10:00:00+00:00"}
+        """)
+        #expect(profile.ageGroup == "25-34" && profile.completedAt != nil)
+        let encoded = try JSONEncoder().encode(OnboardingProfileRequest(profile))
+        let json = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        #expect(json["age_group"] as? String == "25-34")
+        #expect(json["app_values"] as? [String] == ["Track subscriptions"])
+    }
+
     @Test func glance() throws {
         let g = try Fixtures.decode(Glance.self, """
         {

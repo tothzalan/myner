@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 
 from myner.core.memory import Memory
+from myner.core.product import OnboardingProfileIn, OnboardingProfileStore
 from myner.core.wake import WakeHandler
 from myner.models import WakeMessage
 from tests.conftest import ScriptedModel, answer, call, with_llm
@@ -52,3 +53,23 @@ def test_tools_are_chosen_per_wake(c):
     c.memory_dbs.commit(co)
     chat(c, "again")
     assert "search_chats" not in llm.tools[1] and "memory" in llm.tools[1]
+
+
+def test_questionnaire_profile_is_in_agent_context(c):
+    profile = OnboardingProfileIn(
+        age_group="25-34",
+        current_situation="Student",
+        spending_habits="I don't really track my spending",
+        biggest_challenge="Saving money",
+        financial_goals=["Build an emergency fund"],
+        overspending_triggers=["Online shopping"],
+        purchase_decisions="I research before buying",
+        app_values=["Help me avoid impulse purchases"],
+    )
+    OnboardingProfileStore(c.state).put("bob", profile)
+    llm = with_llm(c, ScriptedModel(steps=[answer("I'll keep your goal in mind.")]))
+    chat(c, "help me understand my spending")
+    prompt = next(message.content for message in llm.calls[0] if message.role == "user")
+    assert "Self-reported onboarding profile" in prompt
+    assert "Build an emergency fund" in prompt and "Help me avoid impulse purchases" in prompt
+    assert "not verified" in prompt
