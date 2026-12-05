@@ -64,7 +64,7 @@ struct OtisChartView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: compact && spec.prefersHorizontalBars ? 4 : 10) {
             header
             chartBody
             if !compact, let summary = spec.summaryLine {
@@ -130,7 +130,7 @@ struct OtisChartView: View {
 
     private var horizontalBarChart: some View {
         let rowHeight: CGFloat = compact ? 34 : 40
-        let totalHeight = max(CGFloat(spec.points.count) * rowHeight + 16, 100)
+        let totalHeight = max(CGFloat(spec.points.count) * rowHeight + 8, compact ? 76 : 88)
         let maxVal = max(spec.points.map(\.value).max() ?? 1, spec.referenceValue ?? 0, 1)
 
         return Chart {
@@ -163,6 +163,7 @@ struct OtisChartView: View {
             }
         }
         .chartXScale(domain: 0...(maxVal * 1.32))
+        .chartYScale(range: .plotDimension(padding: 4))
         .chartXAxis(.hidden)
         .chartYAxis {
             AxisMarks(position: .leading) { _ in

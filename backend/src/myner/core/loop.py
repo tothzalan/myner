@@ -254,7 +254,7 @@ def regular_payments_dashboards(c: Container, user_id: str) -> dict[str, dict[st
                 "$schema": "https://myner.app/schema/chart/v1.json",
                 "template": "bar",
                 "currency": currency,
-                "subtitle": "Recurring payments in bill categories; everyday purchases excluded",
+                "subtitle": "Recurring bills only",
                 "points": points,
             },
         }
