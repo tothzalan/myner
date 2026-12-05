@@ -18,15 +18,12 @@ struct SourcesSection: View {
                 }
                 ForEach(list) { SourceRow(source: $0) }
             }
-            HStack {
+            Button {
+                store.addSource()
+            } label: {
                 Label("Add a source", systemImage: "plus.circle.fill")
-                Spacer()
-                Text("More sources soon").font(.caption).foregroundStyle(Theme.mute)
             }
-            .foregroundStyle(Theme.mute)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityValue("Unavailable")
+            .foregroundStyle(Theme.primary)
         } header: {
             Text("Sources")
         } footer: {

@@ -28,6 +28,7 @@ from myner.core.machine import MachineTooBig, UserMachine, readonly_copy
 from myner.core.memory import Memory, Policy, migrate_legacy
 from myner.core.product import GlanceIn, GlanceStore, SettingsStore, SourceStore
 from myner.core.tools import ToolContext
+from myner.core.trace import Trace
 from myner.core.watchers import MAX_FAILS, ContractError, Watcher, WatcherStore, parse_output
 from myner.llm.pseudonymise import Pseudonymiser
 from myner.llm.router import AllProvidersDown
@@ -299,6 +300,8 @@ class WakeHandler:
             if msg.kind == "schedule" and schedule:
                 self._forget_schedule(msg.user_id, schedule)
             pending = self.c.state.query(f"user#{msg.user_id}", "sched#", newest_first=False)
+            # The admin page's run inspector: only while the admin page is on (always locally, cloud with a token).
+            trace = Trace(self.c.blobs, msg, ctx.pseudo) if s.admin_enabled else None
             try:
                 result = run_agent(
                     self.c.agent_model(),
@@ -308,6 +311,7 @@ class WakeHandler:
                     max_repeats=s.max_tool_repeats,
                     pending=pending,
                     activity=act,
+                    trace=trace,
                 )
             except AllProvidersDown as e:
                 return self._requeue(msg, str(e))

@@ -122,6 +122,15 @@ final class AppStore {
 
     func continueWithoutSources() { gate.send(.continueAnyway) }
 
+    /// You › Sources › Add a source: the onboarding bank picker again, straight on the picker.
+    /// Skipping it goes back to the tabs; connecting runs the same connect flow and first look.
+    func addSource() {
+        firstLookTask?.cancel()
+        onboarding = OnboardingMachine()
+        onboarding.send(.begin)
+        gate.send(.reset)
+    }
+
     func refresh() async {
         // The cheap read models first, so notifications can find their proposal's label.
         async let g: Void = loadGlance()

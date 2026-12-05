@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Otis · demo control room</title>
+<style>
+  :root {
+    --bg: #0f1412; --panel: #161d1a; --panel2: #1c2521; --line: #27332e; --line2: #33423b;
+    --text: #e6eee9; --dim: #93a39b; --faint: #5f6f68;
+    --otis: #7fd18b; --amber: #f2b45a; --blue: #7cb4ff; --violet: #b49cff; --teal: #5fd3c8;
+    --pink: #ff8fb8; --red: #ff7a6e; --demo: #f2b45a;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --r: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+  body.big { font-size: 16px; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line2); background: var(--panel2); border-radius: 8px;
+    padding: 6px 12px; transition: background .15s, border-color .15s; }
+  button:hover { border-color: var(--otis); }
+  button.primary { background: var(--otis); color: #0d1a10; border-color: var(--otis); font-weight: 600; }
+  button.danger { border-color: #6b3330; color: var(--red); }
+  button.ghost { background: transparent; }
+  button.small { padding: 2px 8px; font-size: 12px; border-radius: 6px; }
+  button:disabled { opacity: .45; cursor: default; }
+  input, select, textarea { background: #0c110f; border: 1px solid var(--line2); border-radius: 8px; padding: 6px 10px; }
+  textarea { width: 100%; font-family: var(--mono); font-size: 13px; resize: vertical; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--otis); }
+  code, pre, .mono { font-family: var(--mono); font-size: 12.5px; }
+  pre { margin: 0; white-space: pre-wrap; word-break: break-word; }
+  a { color: var(--blue); }
+
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #131a17, var(--bg)); position: sticky; top: 0; z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; flex-shrink: 0; }
+  #txns { overflow-x: auto; }
+  .brand .shell { width: 30px; height: 30px; border-radius: 50%; background:
+    radial-gradient(circle at 50% 50%, #9be3a5 0 22%, transparent 23%),
+    conic-gradient(from 30deg, #4f9e5b, #7fd18b, #4f9e5b, #7fd18b, #4f9e5b, #7fd18b, #4f9e5b);
+    box-shadow: 0 0 0 2px #0d1a10, 0 0 18px #7fd18b44; }
+  .brand small { color: var(--dim); font-weight: 400; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line2); color: var(--dim); white-space: nowrap; }
+  .chip.ok { color: var(--otis); border-color: #2f5a36; }
+  .chip.warn { color: var(--amber); border-color: #5c4522; }
+  .chip.bad { color: var(--red); border-color: #6b3330; }
+  .spacer { flex: 1; }
+  .userbox { display: flex; gap: 6px; align-items: center; }
+  .userbox input { width: 110px; }
+
+  main { display: grid; grid-template-columns: minmax(340px, 34%) 1fr; height: calc(100% - 53px); }
+  .col { overflow: auto; }
+  #feedCol { border-right: 1px solid var(--line); padding: 14px; }
+  #mainCol { display: flex; flex-direction: column; min-width: 0; }
+  .colhead { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .colhead h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--dim); margin: 0; }
+  .live { width: 8px; height: 8px; border-radius: 50%; background: var(--otis); box-shadow: 0 0 0 0 #7fd18b88; animation: pulse 2s infinite; }
+  .live.off { background: var(--red); animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 #7fd18b88; } 70% { box-shadow: 0 0 0 8px #7fd18b00; } 100% { box-shadow: 0 0 0 0 #7fd18b00; } }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin-bottom: 8px; }
+  .wake { cursor: pointer; transition: border-color .15s, transform .15s; }
+  .wake:hover { border-color: var(--line2); }
+  .wake.sel { border-color: var(--otis); box-shadow: 0 0 0 1px var(--otis) inset; }
+  .wake.fresh { animation: fresh 1.2s ease-out; }
+  @keyframes fresh { from { background: #24352b; } to { background: var(--panel); } }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .kind { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; padding: 1px 7px; border-radius: 5px;
+    background: #ffffff10; }
+  .k-chat { color: var(--blue); } .k-event { color: var(--amber); } .k-schedule { color: var(--violet); }
+  .k-bank_sync { color: var(--teal); } .k-watch { color: var(--otis); } .k-recap { color: var(--pink); }
+  .k-finding { color: var(--amber); } .k-decision { color: var(--violet); } .k-phone { color: var(--pink); }
+  .reason { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .when { color: var(--faint); font-size: 12px; margin-left: auto; white-space: nowrap; }
+  .phase { font-size: 12px; color: var(--dim); }
+  .phase.working, .phase.thinking, .phase.starting { color: var(--otis); }
+  .phase.failed { color: var(--red); } .phase.waiting { color: var(--amber); }
+  .steps { margin: 6px 0 0; padding: 0; list-style: none; }
+  .steps li { font-size: 12.5px; color: var(--dim); padding: 1px 0 1px 18px; position: relative; }
+  .steps li::before { content: "✓"; position: absolute; left: 2px; color: var(--otis); }
+  .steps li.running::before { content: ""; width: 9px; height: 9px; top: 6px; border: 2px solid var(--otis); border-right-color: transparent;
+    border-radius: 50%; animation: spin .8s linear infinite; }
+  .steps li.error::before { content: "✕"; color: var(--red); }
+  .steps .tool { color: var(--faint); font-family: var(--mono); font-size: 11px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .phone { border-left: 3px solid var(--pink); }
+  .phone .title { font-weight: 600; }
+  .phone .body { color: var(--dim); font-size: 13px; margin-top: 2px; white-space: pre-wrap; }
+  .pending { font-size: 12.5px; color: var(--dim); }
+  .pending b { color: var(--violet); font-weight: 600; }
+
+  nav { display: flex; gap: 2px; padding: 8px 14px 0; border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 2; }
+  nav button { border: none; background: none; border-radius: 8px 8px 0 0; padding: 8px 14px; color: var(--dim); border-bottom: 2px solid transparent; }
+  nav button.on { color: var(--text); border-bottom-color: var(--otis); }
+  nav .badge { font-size: 11px; background: #ffffff14; border-radius: 99px; padding: 0 6px; margin-left: 4px; color: var(--dim); }
+  .tab { display: none; padding: 16px 18px 40px; overflow: auto; flex: 1; }
+  .tab.on { display: block; }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); margin: 18px 0 8px; }
+  h3:first-child { margin-top: 0; }
+  .muted { color: var(--dim); } .faint { color: var(--faint); }
+  .empty { color: var(--faint); padding: 24px; text-align: center; border: 1px dashed var(--line2); border-radius: var(--r); }
+
+  /* run inspector */
+  .runhead { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .runhead .title { font-size: 18px; font-weight: 700; }
+  .seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; background: transparent; padding: 5px 12px; }
+  .seg button.on { background: var(--otis); color: #0d1a10; font-weight: 600; }
+  .seg button.on.masked { background: var(--amber); }
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 8px; }
+  details > summary { cursor: pointer; padding: 8px 12px; color: var(--dim); list-style: none; user-select: none; }
+  details > summary::before { content: "▸ "; color: var(--faint); }
+  details[open] > summary::before { content: "▾ "; }
+  details > .inner { padding: 0 12px 12px; }
+  .ev { position: relative; padding-left: 22px; margin-bottom: 10px; }
+  .ev::before { content: ""; position: absolute; left: 7px; top: 0; bottom: -10px; width: 2px; background: var(--line); }
+  .ev:last-child::before { bottom: 0; }
+  .ev .dot { position: absolute; left: 2px; top: 12px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 2px solid var(--line2); }
+  .ev.model .dot { border-color: var(--blue); }
+  .ev.tool .dot { border-color: var(--otis); }
+  .ev.tool.error .dot { border-color: var(--red); }
+  .ev.tool.running .dot { border-color: var(--otis); border-right-color: transparent; animation: spin .8s linear infinite; }
+  .ev .card { margin: 0; }
+  .ev.model .card { border-color: #263449; background: #151b24; }
+  .evhead { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; font-size: 12px; color: var(--dim); }
+  .evhead .name { font-family: var(--mono); color: var(--otis); font-size: 13px; font-weight: 600; }
+  .ev.model .evhead .name { color: var(--blue); font-family: inherit; }
+  .say { white-space: pre-wrap; }
+  .arg { margin: 2px 0; }
+  .arg .k { color: var(--faint); font-family: var(--mono); font-size: 12px; }
+  .codebox { background: #0b100e; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 4px 0; max-height: 420px; overflow: auto; }
+  .codebox.clip { max-height: 190px; }
+  .tok { background: #f2b45a22; color: var(--amber); border-radius: 4px; padding: 0 3px; font-weight: 600; }
+  .final { border-color: #2f5a36 !important; background: #142019 !important; }
+  .stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--dim); }
+  .stats b { color: var(--text); font-weight: 600; }
+
+  /* bank */
+  .scen { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .scen button { text-align: left; padding: 12px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); }
+  .scen button:hover { border-color: var(--demo); }
+  .scen .t { font-weight: 700; display: block; margin-bottom: 4px; }
+  .scen .d { color: var(--dim); font-size: 12.5px; }
+  .accounts { display: flex; gap: 10px; flex-wrap: wrap; }
+  .acct { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; min-width: 200px; }
+  .acct .bal { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--faint); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); }
+  td { padding: 6px 8px; border-bottom: 1px solid #1d2622; vertical-align: top; }
+  tr.demo td { background: #f2b45a0d; }
+  tr.hidden td { opacity: .5; text-decoration: line-through; }
+  td.amt { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); white-space: nowrap; }
+  .neg { color: var(--text); } .pos { color: var(--otis); }
+  .src { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; padding: 1px 6px; border-radius: 5px; }
+  .src.real { color: var(--faint); background: #ffffff08; }
+  .src.added, .src.edited { color: var(--demo); background: #f2b45a1c; }
+  .src.hidden { color: var(--red); background: #ff7a6e18; }
+  td input { width: 100%; padding: 2px 6px; font-size: 13px; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .form { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .form input { width: 130px; }
+
+  /* memory & machine */
+  .split { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 14px; min-height: 400px; }
+  .list .item .p { word-break: break-all; }
+  .list .item { padding: 8px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+  .list .item:hover { background: var(--panel); }
+  .list .item.sel { background: var(--panel); border-color: var(--line2); }
+  .list .item .p { font-family: var(--mono); font-size: 12.5px; }
+  .list .item .s { color: var(--faint); font-size: 12px; }
+  .hist { font-size: 12.5px; border-bottom: 1px solid var(--line); padding: 6px 0; display: flex; gap: 8px; align-items: baseline; }
+  .by-agent { color: var(--otis); } .by-user { color: var(--blue); }
+
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+  .kv { font-size: 12.5px; color: var(--dim); }
+  .kv b { color: var(--text); font-weight: 500; }
+  .state { font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 1px 6px; border-radius: 5px; background: #ffffff10; }
+  .state.active, .state.approved, .state.scheduled { color: var(--otis); }
+  .state.preview, .state.open, .state.queued { color: var(--amber); }
+  .state.paused, .state.not_now, .state.expired, .state.cancelled { color: var(--faint); }
+  .state.broken, .state.never { color: var(--red); }
+
+  .controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .controls .card { margin: 0; }
+  .controls .card p { color: var(--dim); font-size: 13px; margin: 4px 0 10px; }
+  .chatline { display: flex; gap: 6px; }
+  .chatline input { flex: 1; }
+
+  #toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 20; }
+  .toast { background: var(--panel2); border: 1px solid var(--line2); border-radius: 10px; padding: 10px 14px; max-width: 420px;
+    box-shadow: 0 6px 24px #0008; animation: up .2s ease-out; }
+  .toast.err { border-color: #6b3330; color: var(--red); }
+  @keyframes up { from { transform: translateY(8px); opacity: 0; } }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="shell"></div><div>Otis <small>· demo control room</small></div></div>
+  <div class="chips" id="envChips"></div>
+  <div class="spacer"></div>
+  <label class="row muted" title="Bigger text for a projector"><input type="checkbox" id="bigText"> Big text</label>
+  <div class="userbox">
+    <span class="muted">User</span><input id="userId" spellcheck="false">
+    <input id="token" type="password" placeholder="Admin token (cloud)" title="Needed in the cloud: MYNER_ADMIN_TOKEN. Locally only if you set one." style="width:160px">
+  </div>
+</header>
+
+<main>
+  <section class="col" id="feedCol">
+    <div class="colhead"><span class="live" id="liveDot"></span><h2>Live</h2>
+      <span class="spacer"></span>
+      <label class="row muted" style="font-size:12px"><input type="checkbox" id="follow" checked> Follow newest run</label>
+    </div>
+    <div id="pending"></div>
+    <div id="feed"><div class="empty">Waiting for the backend…</div></div>
+  </section>
+
+  <section class="col" id="mainCol">
+    <nav id="tabs">
+      <button data-tab="run" class="on">Run inspector</button>
+      <button data-tab="bank">Bank data <span class="badge" id="demoBadge">0</span></button>
+      <button data-tab="memory">Memory <span class="badge" id="memBadge">0</span></button>
+      <button data-tab="machine">Otis's helpers <span class="badge" id="toolBadge">0</span></button>
+      <button data-tab="loop">Watchers &amp; cards</button>
+      <button data-tab="controls">Controls</button>
+    </nav>
+
+    <div class="tab on" id="tab-run"><div class="empty">Pick a run on the left to see everything it did: the context Otis got, each thought, every tool call and its result.</div></div>
+
+    <div class="tab" id="tab-bank">
+      <h3>One-click scenarios <span class="faint" style="text-transform:none;letter-spacing:0">· demo rows on top of the real bank, then a sync so Otis reacts</span></h3>
+      <div class="scen" id="scenarios"></div>
+      <h3>Accounts</h3>
+      <div class="accounts" id="accounts"></div>
+      <div class="toolbar">
+        <button id="syncNow">Sync now</button>
+        <button id="clearDemo" class="danger">Clear demo data</button>
+        <span class="spacer"></span>
+        <input id="txnFilter" placeholder="Filter…" style="width:200px">
+      </div>
+      <details id="addTxn"><summary>Add a demo transaction</summary><div class="inner">
+        <div class="form">
+          <input id="newAmount" type="number" step="0.01" placeholder="Amount (−out, +in)">
+          <input id="newWho" placeholder="Counterparty">
+          <input id="newDesc" placeholder="Description">
+          <input id="newCat" placeholder="Category" list="cats">
+          <input id="newDate" type="date">
+          <button class="primary" id="addBtn">Add and sync</button>
+        </div>
+        <datalist id="cats"><option>salary</option><option>subscription</option><option>groceries</option><option>takeaway</option>
+          <option>shopping</option><option>transport</option><option>utilities</option><option>rent</option><option>bank_fee</option></datalist>
+      </div></details>
+      <div id="txns"></div>
+    </div>
+
+    <div class="tab" id="tab-memory">
+      <div class="split">
+        <div>
+          <div class="list" id="topics"></div>
+          <button class="small" id="newTopic" style="margin-top:8px">+ New topic</button>
+          <h3>Recent changes</h3>
+          <div id="memHistory"></div>
+        </div>
+        <div id="topicView"><div class="empty">Pick a topic to read or edit what Otis remembers.</div></div>
+      </div>
+    </div>
+
+    <div class="tab" id="tab-machine">
+      <div class="split">
+        <div class="list" id="files"></div>
+        <div id="fileView"><div class="empty">Otis writes its own helpers (Python scripts) on its machine. Pick one to read its code.</div></div>
+      </div>
+    </div>
+
+    <div class="tab" id="tab-loop">
+      <h3>Watchers</h3><div class="grid2" id="watchers"></div>
+      <h3>Cards (proposals)</h3><div class="grid2" id="proposals"></div>
+      <h3>Reminders on the phone</h3><div class="grid2" id="reminders"></div>
+    </div>
+
+    <div class="tab" id="tab-controls">
+      <div class="controls">
+        <div class="card"><b>Chat as the user</b><p>Goes through the normal chat path: the reply shows in the app and in the live feed.</p>
+          <div class="chatline"><input id="chatMsg" placeholder="How much do I spend on takeaway?"><button class="primary" id="chatSend">Send</button></div></div>
+        <div class="card"><b>Scheduled wake-ups</b><p>Fire every wake-up Otis planned now, instead of waiting for it.</p>
+          <button id="fireAll">Fire all now</button></div>
+        <div class="card"><b>Weekly recap</b><p>Ask Otis to put together this week's recap story.</p>
+          <button id="recap">Trigger recap</button></div>
+        <div class="card"><b>Agent on / off</b><p>Paused: background wakes are skipped. Chat still answers.</p>
+          <button id="pauseBtn">…</button></div>
+        <div class="card"><b>Bank sync</b><p>Pull the bank again, with the demo overlay on top. New rows wake Otis.</p>
+          <button id="syncNow2">Sync now</button></div>
+        <div class="card"><b>Reset user</b><p>Forget everything about this user (memory, watchers, cards, Otis's machine) so onboarding starts fresh. The bank connection and demo rows stay.</p>
+          <button class="danger" id="resetBtn">Reset…</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="toasts"></div>
+
+<script>
+"use strict";
+// ---------- basics ----------
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const params = new URLSearchParams(location.search);
+const S = {
+  user: params.get("user") || localStorage.getItem("otisAdminUser") || "alice",
+  token: localStorage.getItem("otisAdminToken") || "",
+  tab: "run", mode: "real", selected: null, trace: null, seen: new Set(), firstFeed: true,
+  overview: null, bank: null, memTopic: null, file: null, files: [], editing: null,
+};
+$("#userId").value = S.user;
+$("#token").value = S.token;
+$("#bigText").checked = localStorage.getItem("otisAdminBig") === "1";
+document.body.classList.toggle("big", $("#bigText").checked);
+
+function toast(msg, err = false) {
+  const t = document.createElement("div");
+  t.className = "toast" + (err ? " err" : "");
+  t.textContent = msg;
+  $("#toasts").append(t);
+  setTimeout(() => t.remove(), err ? 7000 : 3500);
+}
+
+async function api(path, opts = {}) {
+  const headers = { ...(opts.body ? { "Content-Type": "application/json" } : {}) };
+  if (S.token) headers["X-Myner-Token"] = S.token;
+  const r = await fetch(path, { ...opts, headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (!r.ok) {
+    let detail = r.statusText;
+    try { const j = await r.json(); detail = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch {}
+    throw new Error(`${r.status}: ${detail}`);
+  }
+  return r.status === 204 ? null : r.json();
+}
+const U = (p) => `/users/${encodeURIComponent(S.user)}${p}`;
+const D = (p) => `/dev/users/${encodeURIComponent(S.user)}${p}`;
+
+async function act(label, fn) {
+  try { const r = await fn(); if (label) toast(label); return r; }
+  catch (e) { toast(e.message, true); }
+}
+
+function ago(iso) {
+  if (!iso) return "";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 5) return "just now";
+  if (s < 60) return `${Math.floor(s)}s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return new Date(iso).toLocaleDateString();
+}
+function clock(iso) { return iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : ""; }
+function dur(ms) { return ms == null ? "" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`; }
+function money(v, cur) {
+  if (v == null) return "–";
+  const n = Number(v);
+  try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur || "EUR", maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2 }).format(n); }
+  catch { return `${n.toFixed(2)} ${cur || ""}`; }
+}
+const KIND = { chat: "chat", event: "event", schedule: "schedule", bank_sync: "bank sync", watch: "watcher", recap: "recap", finding: "finding", decision: "decision" };
+
+// ---------- header ----------
+async function loadOverview() {
+  try {
+    const o = await api(D("/admin/overview"));
+    S.overview = o;
+    const chips = [
+      `<span class="chip">${esc(o.env)} backend</span>`,
+      `<span class="chip ${o.bank.includes("real") ? "ok" : "warn"}">${esc(o.bank)}</span>`,
+      o.llm.length ? o.llm.map((m) => `<span class="chip ok">${esc(m.name)} · ${esc(m.model)}</span>`).join("")
+                   : `<span class="chip bad">no LLM configured</span>`,
+      o.sources.length ? o.sources.map((s) => `<span class="chip ${s.status === "active" ? "ok" : "warn"}">${esc(s.name)} · ${esc(s.status)}</span>`).join("")
+                       : `<span class="chip warn">no bank connected</span>`,
+      o.settings.paused ? `<span class="chip bad">agent paused</span>` : "",
+      o.counts.demo_changes ? `<span class="chip warn">${o.counts.demo_changes} demo rows</span>` : "",
+    ];
+    $("#envChips").innerHTML = chips.join("");
+    $("#demoBadge").textContent = o.counts.demo_changes;
+    $("#memBadge").textContent = o.counts.memory_topics;
+    $("#toolBadge").textContent = o.counts.tools;
+    $("#pauseBtn").textContent = o.settings.paused ? "Resume the agent" : "Pause the agent";
+    $("#pauseBtn").className = o.settings.paused ? "primary" : "";
+  } catch (e) {
+    $("#envChips").innerHTML = `<span class="chip bad">${esc(e.message)}</span>`;
+  }
+}
+
+// ---------- live feed ----------
+async function loadFeed() {
+  let f;
+  try { f = await api(D("/admin/feed?limit=40")); $("#liveDot").classList.remove("off"); }
+  catch (e) { $("#liveDot").classList.add("off"); return; }
+  const items = [
+    ...f.wakes.map((w) => ({ t: w.started_at, w })),
+    ...f.inbox.map((i) => ({ t: i.created_at, i })),
+  ].sort((a, b) => (b.t || "").localeCompare(a.t || ""));
+  $("#pending").innerHTML = f.pending.length
+    ? `<div class="card pending">⏰ <b>${f.pending.length} planned wake-up${f.pending.length > 1 ? "s" : ""}</b>: ` +
+      f.pending.slice(0, 3).map((p) => `${esc(p.reason || p.name)} <span class="faint">${esc(new Date(p.at).toLocaleString())}</span>`).join(" · ") + `</div>`
+    : "";
+  if (!items.length) { $("#feed").innerHTML = `<div class="empty">Nothing yet. Connect a bank in the app, chat, or run a scenario.</div>`; return; }
+  $("#feed").innerHTML = items.map((x) => (x.w ? wakeCard(x.w) : phoneCard(x.i))).join("");
+  for (const x of items) if (x.w) S.seen.add(x.w.wake_id + x.w.phase);
+  S.firstFeed = false;
+  const newest = f.wakes.find((w) => w.has_trace);
+  if ($("#follow").checked && newest && newest.wake_id !== S.selected && isRecent(newest)) selectRun(newest.wake_id, false);
+  else if (S.selected && S.tab === "run" && S.trace && S.trace.status === "running") loadTrace();
+}
+function isRecent(w) { return ["starting", "thinking", "working"].includes(w.phase) || (Date.now() - new Date(w.updated_at).getTime()) < 15000; }
+function wakeCard(w) {
+  const fresh = !S.firstFeed && !S.seen.has(w.wake_id + w.phase) ? " fresh" : "";
+  const live = ["starting", "thinking", "working"].includes(w.phase);
+  const steps = (w.steps || []).slice(-6).map((s) => `<li class="${esc(s.status)}">${esc(s.label)} ${s.tool ? `<span class="tool">${esc(s.tool)}</span>` : ""}</li>`).join("");
+  const more = (w.steps || []).length > 6 ? `<li class="faint" style="padding-left:18px">… ${(w.steps.length - 6)} earlier steps</li>` : "";
+  const secs = w.updated_at && w.started_at ? (new Date(w.updated_at) - new Date(w.started_at)) / 1000 : 0;
+  return `<div class="card wake${w.wake_id === S.selected ? " sel" : ""}${fresh}" data-wake="${esc(w.wake_id)}" data-trace="${w.has_trace ? 1 : ""}">
+    <div class="row"><span class="kind k-${esc(w.kind)}">${esc(KIND[w.kind] || w.kind)}</span>
+      <span class="reason">${esc(w.reason)}</span><span class="when" title="${esc(w.started_at)}">${esc(ago(w.started_at))}</span></div>
+    <div class="row" style="margin-top:4px"><span class="phase ${esc(w.phase)}">${live ? "● " : ""}${esc(w.phase)}${w.detail ? ` · ${esc(w.detail)}` : ""}</span>
+      <span class="when">${secs > 0.5 ? esc(secs.toFixed(1) + " s") : ""}${w.has_trace ? " · inspect →" : ""}</span></div>
+    ${steps || more ? `<ul class="steps">${more}${steps}</ul>` : ""}
+  </div>`;
+}
+function phoneCard(i) {
+  const label = i.kind === "chat_reply" ? "reply" : (i.template || "note");
+  return `<div class="card phone"><div class="row"><span class="kind k-phone">📱 ${esc(label)}</span>
+    <span class="title reason">${esc(i.title)}</span><span class="when">${esc(ago(i.created_at))}</span></div>
+    <div class="body">${esc((i.body || "").slice(0, 280))}${(i.body || "").length > 280 ? "…" : ""}</div>
+    ${i.status !== "new" ? `<div class="faint" style="font-size:12px;margin-top:3px">${esc(i.status)}</div>` : ""}</div>`;
+}
+$("#feed").addEventListener("click", (e) => {
+  const card = e.target.closest(".wake");
+  if (!card) return;
+  if (!card.dataset.trace) { toast("Bank syncs and watcher runs don't use the LLM, so they have no trace."); return; }
+  $("#follow").checked = false;
+  selectRun(card.dataset.wake, true);
+});
+
+// ---------- run inspector ----------
+function selectRun(id, switchTab) {
+  S.selected = id;
+  $$(".wake").forEach((el) => el.classList.toggle("sel", el.dataset.wake === id));
+  if (switchTab) showTab("run");
+  loadTrace();
+}
+async function loadTrace() {
+  if (!S.selected) return;
+  try { S.trace = await api(D(`/admin/traces/${S.selected}`)); renderTrace(); }
+  catch (e) { $("#tab-run").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function pick(o) { return o ? (o[S.mode] ?? "") : ""; }
+function hl(text) {
+  const e = esc(text);
+  return S.mode === "masked" ? e.replace(/\b(ACCT|PERSON)_\d+\b/g, '<span class="tok">$&</span>') : e;
+}
+function codeBox(text, clip = true) {
+  const lines = String(text).split("\n").length;
+  return `<div class="codebox${clip && lines > 12 ? " clip" : ""}"><pre>${hl(text)}</pre></div>` +
+    (clip && lines > 12 ? `<button class="small ghost unclip">show all ${lines} lines</button>` : "");
+}
+function renderArgs(tool, raw) {
+  let a;
+  try { a = JSON.parse(raw); } catch { return codeBox(raw); }
+  if (!a || typeof a !== "object") return codeBox(raw);
+  return Object.entries(a).map(([k, v]) => {
+    const s = typeof v === "string" ? v : JSON.stringify(v, null, 2);
+    if (s.includes("\n") || s.length > 90) return `<div class="arg"><span class="k">${esc(k)}</span>${codeBox(s)}</div>`;
+    return `<div class="arg"><span class="k">${esc(k)}:</span> <code>${hl(s)}</code></div>`;
+  }).join("");
+}
+function prettyOutput(raw) {
+  try { const j = JSON.parse(raw); return JSON.stringify(j, null, 2); } catch { return raw; }
+}
+function renderTrace() {
+  const t = S.trace;
+  if (!t) return;
+  const scroll = $("#tab-run").scrollTop;
+  const open = new Set($$("#tab-run details[open]").map((d) => d.dataset.k));
+  const r = t.result || {};
+  const tools = t.events.filter((e) => e.type === "tool");
+  const head = `<div class="runhead">
+      <span class="kind k-${esc(t.kind)}">${esc(KIND[t.kind] || t.kind)}</span>
+      <span class="title">${esc(t.reason)}</span>
+      <span class="phase ${t.status === "running" ? "working" : t.status === "done" ? "" : "failed"}">${t.status === "running" ? "● running" : esc(t.status)}</span>
+      <span class="spacer"></span>
+      <span class="seg" title="What the LLM provider received vs. the same text with the user's details put back">
+        <button data-mode="real" class="${S.mode === "real" ? "on" : ""}">Real data</button>
+        <button data-mode="masked" class="masked ${S.mode === "masked" ? "on" : ""}">What DeepSeek saw</button>
+      </span>
+    </div>
+    <div class="stats" style="margin-bottom:12px">
+      <span>started <b>${esc(clock(t.started_at))}</b></span>
+      <span><b>${t.events.filter((e) => e.type === "model").length}</b> model turns</span>
+      <span><b>${tools.length}</b> tool calls${tools.some((x) => x.status === "error") ? ` (<span style="color:var(--red)">${tools.filter((x) => x.status === "error").length} failed</span>)` : ""}</span>
+      ${r.provider ? `<span>via <b>${esc(r.provider)}</b></span>` : ""}
+      ${r.usage ? `<span><b>${(r.usage.input || 0).toLocaleString()}</b> in · <b>${(r.usage.output || 0).toLocaleString()}</b> out · <b>${(r.usage.cached || 0).toLocaleString()}</b> cached tokens</span>` : ""}
+      ${r.ms ? `<span>took <b>${esc(dur(r.ms))}</b></span>` : ""}
+    </div>
+    ${S.mode === "masked" ? `<div class="card" style="border-color:#5c4522;font-size:13px">This is exactly what went to the LLM provider. IBANs and the user's name are replaced by tokens like <span class="tok">ACCT_1</span> and <span class="tok">PERSON_1</span>; Otis puts the real values back before anything reaches the user.</div>` : ""}`;
+  const ctx = `<details data-k="instr"><summary>System prompt (Otis's standing instructions)</summary><div class="inner">${codeBox(t.instructions || "", false)}</div></details>
+    <details data-k="ctx"${open.has("ctx") ? " open" : ""}><summary>What Otis was told when it woke (context)</summary><div class="inner">${codeBox(pick(t.context), false)}</div></details>`;
+  const evs = t.events.map((e, i) => {
+    if (e.type === "model") {
+      const say = pick(e.text).trim();
+      const think = e.thinking ? `<details data-k="th${i}"${open.has("th" + i) ? " open" : ""}><summary>thinking</summary><div class="inner"><pre class="say faint">${hl(pick(e.thinking))}</pre></div></details>` : "";
+      return `<div class="ev model"><span class="dot"></span><div class="card">
+        <div class="evhead"><span class="name">Otis thinks</span><span>${esc(dur(e.at_ms))}</span>${e.provider ? `<span>· ${esc(e.provider)}</span>` : ""}
+          ${e.tool_calls.length ? `<span class="spacer"></span><span>→ ${e.tool_calls.map(esc).join(", ")}</span>` : ""}</div>
+        ${think}${say ? `<div class="say">${hl(say)}</div>` : e.tool_calls.length ? "" : `<div class="faint">(no text)</div>`}</div></div>`;
+    }
+    const out = e.output ? prettyOutput(pick(e.output)) : "";
+    return `<div class="ev tool ${esc(e.status)}"><span class="dot"></span><div class="card">
+      <div class="evhead"><span class="name">${esc(e.tool)}</span><span>${esc(dur(e.at_ms))}</span>${e.ms != null ? `<span>· ran ${esc(dur(e.ms))}</span>` : ""}
+        ${e.status === "error" ? `<span style="color:var(--red)">· error</span>` : ""}${e.status === "running" ? `<span style="color:var(--otis)">· running…</span>` : ""}</div>
+      ${renderArgs(e.tool, pick(e.args))}
+      ${e.output ? `<div class="arg"><span class="k">result</span>${codeBox(out)}</div>` : ""}</div></div>`;
+  }).join("");
+  const fin = r.text ? `<div class="ev"><span class="dot" style="border-color:var(--otis);background:var(--otis)"></span><div class="card final">
+      <div class="evhead"><span class="name" style="color:var(--otis)">Finished</span><span>${esc(r.stopped || "")}</span></div>
+      <div class="say">${esc(r.text)}</div></div></div>` : "";
+  $("#tab-run").innerHTML = head + ctx + `<h3>What happened</h3>` + (evs || `<div class="empty">Waiting for the first model turn…</div>`) + fin;
+  $("#tab-run").scrollTop = scroll;
+}
+$("#tab-run").addEventListener("click", (e) => {
+  const m = e.target.closest("[data-mode]");
+  if (m) { S.mode = m.dataset.mode; renderTrace(); return; }
+  if (e.target.classList.contains("unclip")) { e.target.previousElementSibling.classList.remove("clip"); e.target.remove(); }
+});
+
+// ---------- bank ----------
+const SCEN_LABEL = { salary: "💸 Salary arrives", price_rise: "📈 Subscription price rise", hidden_fee: "🕳️ Hidden bank fee", impulse_spree: "🌙 Impulse spending spree" };
+async function loadScenarios() {
+  try {
+    const list = await api("/dev/admin/scenarios");
+    $("#scenarios").innerHTML = list.map((s) => `<button data-scen="${esc(s.name)}"><span class="t">${esc(SCEN_LABEL[s.name] || s.name)}</span><span class="d">${esc(s.description.split(": ").slice(1).join(": ") || s.description)}</span></button>`).join("");
+  } catch (e) { toast(e.message, true); }
+}
+$("#scenarios").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-scen]");
+  if (!b) return;
+  b.disabled = true;
+  const r = await act(null, () => api(D(`/admin/scenarios/${b.dataset.scen}`), { method: "POST" }));
+  b.disabled = false;
+  if (r) { toast(`${SCEN_LABEL[r.scenario] || r.scenario}: ${r.added.length} demo row${r.added.length > 1 ? "s" : ""} added, syncing…`); $("#follow").checked = true; loadBank(); loadOverview(); }
+});
+async function loadBank() {
+  try { S.bank = await api(D("/admin/bank")); renderBank(); }
+  catch (e) { $("#txns").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderBank() {
+  const b = S.bank;
+  if (!b) return;
+  $("#accounts").innerHTML = b.accounts.length ? b.accounts.map((a) => `<div class="acct"><div class="muted">${esc(a.name)}</div>
+      <div class="bal">${esc(money(a.balance, a.currency))}</div><div class="faint" style="font-size:12px">${a.as_of ? "as of " + esc(a.as_of) : ""} · ${esc(a.id.slice(0, 10))}</div></div>`).join("")
+    : `<div class="empty" style="flex:1">No accounts synced yet. Connect a bank in the app first.</div>`;
+  $("#clearDemo").textContent = `Clear demo data (${b.demo_changes})`;
+  $("#clearDemo").disabled = !b.demo_changes;
+  const q = $("#txnFilter").value.trim().toLowerCase();
+  const rows = [...b.transactions, ...b.hidden].filter((t) => !q || `${t.counterparty} ${t.description} ${t.category} ${t.amount}`.toLowerCase().includes(q));
+  if (!rows.length) { $("#txns").innerHTML = `<div class="empty">${b.total ? "No match." : "No transactions yet."}</div>`; return; }
+  $("#txns").innerHTML = `<div class="faint" style="font-size:12px;margin-bottom:6px">${b.total} transactions synced${b.transactions.length < b.total ? `, newest ${b.transactions.length} shown` : ""}. Click a row's ✎ to change it.</div>
+    <table><thead><tr><th>Date</th><th>Counterparty</th><th>Description</th><th>Category</th><th style="text-align:right">Amount</th><th>Source</th><th></th></tr></thead><tbody>
+    ${rows.map(txnRow).join("")}</tbody></table>`;
+}
+function txnRow(t) {
+  const demo = t.source !== "real";
+  if (S.editing === t.id) {
+    return `<tr class="demo" data-id="${esc(t.id)}"><td><input type="date" data-f="booking_date" value="${esc(t.booking_date)}"></td>
+      <td><input data-f="counterparty" value="${esc(t.counterparty)}"></td><td><input data-f="description" value="${esc(t.description)}"></td>
+      <td><input data-f="category" value="${esc(t.category || "")}" list="cats"></td><td><input data-f="amount" type="number" step="0.01" value="${esc(t.amount)}" style="text-align:right"></td>
+      <td colspan="2"><button class="small primary" data-a="save">Save</button> <button class="small ghost" data-a="cancel">Cancel</button></td></tr>`;
+  }
+  const label = t.waiting ? "waiting" : t.source === "added" ? "demo" : t.source === "real" ? "bank" : t.source;
+  const was = t.original && t.original.amount !== t.amount ? `<div class="faint" style="font-size:11px">was ${esc(money(t.original.amount, t.currency))}</div>` : "";
+  const actions = t.source === "hidden" ? `<button class="small" data-a="restore">Unhide</button>`
+    : `${t.waiting ? "" : `<button class="small ghost" data-a="edit" title="Edit">✎</button>`}
+       ${t.source === "edited" ? `<button class="small ghost" data-a="restore" title="Back to the bank's values">↺</button>` : ""}
+       ${t.waiting ? `<button class="small ghost" data-a="restore" title="Remove">✕</button>` : `<button class="small ghost" data-a="hide" title="${t.source === "added" ? "Remove" : "Hide from Otis"}">${t.source === "added" ? "✕" : "🙈"}</button>`}`;
+  return `<tr class="${demo ? "demo" : ""} ${t.source === "hidden" ? "hidden" : ""}" data-id="${esc(t.id)}">
+    <td class="mono" style="white-space:nowrap">${esc(t.booking_date)}</td><td>${esc(t.counterparty)}</td><td class="muted">${esc(t.description)}</td>
+    <td class="muted">${esc(t.category || "")}</td><td class="amt ${t.amount < 0 ? "neg" : "pos"}">${esc(money(t.amount, t.currency))}${was}</td>
+    <td><span class="src ${esc(t.source)}">${esc(label)}</span></td><td style="white-space:nowrap">${actions}</td></tr>`;
+}
+$("#txns").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-a]");
+  if (!btn) return;
+  const tr = btn.closest("tr");
+  const id = tr.dataset.id;
+  const a = btn.dataset.a;
+  const T = (p) => D(`/admin/bank/transactions/${encodeURIComponent(id)}${p}`);
+  if (a === "edit") { S.editing = id; renderBank(); return; }
+  if (a === "cancel") { S.editing = null; renderBank(); return; }
+  if (a === "save") {
+    const body = {};
+    $$("input[data-f]", tr).forEach((i) => { body[i.dataset.f] = i.dataset.f === "amount" ? Number(i.value) : i.value; });
+    if (await act("Saved; syncing so Otis sees it", () => api(T(""), { method: "PATCH", body }))) S.editing = null;
+  }
+  if (a === "hide") await act("Hidden from Otis", () => api(T("/hide"), { method: "POST" }));
+  if (a === "restore") await act("Back to the bank's data", () => api(T("/restore"), { method: "POST" }));
+  loadBank(); loadOverview();
+});
+$("#txnFilter").addEventListener("input", renderBank);
+$("#newDate").valueAsDate = new Date();
+$("#addBtn").addEventListener("click", async () => {
+  const body = { amount: Number($("#newAmount").value), counterparty: $("#newWho").value.trim(), description: $("#newDesc").value.trim(),
+    category: $("#newCat").value.trim() || null, booking_date: $("#newDate").value || null };
+  if (!body.counterparty || !$("#newAmount").value) { toast("Amount and counterparty, please", true); return; }
+  if (await act("Demo transaction added; syncing", () => api(D("/admin/bank/transactions"), { method: "POST", body }))) {
+    $("#newAmount").value = ""; $("#newWho").value = ""; $("#newDesc").value = ""; loadBank(); loadOverview();
+  }
+});
+const syncNow = () => act("Bank sync queued", () => api(D("/admin/sync"), { method: "POST" })).then(() => setTimeout(loadBank, 2500));
+$("#syncNow").addEventListener("click", syncNow);
+$("#syncNow2").addEventListener("click", syncNow);
+$("#clearDemo").addEventListener("click", async () => {
+  if (!confirm("Take every demo row and edit out, back to the real bank data?")) return;
+  await act("Demo data cleared", () => api(D("/admin/bank/demo"), { method: "DELETE" }));
+  loadBank(); loadOverview();
+});
+
+// ---------- memory ----------
+async function loadMemory() {
+  try {
+    const [idx, hist] = await Promise.all([api(U("/memory")), api(U("/memory/history?limit=25"))]);
+    $("#topics").innerHTML = idx.topics.length ? idx.topics.map((t) => `<div class="item${t.path === S.memTopic ? " sel" : ""}" data-path="${esc(t.path)}">
+        <div class="p">${esc(t.path.replace(/^\/memories\//, ""))}${t.sensitive ? " 🔒" : ""}</div><div class="s">${esc(t.description)}</div></div>`).join("")
+      : `<div class="empty">Otis hasn't remembered anything yet.</div>`;
+    $("#memHistory").innerHTML = hist.length ? hist.map((h) => `<div class="hist"><span class="${h.by === "user" ? "by-user" : "by-agent"}">${esc(h.by)}</span>
+        <span><b>${esc(h.command)}</b> <span class="mono">${esc((h.path || "").replace(/^\/memories\//, ""))}</span></span>
+        <span class="when">${esc(ago(h.at || h.created_at))}</span><button class="small ghost" data-undo="${esc(h.id)}" title="Undo this change">↶</button></div>`).join("")
+      : `<div class="faint">No changes yet.</div>`;
+  } catch (e) { $("#topics").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+async function openTopic(path) {
+  S.memTopic = path;
+  $$("#topics .item").forEach((el) => el.classList.toggle("sel", el.dataset.path === path));
+  if (path === null) {
+    $("#topicView").innerHTML = topicEditor({ path: "/memories/", description: "", content: "", history: [] }, true);
+    return;
+  }
+  try { $("#topicView").innerHTML = topicEditor(await api(U(`/memory/topics/${path.replace(/^\//, "")}`)), false); }
+  catch (e) { $("#topicView").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function topicEditor(t, isNew) {
+  return `<div class="card">
+    <div class="row" style="margin-bottom:8px">${isNew ? `<input id="tPath" value="${esc(t.path)}" style="flex:1" class="mono">` : `<b class="mono">${esc(t.path)}</b>`}
+      <span class="spacer"></span>${t.updated_at ? `<span class="faint" style="font-size:12px">updated ${esc(ago(t.updated_at))}</span>` : ""}</div>
+    <input id="tDesc" value="${esc(t.description)}" placeholder="One-line description" style="width:100%;margin-bottom:8px">
+    <textarea id="tContent" rows="14">${esc(t.content)}</textarea>
+    <div class="row" style="margin-top:8px"><button class="primary" id="tSave">Save as the user's edit</button>
+      ${isNew ? "" : `<button class="danger" id="tDelete">Delete topic</button>`}
+      <span class="faint" style="font-size:12px">Saved edits are marked as the user's; Otis treats them as settled.</span></div></div>`;
+}
+$("#topics").addEventListener("click", (e) => { const it = e.target.closest(".item"); if (it) openTopic(it.dataset.path); });
+$("#newTopic").addEventListener("click", () => openTopic(null));
+$("#topicView").addEventListener("click", async (e) => {
+  if (e.target.id === "tSave") {
+    const path = S.memTopic ?? $("#tPath").value.trim();
+    const body = { description: $("#tDesc").value.trim(), content: $("#tContent").value };
+    if (await act("Memory saved", () => api(U(`/memory/topics/${path.replace(/^\//, "")}`), { method: "PUT", body }))) { await loadMemory(); openTopic(path); loadOverview(); }
+  }
+  if (e.target.id === "tDelete" && confirm(`Delete ${S.memTopic}?`)) {
+    await act("Topic deleted", () => api(U(`/memory/topics/${S.memTopic.replace(/^\//, "")}`), { method: "DELETE" }));
+    S.memTopic = null; $("#topicView").innerHTML = ""; loadMemory(); loadOverview();
+  }
+});
+$("#memHistory").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-undo]");
+  if (!b) return;
+  await act("Change undone", () => api(U(`/memory/changes/${b.dataset.undo}/undo`), { method: "POST" }));
+  loadMemory(); if (S.memTopic) openTopic(S.memTopic);
+});
+
+// ---------- machine ----------
+async function loadMachine() {
+  try {
+    S.files = await api(D("/admin/machine"));
+    $("#files").innerHTML = S.files.length ? S.files.map((f) => `<div class="item${f.path === S.file ? " sel" : ""}" data-path="${esc(f.path)}">
+        <div class="p">${f.path.startsWith("tools/") ? "🛠 " : ""}${esc(f.path)}</div><div class="s">${(f.size / 1024).toFixed(1)} KB</div></div>`).join("")
+      : `<div class="empty">Otis's machine is empty. It saves helpers here the first time it looks at the bank data.</div>`;
+    if (S.file) openFile(S.file);
+  } catch (e) { $("#files").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function openFile(path) {
+  S.file = path;
+  $$("#files .item").forEach((el) => el.classList.toggle("sel", el.dataset.path === path));
+  const f = S.files.find((x) => x.path === path);
+  if (!f) return;
+  const watchers = (S.watchers || []).filter((w) => w.script === path);
+  $("#fileView").innerHTML = `<div class="card"><div class="row" style="margin-bottom:8px"><b class="mono">${esc(f.path)}</b><span class="spacer"></span>
+      ${watchers.map((w) => `<span class="chip ok">used by ${esc(w.title)}</span>`).join("")}</div>
+    ${f.text == null ? `<div class="faint">(binary file, ${f.size} bytes)</div>` : `<div class="codebox" style="max-height:none"><pre>${esc(f.text)}</pre></div>`}</div>`;
+}
+$("#files").addEventListener("click", (e) => { const it = e.target.closest(".item"); if (it) openFile(it.dataset.path); });
+
+// ---------- watchers, cards, reminders ----------
+async function loadLoop() {
+  try {
+    const [ws, ps, rs] = await Promise.all([api(U("/watchers")), api(U("/proposals")), api(U("/reminders"))]);
+    S.watchers = ws;
+    $("#watchers").innerHTML = ws.length ? ws.map((w) => `<div class="card"><div class="row"><b>${esc(w.title)}</b><span class="spacer"></span><span class="state ${esc(w.state)}">${esc(w.state)}</span></div>
+        <div class="muted" style="margin:4px 0">${esc(w.promise)}</div>
+        <div class="kv">script <b class="mono">${esc(w.script)}</b> · ${w.schedule ? `runs <b>${esc(w.schedule)}</b>` : "no schedule"}${w.on_events.length ? ` · on <b>${w.on_events.map(esc).join(", ")}</b>` : ""}</div>
+        <div class="kv">last run <b>${esc(w.last_run_at ? ago(w.last_run_at) : "never")}</b>${w.last_result ? ` · <b>${esc(w.last_result)}</b>` : ""}${w.next_run_at ? ` · next <b>${esc(new Date(w.next_run_at).toLocaleString())}</b>` : ""}</div>
+        ${w.last_summary ? `<div class="codebox"><pre>${esc(w.last_summary)}</pre></div>` : ""}
+        <div class="row" style="margin-top:8px"><button class="small" data-w="run" data-id="${esc(w.id)}">Run now</button>
+          ${w.state === "active" ? `<button class="small" data-w="pause" data-id="${esc(w.id)}">Pause</button>` : w.state === "paused" ? `<button class="small" data-w="resume" data-id="${esc(w.id)}">Resume</button>` : ""}</div></div>`).join("")
+      : `<div class="empty">No watchers yet. Otis creates them on its first look at the bank.</div>`;
+    $("#proposals").innerHTML = ps.length ? ps.map((p) => `<div class="card"><div class="row"><b>${esc(p.title)}</b><span class="spacer"></span><span class="state ${esc(p.status)}">${esc(p.status)}</span></div>
+        <div class="muted" style="margin:4px 0">${esc(p.because)}</div>
+        <div class="kv">${esc(p.kind)} · action <b>${esc(p.action)}</b> · ${esc(p.urgency)} · ${esc(p.confidence)} confidence${p.amount != null ? ` · amount <b>${esc(p.amount)}</b>` : ""}</div>
+        ${p.status === "open" ? `<div class="row" style="margin-top:8px"><button class="small primary" data-p="approve" data-id="${esc(p.id)}">${esc(p.action)}</button><button class="small" data-p="not_now" data-id="${esc(p.id)}">Not now</button></div>` : ""}</div>`).join("")
+      : `<div class="empty">No cards.</div>`;
+    $("#reminders").innerHTML = rs.length ? rs.map((r) => `<div class="card"><div class="row"><b>${esc(r.title)}</b><span class="spacer"></span><span class="faint">${esc(new Date(r.fire_at).toLocaleString())}</span></div>
+        <div class="muted">${esc(r.body)}</div>${r.because ? `<div class="kv" style="margin-top:4px">because: ${esc(r.because)}</div>` : ""}
+        <button class="small danger" style="margin-top:8px" data-r="${esc(r.id)}">Cancel</button></div>`).join("")
+      : `<div class="empty">No reminders scheduled.</div>`;
+  } catch (e) { $("#watchers").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+$("#tab-loop").addEventListener("click", async (e) => {
+  const w = e.target.closest("[data-w]"), p = e.target.closest("[data-p]"), r = e.target.closest("[data-r]");
+  if (w) {
+    if (w.dataset.w === "run") await act("Watcher run queued", () => api(`/dev/users/${encodeURIComponent(S.user)}/watchers/${w.dataset.id}/run`, { method: "POST" }));
+    else await act(w.dataset.w === "pause" ? "Paused" : "Resumed", () => api(U(`/watchers/${w.dataset.id}`), { method: "PATCH", body: { state: w.dataset.w === "pause" ? "paused" : "active" } }));
+  }
+  if (p) await act("Decision sent", () => api(U(`/proposals/${p.dataset.id}/decision`), { method: "POST", body: { decision: p.dataset.p } }));
+  if (r) await act("Reminder cancelled", () => api(U(`/reminders/${r.dataset.r}`), { method: "DELETE" }));
+  loadLoop();
+});
+
+// ---------- controls ----------
+$("#chatSend").addEventListener("click", async () => {
+  const message = $("#chatMsg").value.trim();
+  if (!message) return;
+  if (await act("Sent; watch the live feed", () => api(U("/chat"), { method: "POST", body: { message } }))) { $("#chatMsg").value = ""; $("#follow").checked = true; }
+});
+$("#chatMsg").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#chatSend").click(); });
+$("#fireAll").addEventListener("click", () => act(null, () => api(`/dev/schedules/fire?user=${encodeURIComponent(S.user)}`, { method: "POST" })).then((r) => r && toast(r.fired.length ? `Fired ${r.fired.length} wake-up(s)` : "Nothing was planned")));
+$("#recap").addEventListener("click", () => act("Recap queued", () => api(D("/recap"), { method: "POST" })));
+$("#pauseBtn").addEventListener("click", async () => {
+  const paused = !(S.overview && S.overview.settings.paused);
+  await act(paused ? "Agent paused" : "Agent resumed", () => api(U("/settings"), { method: "PATCH", body: { paused } }));
+  loadOverview();
+});
+$("#resetBtn").addEventListener("click", async () => {
+  if (prompt(`Type ${S.user} to forget everything Otis knows about them`) !== S.user) return;
+  await act("User reset", () => api(D("/reset"), { method: "POST" }));
+  S.selected = null; S.trace = null; refreshAll();
+});
+
+// ---------- tabs, settings, polling ----------
+const LOADERS = { bank: loadBank, memory: loadMemory, machine: () => loadLoop().then(loadMachine), loop: loadLoop, run: loadTrace };
+function showTab(name) {
+  S.tab = name;
+  $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+  $$(".tab").forEach((t) => t.classList.toggle("on", t.id === "tab-" + name));
+  (LOADERS[name] || (() => {}))();
+}
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (b) showTab(b.dataset.tab); });
+$("#userId").addEventListener("change", () => {
+  S.user = $("#userId").value.trim() || "alice";
+  localStorage.setItem("otisAdminUser", S.user);
+  S.selected = null; S.trace = null; S.memTopic = null; S.file = null; S.firstFeed = true;
+  $("#tab-run").innerHTML = `<div class="empty">Pick a run on the left.</div>`;
+  refreshAll();
+});
+$("#token").addEventListener("change", () => { S.token = $("#token").value; localStorage.setItem("otisAdminToken", S.token); refreshAll(); });
+$("#bigText").addEventListener("change", () => { document.body.classList.toggle("big", $("#bigText").checked); localStorage.setItem("otisAdminBig", $("#bigText").checked ? "1" : "0"); });
+
+function refreshAll() { loadOverview(); loadFeed(); showTab(S.tab); }
+function editingNow() { const a = document.activeElement; return a && ["INPUT", "TEXTAREA", "SELECT"].includes(a.tagName); }
+loadScenarios();
+refreshAll();
+setInterval(loadFeed, 1500);
+setInterval(loadOverview, 5000);
+setInterval(() => {
+  if (document.hidden || editingNow()) return;
+  if (S.tab === "bank" && !S.editing) loadBank();
+  if (S.tab === "loop") loadLoop();
+  if (S.tab === "memory") loadMemory();
+}, 6000);
+</script>
+</body>
+</html>

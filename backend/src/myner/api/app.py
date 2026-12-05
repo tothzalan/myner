@@ -14,9 +14,10 @@ from fastapi import Depends, FastAPI, HTTPException, Response
 from mangum import Mangum
 from pydantic import BaseModel, Field
 
+from myner.api import admin as admin_routes
 from myner.api import memory as memory_routes
 from myner.api import platform as platform_routes
-from myner.api.deps import container
+from myner.api.deps import admin, container
 from myner.container import Container, get_container
 from myner.core import activity
 from myner.core.inbox import Feedback, mark_active
@@ -43,12 +44,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="myner", version="0.1.0", lifespan=lifespan)
 app.include_router(memory_routes.router)
 app.include_router(platform_routes.router)
-
-
-def dev_only(c: Container = Depends(container)) -> Container:
-    if c.settings.env == "cloud":
-        raise HTTPException(404)
-    return c
+app.include_router(admin_routes.router)
 
 
 class ChatIn(BaseModel):
@@ -128,7 +124,7 @@ def bank_sync(user_id: str, c: Container = Depends(container)) -> Accepted:
     return Accepted(wake_id=enqueue_sync(c, user_id).id)
 
 
-# ---- dev and demo triggers (not served in the cloud) ----
+# ---- dev and demo triggers (in the cloud only with MYNER_ADMIN_TOKEN, see deps.admin) ----
 
 
 class SalaryIn(BaseModel):
@@ -136,18 +132,18 @@ class SalaryIn(BaseModel):
 
 
 @app.post("/dev/users/{user_id}/salary", status_code=202)
-def dev_salary(user_id: str, body: SalaryIn, c: Container = Depends(dev_only)) -> Accepted:
+def dev_salary(user_id: str, body: SalaryIn, c: Container = Depends(admin)) -> Accepted:
     inject_salary(c, user_id, body.amount)
     return Accepted(wake_id=enqueue_sync(c, user_id).id)
 
 
 @app.post("/dev/schedules/fire")
-def dev_fire(user: str | None = None, c: Container = Depends(dev_only)) -> dict:
+def dev_fire(user: str | None = None, c: Container = Depends(admin)) -> dict:
     return {"fired": fire(c, user=user)}
 
 
 @app.get("/dev/users/{user_id}/runs")
-def dev_runs(user_id: str, c: Container = Depends(dev_only)) -> list:
+def dev_runs(user_id: str, c: Container = Depends(admin)) -> list:
     co = c.agent_dbs.checkout(user_id)
     try:
         conn = co.connect()
@@ -159,7 +155,7 @@ def dev_runs(user_id: str, c: Container = Depends(dev_only)) -> list:
 
 
 @app.get("/dev/users/{user_id}/tools")
-def dev_tools(user_id: str, c: Container = Depends(dev_only)) -> list:
+def dev_tools(user_id: str, c: Container = Depends(admin)) -> list:
     """The tools the agent saved on its machine (tools/*.py in its home archive)."""
     return [{"name": n, "description": d} for n, d in saved_tools(c.blobs, user_id)]
 
