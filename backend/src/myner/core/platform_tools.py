@@ -1,0 +1,283 @@
+"""Agent tools for the product loop: watch (keep a promise), propose (ask the user once), tell_story.
+
+The agent decides what to watch, writes the script and words the proposal. These tools check what it
+wrote (a watcher script must run and follow the output contract; a proposal must carry its reason and
+real receipts) and hand it to the platform, which owns scheduling, caps and channels from then on.
+"""
+
+from __future__ import annotations
+
+import shlex
+from datetime import timedelta
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from myner.core.product import SettingsStore, Story, StoryCard, StoryStore
+from myner.core.proposals import Conflict, Proposal, ProposalStore, notify_proposal
+from myner.core.tools import ToolContext, ToolError
+from myner.core.watchers import (
+    EVENTS,
+    MAX_WATCHERS,
+    SCRIPT,
+    SLUG,
+    ContractError,
+    Watcher,
+    WatcherStore,
+    parse_output,
+)
+from myner.models import utcnow
+
+# ---------- watch ----------
+
+
+class WatchArgs(BaseModel):
+    command: Literal["create", "update", "pause", "resume", "remove", "list"]
+    id: str | None = Field(None, description="Slug, e.g. subscription-check (all commands but list)")
+    title: str | None = Field(None, description="Short name the user sees, e.g. 'Subscription check'", max_length=40)
+    promise: str | None = Field(
+        None,
+        description="One sentence in your voice saying what you'll do, e.g. 'Every Monday I compare your "
+        "subscriptions with last month and tell you if a price changes.'",
+        max_length=200,
+    )
+    script: str | None = Field(None, description="Your script on the machine, e.g. tools/subscription_audit.py")
+    schedule: Literal["daily", "weekly", "monthly"] | None = Field(None, description="How often it runs")
+    on_events: list[str] | None = Field(None, description=f"Also run on these bank events: {', '.join(EVENTS)}")
+    because: str | None = Field(
+        None, description="Why you built it, from their data, shown when you ask to keep it", max_length=240
+    )
+    dashboard: str | None = Field(None, description="Name of a chart you saved with save_dashboard, if any")
+    user_asked: bool = Field(
+        False, description="Only in chat, when the user explicitly asked for this: start it now, without a preview"
+    )
+
+
+def _dry_run(ctx: ToolContext, script: str) -> Any:
+    if not SCRIPT.match(script):
+        raise ToolError("script must be tools/<name>.py on your machine")
+    m = ctx.machine.session()
+    if m.read_file(script) is None:
+        raise ToolError(f"{script} does not exist on your machine; write it first with edit_file")
+    res = m.run(f"python {shlex.quote(script)}", timeout_s=120)
+    if res.exit_code != 0:
+        raise ToolError(f"{script} failed (exit {res.exit_code}): {res.stderr[-1500:]}")
+    try:
+        return parse_output(res.stdout)
+    except ContractError as e:
+        raise ToolError(f"{script} ran but broke the output contract: {e}. Last output: {res.stdout[-600:]}") from e
+
+
+def watch(ctx: ToolContext, a: WatchArgs) -> dict[str, Any]:
+    store = WatcherStore(ctx.state, ctx.scheduler)
+    if a.command == "list":
+        return {"watchers": [w.public() for w in store.list(ctx.user_id)]}
+    if not a.id or not SLUG.match(a.id):
+        raise ToolError("id must be a slug: lowercase letters, digits, dashes (2-48 chars)")
+    existing = store.get(ctx.user_id, a.id)
+
+    if a.command == "create":
+        if existing:
+            raise ToolError(f"watcher {a.id!r} exists; use update")
+        missing = [n for n in ("title", "promise", "script") if not getattr(a, n)]
+        if missing:
+            raise ToolError(f"create needs {', '.join(missing)}")
+        events = a.on_events or []
+        if bad := [e for e in events if e not in EVENTS]:
+            raise ToolError(f"unknown events {bad}; use any of {list(EVENTS)}")
+        if not a.schedule and not events:
+            raise ToolError("give a schedule, on_events, or both")
+        if len(store.list(ctx.user_id)) >= MAX_WATCHERS:
+            raise ToolError(f"at most {MAX_WATCHERS} watchers; remove or update one first")
+        out = _dry_run(ctx, a.script or "")
+        immediate = a.user_asked and ctx.wake.kind == "chat"
+        w = Watcher(
+            id=a.id,
+            title=ctx.pseudo.unmask(a.title or ""),
+            promise=ctx.pseudo.unmask(a.promise or ""),
+            script=a.script or "",
+            schedule=a.schedule,
+            on_events=events,
+            because=ctx.pseudo.unmask(a.because or ""),
+            dashboard=a.dashboard,
+            state="active" if immediate else "preview",
+        )
+        store.new_findings(w, out.findings)  # what it finds today is known; only new findings count later
+        store.record_run(ctx.user_id, w, "finding" if out.findings else "quiet", out.summary)
+        store.schedule(ctx.user_id, w)
+        result: dict[str, Any] = {"watcher": w.id, "state": w.state, "first_run": out.summary}
+        if not immediate:
+            try:
+                p = ProposalStore(ctx.state).add(
+                    ctx.user_id,
+                    Proposal(
+                        kind="watcher",
+                        title=w.title,
+                        because=w.because or "I built this from your bank data.",
+                        action="Keep it",
+                        effect=w.promise,
+                        confidence="high",
+                        urgency="whenever",
+                        watcher_id=w.id,
+                        wake_id=ctx.wake.id,
+                    ),
+                )
+                result["proposal"] = {"id": p.id, "status": p.status}
+                result["note"] = "It starts once the user taps Keep it."
+            except Conflict as e:
+                raise ToolError(str(e)) from e
+        return result
+
+    if existing is None:
+        raise ToolError(f"no watcher {a.id!r}; use create, or list to see them")
+    w = existing
+    if a.command == "remove":
+        store.delete(ctx.user_id, w.id)
+        return {"removed": w.id}
+    if a.command == "pause":
+        w.state = "paused"
+        store.schedule(ctx.user_id, w)
+        return {"watcher": w.id, "state": w.state}
+    if a.command == "resume":
+        if w.state == "preview":
+            raise ToolError("this watcher waits for the user's Keep it; you can't start it yourself")
+        w.state = "active"
+        store.schedule(ctx.user_id, w)
+        return {"watcher": w.id, "state": w.state, "next_run_at": w.next_run_at}
+
+    # update
+    for name in ("title", "promise", "because"):
+        if (v := getattr(a, name)) is not None:
+            setattr(w, name, ctx.pseudo.unmask(v))
+    if a.schedule is not None:
+        w.schedule = a.schedule
+    if a.on_events is not None:
+        if bad := [e for e in a.on_events if e not in EVENTS]:
+            raise ToolError(f"unknown events {bad}")
+        w.on_events = a.on_events
+    if a.dashboard is not None:
+        w.dashboard = a.dashboard or None
+    if a.script is not None or w.state == "broken":
+        w.script = a.script or w.script
+        out = _dry_run(ctx, w.script)
+        store.new_findings(w, out.findings)
+        store.record_run(ctx.user_id, w, "quiet", out.summary)
+        if w.state == "broken":
+            w.state, w.fails = "active", 0
+    store.schedule(ctx.user_id, w)
+    return {"watcher": w.id, "state": w.state, "next_run_at": w.next_run_at}
+
+
+# ---------- propose ----------
+
+
+class ProposeArgs(BaseModel):
+    kind: Literal["action", "question"] = "action"
+    title: str = Field(description="The fact, e.g. 'Storytel renews Friday'", max_length=90)
+    because: str = Field(description="Why, from their data and memory; factual, never judging", max_length=240)
+    action: str = Field(description="Label of the yes button, e.g. 'Remind me Tuesday'", max_length=40)
+    effect: str = Field(
+        description="Exactly what happens on yes, ending with what does not change, e.g. 'I'll send you the "
+        "cancel steps on Tue 22 Dec at 18:00. Nothing changes at your bank.'",
+        max_length=220,
+    )
+    evidence: list[str] = Field(default_factory=list, description="bank_transactions.id values behind the numbers")
+    amount: float | None = Field(None, description="Money at stake, if any")
+    confidence: Literal["high", "medium", "low"] = "medium"
+    urgency: Literal["now", "soon", "whenever"] = Field(
+        "soon", description="now: money leaves or falls short within 48 h; soon: this week; whenever"
+    )
+    watcher_id: str | None = None
+    dedupe_key: str = Field(description="Stable key, e.g. 'storytel-renewal-2026-12'; the same key is never re-asked")
+    expires_in_days: int = Field(14, ge=1, le=30)
+
+
+def _known_ids(ctx: ToolContext, ids: list[str]) -> set[str]:
+    if not ids:
+        return set()
+    conn = ctx.checkout.connect()
+    try:
+        marks = ",".join("?" for _ in ids)
+        return {r[0] for r in conn.execute(f"SELECT id FROM bank_transactions WHERE id IN ({marks})", ids)}
+    finally:
+        conn.close()
+
+
+def propose(ctx: ToolContext, a: ProposeArgs) -> dict[str, Any]:
+    if ctx.wake.kind == "chat":
+        raise ToolError("in chat, just ask the user; propose is for things you find in the background")
+    evidence = list(dict.fromkeys(a.evidence))[:40]
+    if a.kind == "action" and not evidence:
+        raise ToolError("an action needs evidence: the bank_transactions ids behind it")
+    unknown = sorted(set(evidence) - _known_ids(ctx, evidence))
+    if unknown:
+        raise ToolError(f"unknown transaction ids {unknown[:5]}; use bank_transactions.id from readonly/bank.db")
+    text = {k: ctx.pseudo.unmask(getattr(a, k)) for k in ("title", "because", "action", "effect")}
+    p = Proposal(
+        kind=a.kind,
+        evidence=evidence,
+        amount=a.amount,
+        confidence=a.confidence,
+        urgency=a.urgency,
+        watcher_id=a.watcher_id,
+        dedupe_key=a.dedupe_key,
+        expires_at=(utcnow() + timedelta(days=a.expires_in_days)).isoformat(),
+        wake_id=ctx.wake.id,
+        **text,
+    )
+    try:
+        p = ProposalStore(ctx.state).add(ctx.user_id, p)
+    except Conflict as e:
+        raise ToolError(str(e)) from e
+    frequency = SettingsStore(ctx.state).get(ctx.user_id).frequency
+    notified = notify_proposal(ctx.gate, ctx.user_id, p, frequency)
+    if notified:
+        ctx.notified.append(p.id)
+    return {"proposal": p.id, "status": p.status, "notified": notified}
+
+
+# ---------- tell_story ----------
+
+
+class StoryArgs(BaseModel):
+    kind: Literal["first_look", "recap"]
+    title: str = Field(description="e.g. 'First look' or 'Your week · 14 to 20 December'", max_length=60)
+    cards: list[StoryCard] = Field(
+        description="2-4 cards, one number each: {headline, number, caption, lines:[{label, value}], evidence}",
+        min_length=1,
+        max_length=5,
+    )
+    proposal_id: str | None = Field(None, description="The one decision this story ends on, if any")
+
+
+def tell_story(ctx: ToolContext, a: StoryArgs) -> dict[str, Any]:
+    cards = []
+    for c in a.cards:
+        known = _known_ids(ctx, c.evidence)
+        data = c.model_dump()
+        data["evidence"] = [e for e in c.evidence if e in known]
+        for k in ("headline", "number", "caption"):
+            if data.get(k):
+                data[k] = ctx.pseudo.unmask(data[k])
+        for line in data["lines"]:
+            line["label"] = ctx.pseudo.unmask(line["label"])
+        cards.append(StoryCard.model_validate(data))
+    if a.proposal_id and ProposalStore(ctx.state).get(ctx.user_id, a.proposal_id) is None:
+        raise ToolError(f"no proposal {a.proposal_id!r}")
+    story = StoryStore(ctx.state).add(
+        ctx.user_id, Story(kind=a.kind, title=ctx.pseudo.unmask(a.title), cards=cards, proposal_id=a.proposal_id)
+    )
+    notified = False
+    if a.kind == "recap" and SettingsStore(ctx.state).get(ctx.user_id).frequency != "urgent":
+        week = utcnow().strftime("%G-%V")
+        decision = ctx.gate.notify(
+            ctx.user_id,
+            template="summary",
+            title=story.title[:80],
+            body="Your week is ready. One look, then you're done.",
+            dedupe_key=f"recap-{week}",
+            wake_id=ctx.wake.id,
+            data={"story_id": story.id},
+        )
+        notified = decision.sent
+    return {"story": story.id, "cards": len(cards), "notified": notified}

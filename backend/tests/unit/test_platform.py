@@ -1,0 +1,357 @@
+"""The product loop: watchers run without the model, proposals are capped, read models survive outages."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from myner.api import app as api
+from myner.core import activity, loop
+from myner.core.product import GlanceIn, GlanceStore, SettingsStore
+from myner.core.proposals import Conflict, Proposal, ProposalStore
+from myner.core.watchers import ContractError, parse_output
+from myner.devclock import enqueue_sync, fire, inject_salary
+from myner.models import utcnow
+from tests.conftest import ScriptedModel, answer, call, with_llm
+from tests.unit.test_wake_and_api import drain
+
+COUNT_SCRIPT = '''"""Counts payments and forecasts a fixed safe-to-spend."""
+import json, sqlite3
+db = sqlite3.connect("readonly/bank.db")
+n = db.execute("select count(*) from bank_transactions").fetchone()[0]
+last = db.execute("select id from bank_transactions order by booking_date desc, id limit 1").fetchone()[0]
+print("working...")
+print(json.dumps({"summary": f"{n} payments, nothing odd", "findings": [{"key": f"n-{n}", "title": "new payments",
+      "txn": last}], "glance": {"safe_to_spend": 212.0, "low": 180, "high": 240}}))
+'''
+
+BROKEN_SCRIPT = '"""Always fails."""\nraise SystemExit(3)\n'
+
+
+@pytest.fixture
+def client(c):
+    api.app.dependency_overrides[api.container] = lambda: c
+    with TestClient(api.app) as cl:
+        yield cl
+    api.app.dependency_overrides.clear()
+
+
+def connect_with_watcher(c, script: str = COUNT_SCRIPT, **watch) -> ScriptedModel:
+    """First sync; the bank.connected wake writes a script and registers a watcher (in preview)."""
+    llm = with_llm(
+        c,
+        ScriptedModel(
+            steps=[
+                call("edit_file", command="create", path="tools/count.py", file_text=script),
+                call(
+                    "watch",
+                    command="create",
+                    id="count-check",
+                    title="Payment count",
+                    promise="Every week I count your payments and tell you when new ones arrive.",
+                    script="tools/count.py",
+                    schedule="weekly",
+                    on_events=["transactions.new", "salary.detected"],
+                    because="You asked me to keep an eye on things.",
+                    **watch,
+                ),
+                answer("Set up a watcher."),
+            ]
+        ),
+    )
+    enqueue_sync(c, "alice")
+    drain(c)
+    return llm
+
+
+def test_parse_output_contract():
+    out = parse_output('noise\n{"summary": "ok", "findings": [{"key": "a"}], "glance": {"safe_to_spend": 1}}')
+    assert out.summary == "ok" and out.findings == [{"key": "a"}] and out.glance == {"safe_to_spend": 1}
+    assert parse_output('{"findings": []}').summary == "Nothing new"
+    for bad in ["", "not json", "[1]", '{"findings": [{"title": "no key"}]}', '{"findings": {}}']:
+        with pytest.raises(ContractError):
+            parse_output(bad)
+
+
+def test_watcher_waits_for_keep_it_then_runs_on_schedule_without_the_model(c, client):
+    llm = connect_with_watcher(c)
+    tool_results = [m.content for m in llm.calls[-1] if m.role == "tool"]
+    assert any('"state": "preview"' in t for t in tool_results), tool_results
+
+    (w,) = client.get("/users/alice/watchers").json()
+    assert w["state"] == "preview" and w["next_run_at"] is None and w["last_result"] == "finding"
+    (p,) = client.get("/users/alice/proposals?status=open").json()
+    assert p["kind"] == "watcher" and p["watcher_id"] == "count-check" and p["action"] == "Keep it"
+    assert client.patch("/users/alice/watchers/count-check", json={"state": "active"}).status_code == 409
+
+    decided = client.post(f"/users/alice/proposals/{p['id']}/decision", json={"decision": "approve"}).json()
+    assert decided["status"] == "approved"
+    w = client.get("/users/alice/watchers/count-check").json()
+    assert w["state"] == "active" and w["next_run_at"]
+    assert client.post(f"/users/alice/proposals/{p['id']}/decision", json={"decision": "approve"}).status_code == 409
+
+    # The scheduled run: no LLM steps left, so any model call would fail the wake. Nothing new -> quiet.
+    with_llm(c, ScriptedModel(steps=[]))
+    fired = fire(c, user="alice")
+    assert any("count-check" in f for f in fired)
+    outcomes = drain(c)
+    assert [o.status for _, o in outcomes] == ["done"]
+    w = client.get("/users/alice/watchers/count-check").json()
+    assert w["last_result"] == "quiet" and w["runs"][0]["summary"].endswith("nothing odd")
+    assert w["next_run_at"] and w["next_run_at"] > utcnow().isoformat()  # the platform booked the next run
+    acts = activity.recent(c.state, "alice", 3)
+    assert acts[0]["kind"] == "watch" and acts[0]["phase"] == "done" and acts[0]["steps"][0]["label"] == "Payment count"
+
+    g = client.get("/users/alice/glance").json()
+    assert g["safe_to_spend"] == 212.0 and g["low"] == 180 and g["mood"] == "glad"
+
+
+def _first_user(msgs) -> str:
+    return next(m.content for m in msgs if m.role == "user")
+
+
+def test_new_findings_wake_the_agent_once_and_it_proposes(c, client):
+    connect_with_watcher(c)
+    (p,) = client.get("/users/alice/proposals?status=open").json()
+    client.post(f"/users/alice/proposals/{p['id']}/decision", json={"decision": "approve"})
+
+    def agent(msgs):
+        why = _first_user(msgs)
+        if "kind=finding" not in why or any(m.role == "tool" for m in msgs):
+            return answer("ok")
+        txn = why.split('"txn": "')[1].split('"')[0]
+        return call(
+            "propose",
+            title="Salary landed early",
+            because="It came five days before your usual date.",
+            action="Set aside €150",
+            effect="I'll remind you on Friday. Nothing changes at your bank.",
+            evidence=[txn],
+            amount=150,
+            confidence="high",
+            urgency="soon",
+            dedupe_key="salary-early-2026-12",
+        )
+
+    llm = with_llm(c, ScriptedModel(steps=[agent] * 10))
+    inject_salary(c, "alice", 3240)
+    enqueue_sync(c, "alice")
+    drain(c)
+    opened = client.get("/users/alice/proposals?status=open").json()
+    assert [x["title"] for x in opened] == ["Salary landed early"]
+    assert opened[0]["evidence"] and opened[0]["status"] == "open"
+    inbox = client.get("/users/alice/inbox").json()
+    assert any(i["data"].get("proposal_id") == opened[0]["id"] for i in inbox)  # high + soon -> notified
+    finding_wakes = {_first_user(m) for m in llm.calls if "kind=finding" in _first_user(m)}
+    assert len(finding_wakes) == 1
+
+    # Same data again: same finding key, so the agent is not woken.
+    before = len(llm.calls)
+    client.post("/dev/users/alice/watchers/count-check/run")
+    drain(c)
+    assert len(llm.calls) == before
+    assert loop.watchers(c).get("alice", "count-check").last_result == "quiet"
+
+
+def test_a_failing_script_is_retried_then_marked_broken_and_the_agent_asked_to_fix_it(c, client):
+    connect_with_watcher(c)
+    (p,) = client.get("/users/alice/proposals?status=open").json()
+    client.post(f"/users/alice/proposals/{p['id']}/decision", json={"decision": "approve"})
+    home = loop.watchers(c)
+    # break the script on the machine
+    from myner.core.machine import UserMachine
+
+    m = UserMachine("alice", c.machines, c.blobs, lambda: {})
+    m.session().write_file("tools/count.py", BROKEN_SCRIPT.encode())
+    m.save()
+    m.close()
+
+    llm = with_llm(c, ScriptedModel(steps=[answer("I'll fix it.")]))
+    client.post("/dev/users/alice/watchers/count-check/run")
+    drain(c)
+    assert home.get("alice", "count-check").state == "active"
+    assert home.get("alice", "count-check").last_result == "error"
+    client.post("/dev/users/alice/watchers/count-check/run")
+    drain(c)
+    w = home.get("alice", "count-check")
+    assert w.state == "broken"
+    finding_prompt = next(m.content for m in llm.calls[-1] if m.role == "user")
+    assert "broken" in finding_prompt and "exit 3" in finding_prompt
+
+
+def test_open_proposals_are_capped_at_three_and_the_queue_is_promoted():
+    from myner.adapters.memory import MemoryStateStore
+
+    store = ProposalStore(MemoryStateStore())
+
+    def make(title, urgency="soon", amount=None):
+        return Proposal(title=title, because="b", action="a", effect="e", urgency=urgency, amount=amount)
+
+    for i in range(3):
+        store.add("u", make(f"p{i}"))
+    q1 = store.add("u", make("small", "whenever", 5))
+    q2 = store.add("u", make("urgent", "now", 50))
+    assert q1.status == q2.status == "queued"
+    assert len(store.open("u")) == 3
+    first = store.open("u")[0]
+    store.decide("u", first.id, "not_now")
+    titles = [p.title for p in store.open("u")]
+    assert "urgent" in titles and "small" not in titles  # most valuable queued one is promoted
+    with pytest.raises(Conflict):
+        store.decide("u", first.id, "approve")
+    dup = make("dup")
+    dup.dedupe_key = "k"
+    store.add("u", dup)
+    again = make("dup again")
+    again.dedupe_key = "k"
+    with pytest.raises(Conflict):
+        store.add("u", again)
+    # expiry
+    late = make("late")
+    late.expires_at = (utcnow() - timedelta(minutes=1)).isoformat()
+    store._put("u", late.model_copy(update={"status": "open"}))
+    assert store.get("u", late.id) and store.list("u", "open")
+    assert store.get("u", late.id).status == "expired"
+
+
+def test_propose_needs_real_receipts_and_is_not_for_chat(c, client):
+    connect_with_watcher(c)
+    llm = with_llm(
+        c,
+        ScriptedModel(
+            steps=[
+                call("propose", title="x", because="y", action="z", effect="e", dedupe_key="k1"),
+                call("propose", title="x", because="y", action="z", effect="e", evidence=["nope"], dedupe_key="k2"),
+                answer("done"),
+            ]
+        ),
+    )
+    client.post("/dev/users/alice/salary", json={"amount": 3000})
+    drain(c)
+    results = [m.content for m in llm.calls[-1] if m.role == "tool"]
+    assert any("needs evidence" in r for r in results) and any("unknown transaction ids" in r for r in results)
+
+    chat = with_llm(
+        c,
+        ScriptedModel(
+            steps=[
+                call("propose", title="x", because="y", action="z", effect="e", kind="question", dedupe_key="k3"),
+                answer("ok"),
+            ]
+        ),
+    )
+    client.post("/users/alice/chat", json={"message": "hi"})
+    drain(c)
+    assert any("just ask the user" in m.content for m in chat.calls[-1] if m.role == "tool")
+
+
+def test_paused_users_are_left_alone(c, client):
+    connect_with_watcher(c)
+    (p,) = client.get("/users/alice/proposals?status=open").json()
+    client.post(f"/users/alice/proposals/{p['id']}/decision", json={"decision": "approve"})
+    client.patch("/users/alice/settings", json={"paused": True})
+    with_llm(c, ScriptedModel(steps=[]))
+    fire(c, user="alice")
+    outcomes = drain(c)
+    assert [o.detail for _, o in outcomes] == ["paused by the user"]
+    assert loop.watchers(c).get("alice", "count-check").next_run_at  # still booked
+    g = client.get("/users/alice/glance").json()
+    assert g["mood"] == "sleeping" and g["safe_to_spend"] is None and g["paused"] is True
+
+
+def test_glance_is_range_checked_and_goes_stale(c):
+    gs = GlanceStore(c.state)
+    with pytest.raises(ValueError):
+        gs.save_forecast("alice", GlanceIn(safe_to_spend=500, low=10, high=20), "t")
+    gs.save_forecast("alice", GlanceIn(safe_to_spend=100), "t")
+    assert gs.forecast("alice")["low"] == 100
+    item = c.state.get("user#alice", "glance")
+    item["computed_at"] = (utcnow() - timedelta(hours=40)).isoformat()
+    c.state.put(item)
+    assert gs.forecast("alice") is None
+
+
+def test_connect_flow_with_the_mock_bank(c, client):
+    with_llm(c, ScriptedModel(steps=[answer("Hello!")]))
+    assert client.get("/users/alice/sources").json() == []
+    banks = client.get("/banks?country=NL").json()
+    assert banks[0]["id"] == "ing" and banks[0]["popular"]
+    start = client.post("/users/alice/sources/connect", json={"bank": "ing"}).json()
+    assert start["auth_url"].startswith("http://127.0.0.1:8000/mock-bank/consent?session=")
+    sid = start["session_id"]
+    assert client.post("/users/alice/sources/callback", json={"session_id": sid}).status_code == 409
+    page = client.get(f"/mock-bank/consent?session={sid}")
+    assert page.status_code == 200 and "Approve" in page.text and "No payments" in page.text
+    r = client.get(f"/mock-bank/approve?session={sid}", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == f"otis://connected?session={sid}"
+    src = client.post("/users/alice/sources/callback", json={"session_id": sid}).json()
+    assert src["status"] == "active" and src["accounts"] and len(src["accounts"][0]["iban_last4"]) == 4
+    drain(c)
+    (listed,) = client.get("/users/alice/sources").json()
+    assert listed["last_synced_at"]
+    assert c.state.get("user#alice", "recap-sched")  # the weekly recap is booked
+    assert any(a["reason"] == "bank.connected" for a in activity.recent(c.state, "alice", 5))
+
+
+def test_first_story_and_recap(c, client):
+    connect_with_watcher(c)
+    (p,) = client.get("/users/alice/proposals?status=open").json()
+    with_llm(
+        c,
+        ScriptedModel(
+            steps=[
+                call(
+                    "tell_story",
+                    kind="recap",
+                    title="Your week",
+                    cards=[{"headline": "You spent", "number": "€318", "caption": "about €40 less than usual"}],
+                    proposal_id=p["id"],
+                ),
+                answer("Recap written."),
+            ]
+        ),
+    )
+    assert client.get("/users/alice/stories/latest?kind=recap").status_code == 404
+    client.post("/dev/users/alice/recap")
+    drain(c)
+    story = client.get("/users/alice/stories/latest?kind=recap").json()
+    assert story["cards"][0]["number"] == "€318" and story["proposal_id"] == p["id"] and not story["seen"]
+    assert client.post(f"/users/alice/stories/{story['id']}/seen").status_code == 204
+    assert client.get("/users/alice/stories/latest?kind=recap").json()["seen"]
+    assert any(i["template"] == "summary" for i in client.get("/users/alice/inbox").json())
+
+
+def test_never_slows_the_watcher_and_tells_the_agent(c, client):
+    connect_with_watcher(c)
+    (wp,) = client.get("/users/alice/proposals?status=open").json()
+    client.post(f"/users/alice/proposals/{wp['id']}/decision", json={"decision": "approve"})
+    p = ProposalStore(c.state).add(
+        "alice",
+        Proposal(title="Gym up €5", because="b", action="Show terms", effect="e", watcher_id="count-check"),
+    )
+    llm = with_llm(c, ScriptedModel(steps=[answer("Noted, I won't raise it again.")]))
+    client.post(f"/users/alice/proposals/{p.id}/decision", json={"decision": "never"})
+    drain(c)
+    assert loop.watchers(c).get("alice", "count-check").frequency == "less"
+    why = next(m.content for m in llm.calls[-1] if m.role == "user")
+    assert "kind=decision" in why and "Gym up" in why
+
+
+def test_settings_and_reset(c, client):
+    assert client.get("/users/alice/settings").json()["frequency"] == "weekly"
+    assert client.patch("/users/alice/settings", json={"frequency": "urgent", "tone": "direct"}).json() == {
+        "frequency": "urgent",
+        "paused": False,
+        "lock_screen_amounts": False,
+        "tone": "direct",
+    }
+    connect_with_watcher(c)
+    assert client.get("/users/alice/watchers").json()
+    assert client.post("/dev/users/alice/reset").status_code == 204
+    assert client.get("/users/alice/watchers").json() == []
+    assert client.get("/users/alice/proposals").json() == []
+    assert client.get("/users/alice/sources").json() == []
+    assert SettingsStore(c.state).get("alice").frequency == "weekly"
+    assert not [r for r in c.state.query("schedules", "") if r.get("user_id") == "alice"]

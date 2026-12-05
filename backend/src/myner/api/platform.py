@@ -1,0 +1,344 @@
+"""Routes for the product loop: watchers, proposals, glance, stories, sources, settings (docs/platform-api.md)."""
+
+from __future__ import annotations
+
+import html
+from datetime import date, timedelta
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import HTMLResponse, RedirectResponse
+from pydantic import BaseModel
+
+from myner.api.deps import container
+from myner.container import Container
+from myner.core import loop
+from myner.core.product import (
+    BANKS,
+    GlanceStore,
+    SettingsStore,
+    Source,
+    SourceStore,
+    StoryStore,
+    UserSettings,
+    bank_by_id,
+    consent_until,
+    expected_payday,
+    headline,
+    mood,
+)
+from myner.core.proposals import Conflict, ProposalStore
+from myner.devclock import enqueue_sync
+from myner.models import WakeMessage, utcnow
+
+router = APIRouter(tags=["platform"])
+
+
+def _dev(c: Container = Depends(container)) -> Container:
+    if c.settings.env == "cloud":
+        raise HTTPException(404)
+    return c
+
+
+# ---------- watchers ----------
+
+
+class WatcherPatch(BaseModel):
+    state: Literal["active", "paused"] | None = None
+    frequency: Literal["normal", "less"] | None = None
+
+
+@router.get("/users/{user_id}/watchers")
+def list_watchers(user_id: str, c: Container = Depends(container)) -> list[dict]:
+    return [w.public() for w in loop.watchers(c).list(user_id)]
+
+
+@router.get("/users/{user_id}/watchers/{wid}")
+def get_watcher(user_id: str, wid: str, c: Container = Depends(container)) -> dict:
+    w = loop.watchers(c).get(user_id, wid)
+    if w is None:
+        raise HTTPException(404, "no such watcher")
+    return w.public()
+
+
+@router.patch("/users/{user_id}/watchers/{wid}")
+def patch_watcher(user_id: str, wid: str, body: WatcherPatch, c: Container = Depends(container)) -> dict:
+    ws = loop.watchers(c)
+    w = ws.get(user_id, wid)
+    if w is None:
+        raise HTTPException(404, "no such watcher")
+    if body.state == "active" and w.state == "preview":
+        raise HTTPException(409, "this watcher waits for its Keep it card")
+    if body.state:
+        w.state = body.state
+    if body.frequency:
+        w.frequency = body.frequency
+    return ws.schedule(user_id, w).public()
+
+
+@router.delete("/users/{user_id}/watchers/{wid}", status_code=204)
+def delete_watcher(user_id: str, wid: str, c: Container = Depends(container)) -> Response:
+    loop.watchers(c).delete(user_id, wid)
+    for p in ProposalStore(c.state).all(user_id):  # its Keep it card goes too
+        if p.watcher_id == wid and p.kind == "watcher" and p.status in ("open", "queued"):
+            ProposalStore(c.state).decide(user_id, p.id, "not_now")
+    return Response(status_code=204)
+
+
+@router.post("/dev/users/{user_id}/watchers/{wid}/run", status_code=202)
+def run_watcher(user_id: str, wid: str, c: Container = Depends(_dev)) -> dict:
+    if loop.watchers(c).get(user_id, wid) is None:
+        raise HTTPException(404, "no such watcher")
+    msg = WakeMessage(user_id=user_id, kind="watch", reason=wid, payload={"watcher": wid, "event": "manual"})
+    c.queue.send(msg)
+    return {"wake_id": msg.id}
+
+
+# ---------- proposals ----------
+
+
+class DecisionIn(BaseModel):
+    decision: Literal["approve", "not_now", "never"]
+
+
+@router.get("/users/{user_id}/proposals")
+def list_proposals(user_id: str, status: str | None = None, c: Container = Depends(container)) -> list[dict]:
+    return [p.public() for p in ProposalStore(c.state).list(user_id, status)]
+
+
+@router.post("/users/{user_id}/proposals/{pid}/decision")
+def decide(user_id: str, pid: str, body: DecisionIn, c: Container = Depends(container)) -> dict:
+    try:
+        return loop.decide(c, user_id, pid, body.decision).public()
+    except KeyError:
+        raise HTTPException(404, "no such proposal") from None
+    except Conflict as e:
+        raise HTTPException(409, str(e)) from None
+
+
+@router.get("/users/{user_id}/transactions")
+def transactions(user_id: str, ids: str = Query(""), c: Container = Depends(container)) -> list[dict]:
+    wanted = [i for i in ids.split(",") if i][:50]
+    if not wanted:
+        return []
+    co = c.agent_dbs.checkout(user_id)
+    try:
+        conn = co.connect()
+        marks = ",".join("?" for _ in wanted)
+        rows = conn.execute(
+            "SELECT id, booking_date, amount, currency, counterparty, description, category "
+            f"FROM bank_transactions WHERE id IN ({marks}) ORDER BY booking_date DESC",
+            wanted,
+        ).fetchall()
+        conn.close()
+    finally:
+        c.agent_dbs.release(co)
+    keys = ("id", "booking_date", "amount", "currency", "counterparty", "description", "category")
+    return [dict(zip(keys, r, strict=True)) for r in rows]
+
+
+# ---------- glance ----------
+
+
+@router.get("/users/{user_id}/glance")
+def glance(user_id: str, c: Container = Depends(container)) -> dict[str, Any]:
+    settings = SettingsStore(c.state).get(user_id)
+    props = ProposalStore(c.state).list(user_id)
+    open_ = sorted([p for p in props if p.status == "open"], key=lambda p: p.value())
+    day_ago = (utcnow() - timedelta(days=1)).isoformat()
+    approved_recently = any(p.decision == "approve" and (p.decided_at or "") >= day_ago for p in props)
+    m = mood(paused=settings.paused, open_proposals=len(open_), approved_recently=approved_recently)
+    forecast = None if settings.paused else GlanceStore(c.state).forecast(user_id)
+    payday = forecast.get("payday") if forecast else None
+    if payday is None:
+        co = c.agent_dbs.checkout(user_id)
+        try:
+            conn = co.connect()
+            try:
+                found = expected_payday(conn)
+            except Exception:  # no bank data yet
+                found = None
+            conn.close()
+        finally:
+            c.agent_dbs.release(co)
+        payday = found.isoformat() if found else None
+    days = (date.fromisoformat(payday) - date.today()).days if payday else None
+    return {
+        "safe_to_spend": forecast["safe_to_spend"] if forecast else None,
+        "low": forecast.get("low") if forecast else None,
+        "high": forecast.get("high") if forecast else None,
+        "currency": forecast.get("currency", "EUR") if forecast else "EUR",
+        "payday": payday,
+        "days_to_payday": days,
+        "computed_at": forecast.get("computed_at") if forecast else None,
+        "mood": m,
+        "headline": headline(m, len(open_)),
+        "open_proposals": len(open_),
+        "top_proposal": open_[0].public() if open_ else None,
+        "paused": settings.paused,
+    }
+
+
+# ---------- stories ----------
+
+
+@router.get("/users/{user_id}/stories/latest")
+def latest_story(user_id: str, kind: str | None = None, c: Container = Depends(container)) -> dict:
+    s = StoryStore(c.state).latest(user_id, kind)
+    if s is None:
+        raise HTTPException(404, "no story yet")
+    return s.model_dump()
+
+
+@router.post("/users/{user_id}/stories/{sid}/seen", status_code=204)
+def story_seen(user_id: str, sid: str, c: Container = Depends(container)) -> Response:
+    if not StoryStore(c.state).mark_seen(user_id, sid):
+        raise HTTPException(404, "no such story")
+    return Response(status_code=204)
+
+
+@router.post("/dev/users/{user_id}/recap", status_code=202)
+def run_recap(user_id: str, c: Container = Depends(_dev)) -> dict:
+    msg = WakeMessage(user_id=user_id, kind="recap", reason="recap (dev trigger)")
+    c.queue.send(msg)
+    return {"wake_id": msg.id}
+
+
+# ---------- sources and the mock bank ----------
+
+
+class ConnectIn(BaseModel):
+    bank: str
+
+
+class CallbackIn(BaseModel):
+    session_id: str
+
+
+@router.get("/banks")
+def banks(country: str = "NL") -> list[dict]:
+    return BANKS
+
+
+@router.get("/users/{user_id}/sources")
+def list_sources(user_id: str, c: Container = Depends(container)) -> list[dict]:
+    return [s.model_dump() for s in SourceStore(c.state).list(user_id)]
+
+
+@router.post("/users/{user_id}/sources/connect")
+def connect(user_id: str, body: ConnectIn, c: Container = Depends(container)) -> dict:
+    if bank_by_id(body.bank) is None:
+        raise HTTPException(422, "unknown bank")
+    sid = SourceStore(c.state).start_session(user_id, body.bank)
+    base = c.settings.public_base_url.rstrip("/")
+    return {"session_id": sid, "auth_url": f"{base}/mock-bank/consent?session={sid}"}
+
+
+@router.post("/users/{user_id}/sources/callback")
+def callback(user_id: str, body: CallbackIn, c: Container = Depends(container)) -> dict:
+    store = SourceStore(c.state)
+    sess = store.session(body.session_id)
+    if not sess or sess["user_id"] != user_id:
+        raise HTTPException(404, "unknown or expired session")
+    if not sess.get("approved"):
+        raise HTTPException(409, "the bank has not approved this session")
+    bank = bank_by_id(sess["bank"]) or {"id": sess["bank"], "name": sess["bank"]}
+    accounts = [
+        {"id": a.id, "name": a.name, "iban_last4": a.iban.replace(" ", "")[-4:]} for a in c.bank.accounts(user_id)
+    ]
+    src = store.put(
+        user_id,
+        Source(
+            id=f"src-{bank['id']}", bank=bank["id"], name=bank["name"], accounts=accounts, valid_until=consent_until()
+        ),
+    )
+    store.end_session(body.session_id)
+    enqueue_sync(c, user_id)
+    loop.schedule_recap(c, user_id)
+    return src.model_dump()
+
+
+@router.delete("/users/{user_id}/sources/{sid}", status_code=204)
+def delete_source(user_id: str, sid: str, c: Container = Depends(container)) -> Response:
+    SourceStore(c.state).delete(user_id, sid)
+    return Response(status_code=204)
+
+
+_PAGE = """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{bank} · Mock bank</title><style>
+body{{font:16px/1.45 -apple-system,system-ui,sans-serif;margin:0;background:#f4f2ee;color:#1f1c2c}}
+.top{{background:{color};color:#fff;padding:22px 20px;font-weight:700;font-size:22px}}
+.wrap{{padding:20px;display:flex;flex-direction:column;gap:14px;max-width:460px;margin:0 auto}}
+.card{{background:#fff;border-radius:14px;padding:14px 16px}}
+.row{{display:flex;gap:10px;padding:6px 0}}
+a.btn{{display:block;text-align:center;background:{color};color:#fff;text-decoration:none;padding:14px;
+border-radius:12px;font-weight:650}}
+a.alt{{background:transparent;color:#625d6e}}
+.note{{font-size:12px;color:#625d6e;text-align:center}}</style></head><body>
+<div class="top">{bank}</div><div class="wrap">
+<div style="font-weight:650;font-size:18px">Otis would like to view your accounts</div>
+<div class="card"><div class="row">✓ Balances and transactions</div><div class="row">✓ For 180 days</div>
+<div class="row">✕ No payments or transfers</div></div>
+<a class="btn" href="/mock-bank/approve?session={session}">Approve</a>
+<a class="btn alt" href="otis://connected?session={session}&amp;error=cancelled">Cancel</a>
+<div class="note">Mock bank for local development. No real bank is contacted.</div>
+</div></body></html>"""
+
+
+@router.get("/mock-bank/consent", response_class=HTMLResponse)
+def consent_page(session: str, c: Container = Depends(container)) -> HTMLResponse:
+    sess = SourceStore(c.state).session(session)
+    if not sess:
+        return HTMLResponse("<h3>This link has expired. Go back to the app and try again.</h3>", status_code=404)
+    bank = bank_by_id(sess["bank"]) or {"name": sess["bank"], "color": "#24574A"}
+    page = _PAGE.format(bank=html.escape(bank["name"]), color=bank["color"], session=html.escape(session))
+    return HTMLResponse(page)
+
+
+@router.get("/mock-bank/approve")
+def approve(session: str, c: Container = Depends(container)) -> RedirectResponse:
+    if not SourceStore(c.state).approve_session(session):
+        return RedirectResponse(f"otis://connected?session={session}&error=expired", status_code=302)
+    return RedirectResponse(f"otis://connected?session={session}", status_code=302)
+
+
+# ---------- settings ----------
+
+
+class SettingsPatch(BaseModel):
+    frequency: Literal["urgent", "weekly", "few", "daily"] | None = None
+    paused: bool | None = None
+    lock_screen_amounts: bool | None = None
+    tone: Literal["warm", "direct"] | None = None
+
+
+@router.get("/users/{user_id}/settings")
+def get_settings(user_id: str, c: Container = Depends(container)) -> UserSettings:
+    return SettingsStore(c.state).get(user_id)
+
+
+@router.patch("/users/{user_id}/settings")
+def patch_settings(user_id: str, body: SettingsPatch, c: Container = Depends(container)) -> UserSettings:
+    before = SettingsStore(c.state).get(user_id)
+    after = SettingsStore(c.state).update(user_id, body.model_dump(exclude_none=True))
+    if after.frequency != before.frequency and SourceStore(c.state).list(user_id):
+        loop.schedule_recap(c, user_id)
+    return after
+
+
+# ---------- dev ----------
+
+
+@router.post("/dev/users/{user_id}/reset", status_code=204)
+def reset(user_id: str, c: Container = Depends(_dev)) -> Response:
+    loop.reset_user(c, user_id)
+    return Response(status_code=204)
+
+
+@router.post("/dev/users/{user_id}/price-rise", status_code=202)
+def price_rise(user_id: str, c: Container = Depends(_dev)) -> dict:
+    txn = loop.inject_price_rise(c, user_id)
+    if txn is None:
+        raise HTTPException(409, "no monthly charge found to raise; connect a bank first")
+    msg = enqueue_sync(c, user_id)
+    return {"wake_id": msg.id, "counterparty": txn.counterparty, "amount": txn.amount}

@@ -27,6 +27,9 @@ TOOL_LABELS = {
     "save_dashboard": "Drawing a chart",
     "search_chats": "Looking back at what we talked about",
     "recent_chats": "Looking back at what we talked about",
+    "watch": "Setting up something to watch for you",
+    "propose": "Writing you a suggestion",
+    "tell_story": "Putting together what I found",
 }
 
 

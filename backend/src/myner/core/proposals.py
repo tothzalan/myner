@@ -1,0 +1,178 @@
+"""Proposals: the few things that need the user, each with a fact, a reason and one action.
+
+The agent writes them with the `propose` tool; the platform enforces the shape (every card has its
+Because and its receipts), the cap (at most three open; more wait as queued and are promoted when one is
+answered or expires), and the channel (whether a proposal may become a notification). A user decision
+is recorded here; carrying it out is the agent's job, except for watcher proposals, which the platform
+settles itself (approve = activate the watcher).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from myner.core.inbox import NotificationGate
+from myner.models import sortable_id, utcnow
+from myner.ports import StateStore
+
+Kind = Literal["action", "watcher", "question"]
+Status = Literal["open", "queued", "approved", "dismissed", "muted", "expired"]
+Decision = Literal["approve", "not_now", "never"]
+MAX_OPEN = 3
+DEFAULT_EXPIRY = timedelta(days=14)
+URGENCY_RANK = {"now": 0, "soon": 1, "whenever": 2}
+CONFIDENCE_RANK = {"high": 0, "medium": 1, "low": 2}
+DECIDED = {"approve": "approved", "not_now": "dismissed", "never": "muted"}
+
+
+class Proposal(BaseModel):
+    id: str = Field(default_factory=sortable_id)
+    kind: Kind = "action"
+    title: str
+    because: str
+    action: str
+    effect: str
+    evidence: list[str] = Field(default_factory=list)
+    amount: float | None = None
+    confidence: Literal["high", "medium", "low"] = "medium"
+    urgency: Literal["now", "soon", "whenever"] = "soon"
+    status: Status = "open"
+    watcher_id: str | None = None
+    dedupe_key: str | None = None
+    created_at: str = Field(default_factory=lambda: utcnow().isoformat())
+    expires_at: str = Field(default_factory=lambda: (utcnow() + DEFAULT_EXPIRY).isoformat())
+    decided_at: str | None = None
+    decision: Decision | None = None
+    wake_id: str | None = None
+
+    def public(self) -> dict[str, Any]:
+        return self.model_dump(exclude={"dedupe_key", "wake_id"})
+
+    def value(self) -> tuple[int, int, float]:
+        """Lower sorts first: more urgent, more confident, more money at stake."""
+        return (URGENCY_RANK[self.urgency], CONFIDENCE_RANK[self.confidence], -(self.amount or 0.0))
+
+
+class Conflict(Exception):
+    pass
+
+
+class ProposalStore:
+    def __init__(self, state: StateStore) -> None:
+        self.state = state
+
+    @staticmethod
+    def _pk(user_id: str) -> str:
+        return f"user#{user_id}"
+
+    def get(self, user_id: str, pid: str) -> Proposal | None:
+        item = self.state.get(self._pk(user_id), f"prop#{pid}")
+        return Proposal.model_validate(_strip(item)) if item else None
+
+    def _put(self, user_id: str, p: Proposal) -> Proposal:
+        data = p.model_dump()
+        data["expires_on"] = data.pop("expires_at")  # expires_at is the store's TTL field
+        self.state.put({"pk": self._pk(user_id), "sk": f"prop#{p.id}", **data})
+        return p
+
+    def all(self, user_id: str) -> list[Proposal]:
+        rows = self.state.query(self._pk(user_id), "prop#", limit=200)
+        return [Proposal.model_validate(_strip(r)) for r in rows]
+
+    def list(self, user_id: str, status: str | None = None) -> list[Proposal]:
+        self.expire(user_id)
+        items = self.all(user_id)
+        if status:
+            return sorted([p for p in items if p.status == status], key=Proposal.value)
+        cutoff = (utcnow() - timedelta(days=30)).isoformat()
+        return sorted([p for p in items if p.created_at >= cutoff], key=lambda p: p.created_at, reverse=True)
+
+    def open(self, user_id: str) -> list[Proposal]:
+        return self.list(user_id, "open")
+
+    def add(self, user_id: str, p: Proposal) -> Proposal:
+        """Store a new proposal: open if there is room, else queued. Duplicates by dedupe_key are refused."""
+        items = self.all(user_id)
+        if p.dedupe_key and any(
+            q.dedupe_key == p.dedupe_key and q.status in ("open", "queued", "muted") for q in items
+        ):
+            raise Conflict(f"already proposed with dedupe_key {p.dedupe_key!r}")
+        if (
+            p.watcher_id
+            and p.kind == "watcher"
+            and any(
+                q.watcher_id == p.watcher_id and q.kind == "watcher" and q.status in ("open", "queued") for q in items
+            )
+        ):
+            raise Conflict("this watcher already has a proposal waiting")
+        open_now = [q for q in items if q.status == "open"]
+        p.status = "open" if len(open_now) < MAX_OPEN else "queued"
+        return self._put(user_id, p)
+
+    def decide(self, user_id: str, pid: str, decision: Decision) -> Proposal:
+        p = self.get(user_id, pid)
+        if p is None:
+            raise KeyError(pid)
+        if p.status not in ("open", "queued"):
+            raise Conflict(f"already {p.status}")
+        p.status, p.decision, p.decided_at = DECIDED[decision], decision, utcnow().isoformat()  # type: ignore[assignment]
+        self._put(user_id, p)
+        self.promote(user_id)
+        return p
+
+    def expire(self, user_id: str, now: datetime | None = None) -> list[Proposal]:
+        now_s = (now or utcnow()).isoformat()
+        expired = []
+        for p in self.all(user_id):
+            if p.status in ("open", "queued") and p.expires_at < now_s:
+                p.status = "expired"
+                expired.append(self._put(user_id, p))
+        if expired:
+            self.promote(user_id)
+        return expired
+
+    def promote(self, user_id: str) -> list[Proposal]:
+        """Fill free open slots with the most valuable queued proposals."""
+        items = self.all(user_id)
+        room = MAX_OPEN - sum(1 for p in items if p.status == "open")
+        promoted = []
+        for p in sorted([q for q in items if q.status == "queued"], key=Proposal.value)[: max(room, 0)]:
+            p.status = "open"
+            promoted.append(self._put(user_id, p))
+        return promoted
+
+
+def should_notify(p: Proposal, frequency: str) -> bool:
+    """Channel policy: only confident, timely proposals may interrupt; medium waits for the recap."""
+    if p.status != "open" or p.confidence != "high":
+        return False
+    if p.urgency == "now":
+        return True
+    return p.urgency == "soon" and frequency != "urgent"
+
+
+def notify_proposal(gate: NotificationGate, user_id: str, p: Proposal, frequency: str) -> bool:
+    if not should_notify(p, frequency):
+        return False
+    template = "alert" if p.urgency == "now" else "insight"
+    body = f"{p.because} {p.action}?"[:600]
+    decision = gate.notify(
+        user_id,
+        template=template,
+        title=p.title[:80],
+        body=body,
+        dedupe_key=f"proposal-{p.id}",
+        wake_id=p.wake_id,
+        data={"proposal_id": p.id, "action": p.action},
+    )
+    return decision.sent
+
+
+def _strip(item: dict[str, Any]) -> dict[str, Any]:
+    out = {k: v for k, v in item.items() if k not in ("pk", "sk", "expires_at")}
+    if "expires_on" in out:
+        out["expires_at"] = out.pop("expires_on")
+    return out

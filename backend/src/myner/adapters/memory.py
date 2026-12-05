@@ -45,6 +45,10 @@ class MemoryBlobStore:
     def list(self, prefix: str) -> list[str]:
         return sorted(k for k in self._data if k.startswith(prefix))
 
+    def delete(self, key: str) -> None:
+        with self._lock:
+            self._data.pop(key, None)
+
 
 class MemoryStateStore:
     def __init__(self) -> None:

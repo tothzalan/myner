@@ -15,6 +15,7 @@ from mangum import Mangum
 from pydantic import BaseModel, Field
 
 from myner.api import memory as memory_routes
+from myner.api import platform as platform_routes
 from myner.api.deps import container
 from myner.container import Container, get_container
 from myner.core import activity
@@ -41,6 +42,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="myner", version="0.1.0", lifespan=lifespan)
 app.include_router(memory_routes.router)
+app.include_router(platform_routes.router)
 
 
 def dev_only(c: Container = Depends(container)) -> Container:

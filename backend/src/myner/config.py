@@ -82,6 +82,7 @@ class Settings(BaseModel):
 
     # API
     api_token: str | None = None  # when set, every request needs header X-Myner-Token
+    public_base_url: str = "http://127.0.0.1:8000"  # where the app can reach the API (mock bank consent links)
 
     @classmethod
     def from_env(cls, *, dotenv: bool = True) -> Settings:
@@ -110,4 +111,5 @@ class Settings(BaseModel):
             sandbox_image=_env("MYNER_SANDBOX_IMAGE", "myner-sandbox:py312"),
             fixtures_dir=Path(_env("MYNER_FIXTURES_DIR", str(BACKEND_DIR / "fixtures"))),
             api_token=_env("MYNER_API_TOKEN"),
+            public_base_url=_env("MYNER_PUBLIC_BASE_URL", "http://127.0.0.1:8000"),
         )

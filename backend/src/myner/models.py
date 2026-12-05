@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-WakeKind = Literal["event", "schedule", "chat", "bank_sync"]
+WakeKind = Literal["event", "schedule", "chat", "bank_sync", "watch", "finding", "decision", "recap"]
 
 
 def utcnow() -> datetime:

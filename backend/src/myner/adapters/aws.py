@@ -67,6 +67,9 @@ class S3BlobStore:
             keys += [o["Key"] for o in page.get("Contents", [])]
         return sorted(keys)
 
+    def delete(self, key: str) -> None:
+        self.s3.delete_object(Bucket=self.bucket, Key=key)
+
 
 def _plain(value: Any) -> Any:
     """DynamoDB returns numbers as Decimal; hand the core plain ints and floats."""

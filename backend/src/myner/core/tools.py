@@ -434,6 +434,44 @@ TOOLS: dict[str, Tool] = {
 }
 CHAT_SEARCH_TOOLS = {"search_chats", "recent_chats"}
 
+# The product-loop tools live in platform_tools (it imports ToolContext and ToolError from here).
+from myner.core import platform_tools as _pt  # noqa: E402
+
+TOOLS.update(
+    {
+        t.name: t
+        for t in [
+            Tool(
+                "watch",
+                "Keep a promise to the user: run one of your saved scripts on a schedule and/or on bank events, "
+                'without you. The script must print one JSON object as its last line: {"summary": "one line '
+                'for the user", "findings": [{"key": "stable-id", "title": "...", ...}], "glance": '
+                '{"safe_to_spend": 212.0, "low": 180, "high": 240, "payday": "YYYY-MM-DD"} (optional)}. '
+                "Quiet runs cost nothing; new findings (by key) wake you to decide what to tell the user. "
+                "create test-runs the script first. New watchers wait for the user's 'Keep it'. "
+                "Commands: create, update, pause, resume, remove, list.",
+                _pt.WatchArgs,
+                _pt.watch,
+            ),
+            Tool(
+                "propose",
+                "Ask the user one thing, as a card they answer with one tap (not in chat). Give the fact, "
+                "because (from their data), the yes-button action, its exact effect, and the transaction ids "
+                "behind it. At most three wait at once; the platform decides whether it may notify.",
+                _pt.ProposeArgs,
+                _pt.propose,
+            ),
+            Tool(
+                "tell_story",
+                "Show the user a short story of 2-4 cards with one number each: the first look after they "
+                "connect a bank, or the weekly recap. It may end on one proposal (give its id).",
+                _pt.StoryArgs,
+                _pt.tell_story,
+            ),
+        ]
+    }
+)
+
 
 def available(*, chat_search: bool = True) -> list[Tool]:
     return [t for t in TOOLS.values() if chat_search or t.name not in CHAT_SEARCH_TOOLS]

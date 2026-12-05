@@ -82,7 +82,15 @@ class NotificationGate:
         self.settings = settings
 
     def notify(
-        self, user_id: str, *, template: str, title: str, body: str, dedupe_key: str, wake_id: str | None = None
+        self,
+        user_id: str,
+        *,
+        template: str,
+        title: str,
+        body: str,
+        dedupe_key: str,
+        wake_id: str | None = None,
+        data: dict | None = None,
     ) -> GateDecision:
         if template not in TEMPLATES:
             return GateDecision(False, f"unknown template; use one of {sorted(TEMPLATES)}")
@@ -122,6 +130,14 @@ class NotificationGate:
         except ConflictError:
             return GateDecision(False, "duplicate: already sent with this dedupe_key recently")
         item = self.inbox.add(
-            InboxItem(user_id=user_id, kind="notification", title=title, body=body, template=template, wake_id=wake_id)
+            InboxItem(
+                user_id=user_id,
+                kind="notification",
+                title=title,
+                body=body,
+                template=template,
+                wake_id=wake_id,
+                data=data or {},
+            )
         )
         return GateDecision(True, "delivered to the user's inbox", item.id)
