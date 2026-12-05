@@ -79,6 +79,16 @@ class Settings(BaseModel):
 
     # Bank
     fixtures_dir: Path = BACKEND_DIR / "fixtures"
+    enable_banking_app_id: str | None = None
+    enable_banking_pem: str | None = None
+    enable_banking_pem_path: Path | None = None
+    enable_banking_secret: str = "myner/bank/enable-banking-pem"
+    enable_banking_base_url: str = "https://api.enablebanking.com"
+    enable_banking_bank: str | None = None
+    enable_banking_country: str = "HU"
+    enable_banking_redirect_url: str = "https://localhost:8000/callback"
+    enable_banking_consent_days: int = 85
+    enable_banking_rules_path: Path | None = None
 
     # API
     api_token: str | None = None  # when set, every request needs header X-Myner-Token
@@ -88,6 +98,8 @@ class Settings(BaseModel):
         if dotenv:
             load_dotenv()
         force = _env("LLM_FORCE_FAIL", "") or ""
+        pem_path = _env("ENABLE_BANKING_PEM_PATH")
+        rules_path = _env("ENABLE_BANKING_RULES_PATH")
         return cls(
             env=_env("MYNER_ENV", "memory"),  # type: ignore[arg-type]
             region=_env("AWS_REGION", "us-east-1"),
@@ -109,5 +121,22 @@ class Settings(BaseModel):
             llm_force_fail={p.strip() for p in force.split(",") if p.strip()},
             sandbox_image=_env("MYNER_SANDBOX_IMAGE", "myner-sandbox:py312"),
             fixtures_dir=Path(_env("MYNER_FIXTURES_DIR", str(BACKEND_DIR / "fixtures"))),
+            enable_banking_app_id=_env("ENABLE_BANKING_APP_ID"),
+            enable_banking_pem=_env("ENABLE_BANKING_PEM"),
+            enable_banking_pem_path=Path(pem_path) if pem_path else None,
+            enable_banking_secret=(
+                _env("ENABLE_BANKING_SECRET", "myner/bank/enable-banking-pem") or "myner/bank/enable-banking-pem"
+            ),
+            enable_banking_base_url=(
+                _env("ENABLE_BANKING_BASE_URL", "https://api.enablebanking.com") or "https://api.enablebanking.com"
+            ),
+            enable_banking_bank=_env("ENABLE_BANKING_BANK"),
+            enable_banking_country=_env("ENABLE_BANKING_COUNTRY", "HU") or "HU",
+            enable_banking_redirect_url=(
+                _env("ENABLE_BANKING_REDIRECT_URL", "https://localhost:8000/callback")
+                or "https://localhost:8000/callback"
+            ),
+            enable_banking_consent_days=int(_env("ENABLE_BANKING_CONSENT_DAYS", "85") or "85"),
+            enable_banking_rules_path=Path(rules_path) if rules_path else None,
             api_token=_env("MYNER_API_TOKEN"),
         )

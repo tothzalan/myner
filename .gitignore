@@ -186,3 +186,12 @@ pyvenv.cfg
 pip-selfcheck.json
 
 # End of https://www.toptal.com/developers/gitignore/api/python,venv
+
+### Secrets & local banking data ###
+*.pem
+*.db
+session.json
+tx_*.json
+balances_*.json
+local_rules.json
+raw-bank-data/
