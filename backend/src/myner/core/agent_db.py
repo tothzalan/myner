@@ -42,7 +42,8 @@ def key_for(user_id: str, name: str = "agent.db") -> str:
 
 
 def connect(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(path)
+    # Pydantic AI may run a tool on another thread than the wake's; tools run one at a time (sequential).
+    conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
 

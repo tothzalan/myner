@@ -6,9 +6,8 @@ from myner.api import app as api
 from myner.core.memory import Memory
 from myner.core.wake import WakeHandler
 from myner.devclock import fire
-from myner.llm.types import ProviderError
 from myner.models import WakeMessage
-from tests.conftest import ScriptedProvider, answer, call, with_llm
+from tests.conftest import ScriptedModel, answer, call, down, with_llm
 
 
 def drain(c) -> list:
@@ -22,7 +21,7 @@ def drain(c) -> list:
 
 
 def test_bank_connect_wakes_agent_which_remembers_notifies_and_schedules(c):
-    llm = ScriptedProvider(
+    llm = ScriptedModel(
         steps=[
             call("memory", command="create", path="/memories/about-me.md", description="x", file_text="- y"),
             call(
@@ -68,7 +67,7 @@ def test_bank_connect_wakes_agent_which_remembers_notifies_and_schedules(c):
 
 
 def test_duplicate_delivery_runs_once(c):
-    llm = with_llm(c, ScriptedProvider(steps=[answer("one")])).providers[0]
+    llm = with_llm(c, ScriptedModel(steps=[answer("one")]))
     msg = WakeMessage(user_id="bob", kind="chat", reason="user message", payload={"message": "hi"})
     handler = WakeHandler(c)
     assert handler.handle(msg).status == "done"
@@ -77,9 +76,7 @@ def test_duplicate_delivery_runs_once(c):
 
 
 def test_all_providers_down_requeues_with_backoff(c):
-    with_llm(
-        c, ScriptedProvider("deepseek", [ProviderError("down")]), ScriptedProvider("fallback", [ProviderError("x")])
-    )
+    with_llm(c, ScriptedModel("deepseek", [down("down")]), ScriptedModel("fallback", [down("x")]))
     msg = WakeMessage(user_id="bob", kind="chat", reason="user message", payload={"message": "hi"})
     assert WakeHandler(c).handle(msg).status == "requeued"
     assert c.queue.pending() == 1
@@ -87,14 +84,14 @@ def test_all_providers_down_requeues_with_backoff(c):
 
 
 def test_api_chat_roundtrip(c):
-    with_llm(c, ScriptedProvider(steps=[call("get_transactions", category="takeaway"), answer("About 300 a month.")]))
+    llm = with_llm(c, ScriptedModel(steps=[call("recent_chats"), answer("About 300 a month.")]))
     api.app.dependency_overrides[api.container] = lambda: c
     try:
         client = TestClient(api.app)
         assert client.get("/health").json() == {"ok": True, "env": "memory"}
         r = client.post("/users/alice/bank/sync")
         assert r.status_code == 202
-        c.providers[0].steps.insert(0, answer("connected"))  # the bank.connected wake
+        llm.steps.insert(0, answer("connected"))  # the bank.connected wake
         drain(c)
         r = client.post("/users/alice/chat", json={"message": "How much do I spend on takeaway?"})
         assert r.status_code == 202

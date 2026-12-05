@@ -150,7 +150,7 @@ class WakeHandler:
             pending = self.c.state.query(f"user#{msg.user_id}", "sched#", newest_first=False)
             try:
                 result = run_agent(
-                    self.c.router,
+                    self.c.agent_model(),
                     ctx,
                     max_turns=s.max_turns,
                     deadline_s=s.run_timeout_s,

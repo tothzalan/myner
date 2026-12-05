@@ -20,9 +20,7 @@ from myner.config import Settings
 from myner.core.agent_db import Checkout
 from myner.core.inbox import TEMPLATES, NotificationGate
 from myner.core.memory import Memory, MemoryRefused, Policy
-from myner.llm.openai_compat import parse_arguments
 from myner.llm.pseudonymise import Pseudonymiser
-from myner.llm.types import ToolSpec
 from myner.models import WakeMessage, sortable_id, utcnow
 from myner.ports import BlobStore, ConflictError, Sandbox, Scheduler, StateStore
 
@@ -50,6 +48,20 @@ class ToolContext:
     files: dict[str, bytes] = field(default_factory=dict)  # from the last run_code calls, for save_dashboard
     db_dirty: bool = False
     notified: list[str] = field(default_factory=list)
+
+
+@dataclass
+class ToolSpec:
+    name: str
+    description: str
+    parameters: dict[str, Any]  # JSON Schema
+
+
+def parse_arguments(raw: str) -> dict[str, Any]:
+    value = json.loads(raw or "{}")
+    if not isinstance(value, dict):
+        raise ValueError("tool arguments must be a JSON object")
+    return value
 
 
 class ToolError(Exception):
@@ -452,8 +464,12 @@ TOOLS: dict[str, Tool] = {
 CHAT_SEARCH_TOOLS = {"search_chats", "recent_chats"}
 
 
+def available(*, chat_search: bool = True) -> list[Tool]:
+    return [t for t in TOOLS.values() if chat_search or t.name not in CHAT_SEARCH_TOOLS]
+
+
 def specs(*, chat_search: bool = True) -> list[ToolSpec]:
-    return [t.spec() for t in TOOLS.values() if chat_search or t.name not in CHAT_SEARCH_TOOLS]
+    return [t.spec() for t in available(chat_search=chat_search)]
 
 
 def execute(ctx: ToolContext, name: str, raw_args: str) -> tuple[str, bool]:

@@ -62,21 +62,22 @@ def inject_salary(c: Container, user: str, amount: float) -> Transaction:
 
 
 def llm_check(c: Container) -> int:
-    from myner.container import build_providers
-    from myner.llm.types import Message
+    from pydantic_ai import Agent
 
-    providers = build_providers(c.settings, c.secrets)
-    if not providers:
+    from myner.container import build_models
+
+    models = build_models(c.settings, c.secrets)
+    if not models:
         print("no LLM provider configured: put DEEPSEEK_API_KEY in backend/.env (cp .env.example .env)")
         return 1
     failed = 0
-    for p in providers:
+    for m in models:
         try:
-            out = p.complete([Message("user", "Reply with the single word: ok")], [])
-            print(f"{p.name:9} ok    model={out.model} reply={out.message.content.strip()[:40]!r}")
+            out = Agent(m.model).run_sync("Reply with the single word: ok")
+            print(f"{m.name:9} ok    model={m.model.model_name} reply={str(out.output).strip()[:40]!r}")
         except Exception as e:  # report every provider, keep going
             failed += 1
-            print(f"{p.name:9} FAIL  {type(e).__name__}: {str(e)[:160]}")
+            print(f"{m.name:9} FAIL  {type(e).__name__}: {str(e)[:160]}")
     return failed
 
 

@@ -19,7 +19,7 @@ from myner.core.memory import Memory
 from myner.core.wake import WakeHandler
 from myner.models import WakeMessage, new_id
 from myner.ports import ConflictError
-from tests.conftest import ScriptedProvider, answer, call, with_llm
+from tests.conftest import ScriptedModel, answer, call, with_llm
 
 pytestmark = [
     pytest.mark.integration,
@@ -109,7 +109,7 @@ def test_full_wake_on_emulator_with_scripted_llm(c):
     (fixtures / f"{user}.json").write_text((fixtures / "alice.json").read_text())
     try:
         drain(c, want=100, timeout=1)
-        llm = ScriptedProvider(
+        llm = ScriptedModel(
             steps=[
                 call(
                     "memory",

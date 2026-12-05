@@ -13,6 +13,7 @@ dependencies = [
   "httpx>=0.27",
   # fastapi 0.165 telemetry calls the opentelemetry._logs API that 1.46 changed (get_logger signature)
   "opentelemetry-api>=1.44,<1.46",
+  "pydantic-ai-slim[openai]>=2.79.0",
 ]
 
 [dependency-groups]

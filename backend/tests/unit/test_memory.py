@@ -12,7 +12,7 @@ from myner.core import tools as toolbox
 from myner.core.memory import SCHEMA, Memory, MemoryRefused, Policy, check_text, migrate_legacy, normalise_path
 from myner.core.wake import WakeHandler
 from myner.models import WakeMessage
-from tests.conftest import ScriptedProvider, answer, call, with_llm
+from tests.conftest import ScriptedModel, answer, call, with_llm
 
 AGENT = Policy(actor="agent", wake_id="w1")
 
@@ -146,7 +146,7 @@ def test_chat_search_tools_can_be_switched_off():
 
 
 def test_chat_remembers_and_next_chat_sees_it(c):
-    llm = ScriptedProvider(
+    llm = ScriptedModel(
         steps=[
             call(
                 "memory",
@@ -174,7 +174,7 @@ def test_chat_remembers_and_next_chat_sees_it(c):
 
 
 def test_incognito_chat_leaves_no_trace(c):
-    llm = ScriptedProvider(
+    llm = ScriptedModel(
         steps=[
             call("memory", command="create", path="goals", description="Goals", file_text="- Buy a boat"),
             answer("A boat, nice."),
@@ -194,7 +194,7 @@ def test_incognito_chat_leaves_no_trace(c):
 
 def test_paused_memory_only_allows_agent_notes(c):
     api_write(c, lambda m: m.set_setting("memory_paused", "1"))
-    llm = ScriptedProvider(
+    llm = ScriptedModel(
         steps=[call("memory", command="create", path="goals", description="Goals", file_text="- x"), answer("ok")]
     )
     with_llm(c, llm)
@@ -207,7 +207,7 @@ def test_paused_memory_only_allows_agent_notes(c):
 def test_display_name_is_masked_in_prompts(c):
     api_write(c, lambda m: m.set_setting("display_name", "Alice Example"))
     api_write(c, lambda m: m.create("about-me", "Who the user is", "- Alice Example, developer", Policy(actor="user")))
-    llm = ScriptedProvider(steps=[answer("Hi PERSON_1")])
+    llm = ScriptedModel(steps=[answer("Hi PERSON_1")])
     with_llm(c, llm)
     chat(c, "hello")
     assert "Alice Example" not in llm.calls[0][1].content and "PERSON_1, developer" in llm.calls[0][1].content
@@ -224,7 +224,7 @@ def api_write(c, fn):
 
 
 def test_memory_api(c):
-    llm = ScriptedProvider(
+    llm = ScriptedModel(
         steps=[
             call(
                 "memory",

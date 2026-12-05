@@ -1,22 +1,30 @@
-"""The agent loop: model -> tool calls -> results -> model, until it answers or hits a limit.
+"""The agent loop, run by Pydantic AI: model -> tool calls -> results -> model, until it answers or hits a limit.
 
-No framework: ~80 lines we can read, debug and demo. Limits: max turns, wall-clock deadline,
-and a guard against calling the same tool with the same arguments over and over.
+Pydantic AI owns the loop, provider fallback (FallbackModel), argument schemas, the request limit and the
+run deadline. We keep what makes myner safe, around every tool call: the repeat guard, pseudonymisation,
+the memory write checks and the notification budget (core/tools.py), and the per-wake tool selection.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import sqlite3
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Any
+
+from pydantic_ai import Agent, RunContext, Tool
+from pydantic_ai.exceptions import FallbackExceptionGroup, RunTimedOut, UnexpectedModelBehavior, UsageLimitExceeded
+from pydantic_ai.messages import ModelMessage, ModelResponse
+from pydantic_ai.models import Model
+from pydantic_ai.usage import UsageLimits
 
 from myner.core import tools as toolbox
 from myner.core.tools import ToolContext
-from myner.llm.router import LLMRouter
-from myner.llm.types import Message, Usage
+from myner.llm.router import AllProvidersDown, ProviderDown, provider_of
 
 log = logging.getLogger(__name__)
 
@@ -67,10 +75,17 @@ Finish every run with a one-paragraph plain-text answer (for chat) or a short su
 
 
 @dataclass
+class Usage:
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cached_tokens: int = 0
+
+
+@dataclass
 class RunResult:
     text: str
     turns: int
-    stopped: str  # "answer" | "max_turns" | "deadline"
+    stopped: str  # "answer" | "max_turns" | "deadline" | "error"
     provider: str = ""
     tool_calls: list[dict] = field(default_factory=list)
     usage: Usage = field(default_factory=Usage)
@@ -124,8 +139,45 @@ def build_context(ctx: ToolContext, pending: list[dict]) -> str:
     return ctx.pseudo.mask("\n\n".join(parts))
 
 
+class RepeatGuard:
+    """Stops the model calling the same tool with the same arguments over and over."""
+
+    def __init__(self, max_repeats: int) -> None:
+        self.max_repeats = max_repeats
+        self.seen: dict[tuple[str, str], int] = {}
+
+    def allow(self, name: str, args: dict[str, Any]) -> bool:
+        key = (name, json.dumps(args, sort_keys=True, default=str))
+        self.seen[key] = self.seen.get(key, 0) + 1
+        return self.seen[key] <= self.max_repeats
+
+
+def _agent_tool(spec: toolbox.Tool, guard: RepeatGuard, calls: list[dict]) -> Tool[ToolContext]:
+    """Expose one platform tool to Pydantic AI. Our toolbox validates, unmasks, runs and masks, as before."""
+
+    async def call(run: RunContext[ToolContext], **args: Any) -> str:
+        if not guard.allow(spec.name, args):
+            output, is_error = json.dumps({"error": "same call repeated too often; change approach"}), True
+        else:
+            started = time.monotonic()
+            output, is_error = toolbox.execute(run.deps, spec.name, json.dumps(args, default=str))
+            log.info("tool %s %s in %.2fs", spec.name, "error" if is_error else "ok", time.monotonic() - started)
+        calls.append({"name": spec.name, "error": is_error})
+        return output
+
+    s = spec.spec()
+    # sequential: tools share the wake's SQLite connections and the user's machine session
+    return Tool.from_schema(call, s.name, s.description, s.parameters, takes_ctx=True, sequential=True)
+
+
+def tools_for_wake(ctx: ToolContext) -> list[toolbox.Tool]:
+    """Which platform tools this wake gets (the model never sees the others)."""
+    chat_search = ctx.memory is not None and ctx.memory.flag("chat_search", True)
+    return toolbox.available(chat_search=chat_search)
+
+
 def run_agent(
-    router: LLMRouter,
+    model: Model,
     ctx: ToolContext,
     *,
     max_turns: int,
@@ -133,39 +185,49 @@ def run_agent(
     max_repeats: int,
     pending: list[dict] | None = None,
 ) -> RunResult:
-    messages = [Message("system", SYSTEM_PROMPT), Message("user", build_context(ctx, pending or []))]
-    specs = toolbox.specs(chat_search=ctx.memory is not None and ctx.memory.flag("chat_search", True))
-    end = time.monotonic() + deadline_s
-    seen: dict[tuple[str, str], int] = {}
-    result = RunResult(text="", turns=0, stopped="max_turns")
+    """Run one wake's agent. Raises AllProvidersDown when no LLM provider answers."""
+    result = RunResult(text="", turns=0, stopped="answer")
+    guard = RepeatGuard(max_repeats)
+    agent = Agent(
+        model,
+        deps_type=ToolContext,
+        instructions=SYSTEM_PROMPT,
+        tools=[_agent_tool(t, guard, result.tool_calls) for t in tools_for_wake(ctx)],
+        retries=3,  # malformed tool arguments go back to the model this many times
+    )
+    messages: list[ModelMessage] = []
 
-    for turn in range(1, max_turns + 1):
-        result.turns = turn
-        if time.monotonic() > end:
-            result.stopped = "deadline"
-            break
-        completion = router.complete(messages, specs)  # AllProvidersDown propagates to the wake handler
-        result.provider = completion.provider
-        result.usage.input_tokens += completion.usage.input_tokens
-        result.usage.output_tokens += completion.usage.output_tokens
-        result.usage.cached_tokens += completion.usage.cached_tokens
-        msg = completion.message
-        messages.append(msg)
-        if not msg.tool_calls:
-            result.text = msg.content
-            result.stopped = "answer"
-            break
-        for call in msg.tool_calls:
-            key = (call.name, call.arguments)
-            seen[key] = seen.get(key, 0) + 1
-            if seen[key] > max_repeats:
-                output, is_error = json.dumps({"error": "same call repeated too often; change approach"}), True
-            else:
-                started = time.monotonic()
-                output, is_error = toolbox.execute(ctx, call.name, call.arguments)
-                log.info("tool %s %s in %.2fs", call.name, "error" if is_error else "ok", time.monotonic() - started)
-            result.tool_calls.append({"name": call.name, "error": is_error})
-            messages.append(Message("tool", output, tool_call_id=call.id))
+    async def go() -> None:
+        async with agent.iter(
+            build_context(ctx, pending or []),
+            deps=ctx,
+            usage_limits=UsageLimits(request_limit=max_turns),
+            timeout=deadline_s,
+        ) as run:
+            try:
+                async for _ in run:
+                    pass
+            finally:
+                messages.extend(run.all_messages())
+                u = run.usage
+                result.usage = Usage(u.input_tokens, u.output_tokens, u.cache_read_tokens)
+            assert run.result is not None
+            result.text = str(run.result.output)
+
+    try:
+        asyncio.run(go())
+    except UsageLimitExceeded:
+        result.stopped = "max_turns"
+    except RunTimedOut:
+        result.stopped = "deadline"
+    except (FallbackExceptionGroup, ProviderDown) as e:
+        raise AllProvidersDown(str(e)) from e
+    except UnexpectedModelBehavior as e:
+        log.warning("run stopped: %s", e)
+        result.stopped = "error"
+    responses = [m for m in messages if isinstance(m, ModelResponse)]
+    result.turns = len(responses)
+    result.provider = provider_of(responses[-1]) if responses else ""
     if result.stopped != "answer":
         result.text = result.text or f"(run stopped: {result.stopped})"
     result.text = ctx.pseudo.unmask(result.text)
