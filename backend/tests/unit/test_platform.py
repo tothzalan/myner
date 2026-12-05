@@ -293,6 +293,9 @@ def test_connect_flow_with_the_mock_bank(c, client):
     assert listed["last_synced_at"]
     assert c.state.get("user#alice", "recap-sched")  # the weekly recap is booked
     assert any(a["reason"] == "bank.connected" for a in activity.recent(c.state, "alice", 5))
+    # The scripted agent wrote no story, so the platform's plain first look stands in.
+    story = client.get("/users/alice/stories/latest?kind=first_look").json()
+    assert story["kind"] == "first_look" and story["cards"][0]["headline"] == "Your next payday"
 
 
 def test_first_story_and_recap(c, client):
@@ -355,3 +358,23 @@ def test_settings_and_reset(c, client):
     assert client.get("/users/alice/sources").json() == []
     assert SettingsStore(c.state).get("alice").frequency == "weekly"
     assert not [r for r in c.state.query("schedules", "") if r.get("user_id") == "alice"]
+
+
+def test_price_rise_demo_trigger_raises_the_biggest_monthly_charge(c, client):
+    assert client.post("/dev/users/alice/price-rise").status_code == 409  # nothing synced yet
+    connect_with_watcher(c)
+    with_llm(c, ScriptedModel(steps=[answer("ok")] * 5))
+    r = client.post("/dev/users/alice/price-rise").json()
+    assert r["counterparty"] and r["amount"] < 0
+    drain(c)
+    co = c.agent_dbs.checkout("alice")
+    try:
+        conn = co.connect()
+        rows = conn.execute(
+            "SELECT amount FROM bank_transactions WHERE counterparty = ? ORDER BY booking_date DESC LIMIT 2",
+            (r["counterparty"],),
+        ).fetchall()
+        conn.close()
+    finally:
+        c.agent_dbs.release(co)
+    assert rows[0][0] == r["amount"] and round(rows[1][0] - rows[0][0], 2) == 5.0

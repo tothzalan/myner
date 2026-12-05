@@ -97,6 +97,9 @@ class WakeHandler:
                 outcome = self._agent(msg)
                 if msg.kind == "recap":
                     loop.schedule_recap(self.c, msg.user_id)
+                if msg.kind == "event" and msg.reason == "bank.connected":
+                    # Turn limit or outage: never leave onboarding waiting. A later agent story supersedes it.
+                    loop.ensure_first_look(self.c, msg.user_id)
         except BaseException:
             self._release(msg)  # let SQS redeliver
             raise
@@ -300,7 +303,7 @@ class WakeHandler:
                 result = run_agent(
                     self.c.agent_model(),
                     ctx,
-                    max_turns=s.max_turns,
+                    max_turns=s.max_turns_build if _builds(msg) else s.max_turns,
                     deadline_s=s.run_timeout_s,
                     max_repeats=s.max_tool_repeats,
                     pending=pending,
@@ -396,3 +399,12 @@ class WakeHandler:
 
 def _brief(w: Watcher) -> dict[str, Any]:
     return {"id": w.id, "title": w.title, "promise": w.promise, "script": w.script}
+
+
+def _builds(msg: WakeMessage) -> bool:
+    """Wakes that set things up (first look, recap, fixing a watcher) get a bigger turn budget."""
+    return (
+        msg.kind == "recap"
+        or (msg.kind == "event" and msg.reason == "bank.connected")
+        or (msg.kind == "finding" and "broken" in msg.payload)
+    )

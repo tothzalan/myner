@@ -99,6 +99,40 @@ an LLM, and restored on the way back to the user.
 for identical tool calls, and failover through Pydantic AI's `FallbackModel` with our circuit breaker
 (`llm/router.py`).
 
+## The product loop: the agent composes, the platform guarantees
+
+Full contract for the app: [`docs/platform-api.md`](../docs/platform-api.md).
+
+- **Watchers** (`watch` tool, `core/watchers.py`): a promise ("Every Monday I compare your
+  subscriptions…") bound to one of the agent's scripts and a trigger (daily/weekly/monthly and/or
+  `salary.detected`, `transactions.new`, `bank.connected`). `create` test-runs the script and checks
+  its output contract (last stdout line is `{"summary", "findings": [{"key", ...}], "glance"?}`). The
+  worker then runs it as a `watch` wake **without the model**, books the next run itself, and logs a
+  quiet run when nothing new was found. A finding with a new `key` wakes the agent (`finding`); two
+  failed runs mark the watcher `broken` and wake the agent to fix it. New watchers wait in `preview`
+  for the user's "Keep it". At most 8. The registry lives in the state store, out of the machine's reach.
+- **Proposals** (`propose` tool, `core/proposals.py`): fact, because, action, effect and the
+  transaction ids behind them (checked against `bank.db`). At most 3 open; more are queued and the
+  most valuable is promoted when one is answered or expires (14 days). Only `confidence: high` and
+  `urgency: now|soon` may become a notification, through the existing budgeted gate. Decisions:
+  `approve` wakes the agent to do its part (watcher proposals are settled by the platform), `never`
+  wakes it to remember and slows the watcher that raised it.
+- **Read models** (`core/product.py`): glance (safe to spend from the forecast watcher's `glance`
+  output, range-checked, dropped after 36 h; payday falls back to the bank data), stories
+  (`tell_story`: first look and recap), sources, settings (frequency, Pause, lock-screen amounts).
+  None needs a model at read time.
+- **Recap**: a platform schedule (Sunday 17:00 UTC by default, follows the frequency setting) wakes
+  the agent with the week's watcher runs and proposals.
+- **Pause**: every wake except chat is skipped; watchers keep their slot.
+- **Dev clock**: in `make dev` a background ticker fires due schedules every 30 s.
+
+| Dev trigger | What it does |
+|---|---|
+| `POST /dev/users/{id}/reset` | forget the user (keeps fixture bank data), so onboarding starts fresh |
+| `POST /dev/users/{id}/price-rise` | the biggest monthly charge goes up €5 today, then sync |
+| `POST /dev/users/{id}/recap` | write this week's recap now |
+| `POST /dev/users/{id}/watchers/{wid}/run` | run a watcher now |
+
 ## Environments (`MYNER_ENV`)
 
 | | memory | local | cloud |
@@ -139,6 +173,10 @@ AWS. Check it once after the first deploy.
 ## Mocks and trade-offs (disclosed)
 
 - **Bank**: fixture data (`fixtures/*.json`, generated relative to today); no real bank yet.
+- **Bank catalog and consent**: `GET /banks` is a static list (letter tiles, no logos) and
+  `/mock-bank/consent` is a local page standing in for the bank's own sign-in. Connecting any bank
+  attaches the user's fixture accounts.
+- **Recap and watcher schedules locally**: fired by the dev clock ticker (memory env) or `make fire`.
 - **Tests**: a scripted fake LLM (`tests/conftest.py`) and an unisolated subprocess machine.
 - **Code Interpreter**: written to the API shapes, not yet run on AWS.
 - **agent.db stays in the worker**, not on the machine: the machine gets bank data as a read-only copy,

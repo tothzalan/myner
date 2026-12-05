@@ -136,6 +136,27 @@ class RunResult:
     usage: Usage = field(default_factory=Usage)
 
 
+BANK_SCHEMA = """Schema (no need to explore it):
+  bank_accounts(id, name, iban, currency)
+  bank_transactions(id, account_id, booking_date 'YYYY-MM-DD', amount REAL (negative = money out),
+    currency, counterparty, description, category ('salary', 'subscription', 'groceries', ...))"""
+
+FIRST_LOOK_PLAN = """## First look: the user just connected their bank and is waiting in the app
+Be quick and efficient: write scripts that compute everything in one run instead of exploring with many
+small queries. In this order:
+1. edit_file create tools/subscription_audit.py: recurring charges (same counterparty, similar amount,
+   about monthly); print the watcher JSON: summary, findings keyed by counterparty and current amount
+   (so a price change is a new key), and the monthly total. Run it once with shell.
+2. edit_file create tools/forecast.py: next payday from past salaries; safe to spend until then = current
+   balance proxy (income minus spending since the last payday) minus recurring charges still due before
+   payday; print the watcher JSON with glance {safe_to_spend, low, high, payday} and no findings.
+3. watch create both: subscription-check (weekly, on transactions.new) and forecast (daily, on
+   salary.detected and transactions.new), each with a promise and a because from the numbers you saw.
+4. tell_story kind=first_look, 3-4 cards with one number each (payday, subscriptions with up to 5 lines,
+   one surprise such as a fee or a price rise), proposal_id = the subscription-check watcher proposal.
+Then finish with one short sentence."""
+
+
 def _memory_block(ctx: ToolContext) -> str:
     if ctx.memory is None:
         return "(memory unavailable in this run)"
@@ -170,9 +191,11 @@ def build_context(ctx: ToolContext, pending: list[dict]) -> str:
         f"## Memory\n{_memory_block(ctx)}",
         block("Your saved tools (on your machine)", [f"- {n}: {d}" for n, d in saved], "(none yet)"),
         block("Pending wake-ups", [f"- {p['at']}: {p['reason']}" for p in pending], "(none)"),
-        f"## Data\nreadonly/bank.db: {stats[0]} transactions from {stats[1]} to {stats[2]}.",
+        f"## Data\nreadonly/bank.db: {stats[0]} transactions from {stats[1]} to {stats[2]}.\n{BANK_SCHEMA}",
         block("Recent runs", [f"- {s} [{r}]: {(m or '')[:200]}" for s, r, m in runs], "(first run)"),
     ]
+    if w.kind == "event" and w.reason == "bank.connected":
+        parts.append(FIRST_LOOK_PLAN)
     if w.kind == "chat":
         chat = ctx.memory.recent_turns(8) if ctx.memory else []
         history = [f"{t['role']}: {t['content'][:500]}" for t in chat]

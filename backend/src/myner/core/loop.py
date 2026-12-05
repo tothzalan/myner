@@ -200,3 +200,66 @@ def inject_price_rise(c: Container, user_id: str) -> Transaction | None:
 
 def sources(c: Container) -> SourceStore:
     return SourceStore(c.state)
+
+
+# ---------- first look safety net ----------
+
+
+def ensure_first_look(c: Container, user_id: str) -> bool:
+    """If the agent's first look ended without a story (turn limit, provider outage), write a plain one
+    from the bank data so the user is never left waiting on onboarding. Returns whether it wrote one."""
+    from myner.core.product import Story, StoryCard, StoryLine, StoryStore, expected_payday
+
+    stories = StoryStore(c.state)
+    if stories.latest(user_id, "first_look") is not None:
+        return False
+    co = c.agent_dbs.checkout(user_id)
+    try:
+        conn = co.connect()
+        payday = expected_payday(conn)
+        recurring = conn.execute(
+            "SELECT counterparty, round(avg(amount), 2) a, count(*) n FROM bank_transactions WHERE amount < 0 "
+            "GROUP BY counterparty HAVING n >= 3 AND max(amount) - min(amount) < 1 ORDER BY a ASC LIMIT 6"
+        ).fetchall()
+        spent = conn.execute(
+            "SELECT -sum(amount) FROM bank_transactions WHERE amount < 0 AND booking_date >= date('now', '-30 day')"
+        ).fetchone()[0]
+        conn.close()
+    finally:
+        c.agent_dbs.release(co)
+    cards = []
+    if payday:
+        days = (payday - date.today()).days
+        cards.append(
+            StoryCard(
+                headline="Your next payday",
+                number=payday.strftime("%-d %b"),
+                caption=f"in {days} day{'s' if days != 1 else ''}, judging by your past salaries",
+            )
+        )
+    if recurring:
+        total = -sum(r[1] for r in recurring)
+        cards.append(
+            StoryCard(
+                headline=f"You have {len(recurring)} regular payments.",
+                number=f"€{total:,.2f}",
+                caption="a month, from the same payees at the same amount",
+                lines=[StoryLine(label=str(r[0])[:60], value=f"€{-r[1]:,.2f}") for r in recurring[:5]],
+            )
+        )
+    if spent:
+        cards.append(StoryCard(headline="Spent in the last 30 days", number=f"€{spent:,.0f}", caption="everything"))
+    if not cards:
+        cards.append(StoryCard(headline="I'm still reading your history.", caption="I'll tell you what I find."))
+    open_watchers = [p for p in ProposalStore(c.state).open(user_id) if p.kind == "watcher"]
+    stories.add(
+        user_id,
+        Story(
+            kind="first_look",
+            title="First look",
+            cards=cards,
+            proposal_id=open_watchers[0].id if open_watchers else None,
+        ),
+    )
+    log.warning("first look for %s: the agent wrote no story; wrote the plain one", user_id)
+    return True
