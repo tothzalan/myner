@@ -10,7 +10,7 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
 from myner.models import sortable_id, utcnow
 from myner.ports import StateStore
@@ -55,7 +55,8 @@ class SettingsStore:
 # ---------- first-run questionnaire ----------
 
 
-class OnboardingProfileIn(BaseModel):
+class OnboardingProfileFields(BaseModel):
+    name: str | None = None
     age_group: Literal["18-24", "25-34", "35-44", "45-54", "55+"]
     current_situation: Literal[
         "Student",
@@ -74,16 +75,18 @@ class OnboardingProfileIn(BaseModel):
         "I track my spending occasionally",
         "I actively manage my finances",
     ]
-    biggest_challenge: Literal[
-        "Saving money",
-        "Overspending",
-        "Debt",
-        "Investing",
-        "Growing my income",
-        "Planning for the future",
-        "Managing subscriptions",
-        "Staying consistent",
-    ]
+    biggest_challenge: list[
+        Literal[
+            "Saving money",
+            "Overspending",
+            "Debt",
+            "Investing",
+            "Growing my income",
+            "Planning for the future",
+            "Managing subscriptions",
+            "Staying consistent",
+        ]
+    ] = Field(min_length=1, max_length=8)
     financial_goals: list[
         Literal[
             "Build an emergency fund",
@@ -97,25 +100,6 @@ class OnboardingProfileIn(BaseModel):
             "Stop living paycheck to paycheck",
         ]
     ] = Field(min_length=1, max_length=9)
-    overspending_triggers: list[
-        Literal[
-            "Right after payday",
-            "Online shopping",
-            "Weekends",
-            "Traveling",
-            "Going out with friends",
-            "Sales and discounts",
-            "Stressful periods",
-            "I rarely overspend",
-        ]
-    ] = Field(min_length=1, max_length=8)
-    purchase_decisions: Literal[
-        "I buy things immediately",
-        "I think about it for a day or two",
-        "I research before buying",
-        "I compare multiple options",
-        "I rarely buy non-essential items",
-    ]
     app_values: list[
         Literal[
             "Find ways to save money",
@@ -127,23 +111,29 @@ class OnboardingProfileIn(BaseModel):
             "Future financial projections",
             "Personalized financial coaching",
         ]
-    ] = Field(min_length=1, max_length=2)
+    ] = Field(min_length=1, max_length=3)
 
-    @field_validator("financial_goals", "overspending_triggers", "app_values")
+    @field_validator("biggest_challenge", "financial_goals", "app_values")
     @classmethod
     def unique_options(cls, values: list[str]) -> list[str]:
         if len(values) != len(set(values)):
             raise ValueError("duplicate choices are not allowed")
         return values
 
-    @model_validator(mode="after")
-    def rarely_overspends_is_exclusive(self) -> OnboardingProfileIn:
-        if "I rarely overspend" in self.overspending_triggers and len(self.overspending_triggers) > 1:
-            raise ValueError("'I rarely overspend' can't be combined with other triggers")
-        return self
+
+class OnboardingProfileIn(OnboardingProfileFields):
+    name: str
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, name: str) -> str:
+        name = name.strip()
+        if not name or len(name) > 80 or any(ord(char) < 32 or ord(char) == 127 for char in name):
+            raise ValueError("name must be 1–80 characters without control characters")
+        return name
 
 
-class OnboardingProfile(OnboardingProfileIn):
+class OnboardingProfile(OnboardingProfileFields):
     completed_at: str
 
 
@@ -153,7 +143,14 @@ class OnboardingProfileStore:
 
     def get(self, user_id: str) -> OnboardingProfile | None:
         item = self.state.get(_pk(user_id), "onboarding-profile")
-        return OnboardingProfile.model_validate(_strip(item)) if item else None
+        if not item:
+            return None
+        profile = _strip(item)
+        if isinstance(profile.get("biggest_challenge"), str):
+            profile["biggest_challenge"] = [profile["biggest_challenge"]]
+        profile.pop("overspending_triggers", None)
+        profile.pop("purchase_decisions", None)
+        return OnboardingProfile.model_validate(profile)
 
     def put(self, user_id: str, profile: OnboardingProfileIn) -> OnboardingProfile:
         existing = self.get(user_id)

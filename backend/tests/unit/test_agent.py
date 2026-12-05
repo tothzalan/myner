@@ -57,19 +57,18 @@ def test_tools_are_chosen_per_wake(c):
 
 def test_questionnaire_profile_is_in_agent_context(c):
     profile = OnboardingProfileIn(
+        name="Sam",
         age_group="25-34",
         current_situation="Student",
         spending_habits="I don't really track my spending",
-        biggest_challenge="Saving money",
+        biggest_challenge=["Saving money", "Debt"],
         financial_goals=["Build an emergency fund"],
-        overspending_triggers=["Online shopping"],
-        purchase_decisions="I research before buying",
-        app_values=["Help me avoid impulse purchases"],
+        app_values=["Help me avoid impulse purchases", "Find ways to save money", "Track subscriptions"],
     )
     OnboardingProfileStore(c.state).put("bob", profile)
     llm = with_llm(c, ScriptedModel(steps=[answer("I'll keep your goal in mind.")]))
     chat(c, "help me understand my spending")
     prompt = next(message.content for message in llm.calls[0] if message.role == "user")
     assert "Self-reported onboarding profile" in prompt
-    assert "Build an emergency fund" in prompt and "Help me avoid impulse purchases" in prompt
+    assert "Sam" in prompt and "Build an emergency fund" in prompt and "Help me avoid impulse purchases" in prompt
     assert "not verified" in prompt

@@ -60,7 +60,12 @@ final class AppStore {
         APIClient(baseURL: URL(string: serverURL) ?? URL(string: SharedConfig.defaultServer)!, userId: userId, token: token)
     }
 
-    var displayName: String { userId.prefix(1).uppercased() + userId.dropFirst() }
+    var displayName: String {
+        if let name = onboardingProfile?.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            return name
+        }
+        return userId.prefix(1).uppercased() + userId.dropFirst()
+    }
 
     /// What Home shows under "Needs you": at most three, minus the ones being answered.
     var needsYou: [Proposal] { ProposalList.visible(proposals.value ?? [], hiding: decisions.hidden) }
@@ -122,14 +127,15 @@ final class AppStore {
             let (list, profile) = try await (sourceRequest, profileRequest)
             sources.send(.succeeded(list))
             onboardingProfile = profile
-            gate.send(.launchDataLoaded(hasProfile: profile != nil, hasSources: !list.isEmpty))
+            let hasProfile = profile?.name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            gate.send(.launchDataLoaded(hasProfile: hasProfile, hasSources: !list.isEmpty))
         } catch {
             sources.send(.failed(error.localizedDescription))
             gate.send(.loadFailed(error.localizedDescription))
         }
     }
 
-    func submitQuestionnaire(_ profile: OnboardingProfile) async {
+    func submitQuestionnaire(_ profile: OnboardingProfileRequest) async {
         guard !questionnaireSaving else { return }
         questionnaireSaving = true
         questionnaireError = nil
