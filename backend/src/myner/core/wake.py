@@ -230,7 +230,7 @@ class WakeHandler:
                 InboxItem(
                     user_id=msg.user_id,
                     kind="chat_reply",
-                    title="myner",
+                    title="Otis",
                     body=result.text,
                     wake_id=msg.id,
                     data={"in_reply_to": msg.payload.get("message_id")},
@@ -263,7 +263,7 @@ class WakeHandler:
                     InboxItem(
                         user_id=msg.user_id,
                         kind="chat_reply",
-                        title="myner",
+                        title="Otis",
                         wake_id=msg.id,
                         body="Sorry, I couldn't reach my AI providers. Please try again later.",
                     )
