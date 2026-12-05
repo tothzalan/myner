@@ -140,7 +140,37 @@ Routes for the app: `src/myner/api/platform.py`.
 | S3, DynamoDB, SQS, EventBridge, Scheduler, Secrets | in-process fakes | AWS Emulator | AWS |
 | Machine | subprocess (not isolated; tests only) | hardened Docker (`--network none`, read-only root, no caps) | AgentCore Code Interpreter |
 | Worker | thread in the API | `make worker` (polls SQS) | SQS-triggered Lambda |
-| Bank | fixture bank | fixture bank | fixture bank (Enable Banking plugs in as a `BankSource`) |
+| Bank | fixture bank, or Enable Banking when configured | same | same |
+
+## Real bank (Enable Banking)
+
+With `ENABLE_BANKING_APP_ID` and `ENABLE_BANKING_PEM_PATH` set in `.env`, the backend reads real
+accounts through Enable Banking instead of the fixture bank. `make setup/dev/api/worker` install and
+run with the `banking` extra (pyjwt for the app's signed requests).
+
+| Variable | Use |
+|---|---|
+| `ENABLE_BANKING_APP_ID`, `ENABLE_BANKING_PEM_PATH` | the app id and its private key (absolute path; `*.pem` is git-ignored) |
+| `ENABLE_BANKING_COUNTRY` | which country's banks `GET /banks` lists (e.g. `HU`) |
+| `ENABLE_BANKING_REDIRECT_URL` | must match a redirect registered on the app (`https://localhost:8000/callback`) |
+
+How the connect works locally:
+
+1. `GET /banks` lists the country's banks that offer personal accounts, popular ones first.
+2. `POST /users/{id}/sources/connect` returns Enable Banking's consent URL plus the registered
+   redirect and our `return_url`.
+3. The app opens the consent pages in an in-app web view (`ios-app/Companion/Store/BankWebView.swift`).
+   Nothing serves `https://localhost:8000/callback`, so the web view catches that redirect and
+   opens `GET /enable-banking/return` with the same `code` and `state`.
+4. The backend swaps the code for a session and sends the web view on to `otis://connected`; the
+   app then calls `POST /sources/callback`, which reads the accounts and queues the first sync.
+
+**This reads real bank data.** The team's app is in Enable Banking's production environment and is
+used with our own accounts only. Transactions are sent to the LLM provider (DeepSeek) when the
+agent runs. That deviates from AGENTS.md's "sandbox data only" rule on purpose, for the demo; leave
+the two variables unset to stay on fixtures.
+
+Limits: on `make dev` the bank session lives in memory, so restarting the API means connecting again.
 
 ## Dev tools
 
@@ -172,10 +202,10 @@ AWS. Check it once after the first deploy.
 
 ## Mocks and trade-offs (disclosed)
 
-- **Bank**: fixture data (`fixtures/*.json`, generated relative to today); no real bank yet.
-- **Bank catalog and consent**: `GET /banks` is a static list (letter tiles, no logos) and
-  `/mock-bank/consent` is a local page standing in for the bank's own sign-in. Connecting any bank
-  attaches the user's fixture accounts.
+- **Bank without Enable Banking configured**: fixture data (`fixtures/*.json`, generated relative to
+  today), a static `GET /banks` list (letter tiles, no logos) and `/mock-bank/consent`, a local page
+  standing in for the bank's sign-in. Sources made this way carry `mock: true`.
+- **Bank with Enable Banking configured**: real accounts, balances and transactions (see above).
 - **Recap and watcher schedules locally**: fired by the dev clock ticker (memory env) or `make fire`.
 - **Tests**: a scripted fake LLM (`tests/conftest.py`) and an unisolated subprocess machine.
 - **Code Interpreter**: written to the API shapes, not yet run on AWS.

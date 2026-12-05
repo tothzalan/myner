@@ -239,6 +239,8 @@ class Source(BaseModel):
     valid_until: str
     connected_at: str = Field(default_factory=lambda: utcnow().isoformat())
     last_synced_at: str | None = None
+    # Disclosed mock: True when the data comes from the fixture bank, False for Enable Banking.
+    mock: bool = False
 
 
 class SourceStore:
@@ -291,5 +293,5 @@ def bank_by_id(bank: str) -> dict[str, Any] | None:
     return next((b for b in BANKS if b["id"] == bank), None)
 
 
-def consent_until(today: date | None = None) -> str:
-    return ((today or date.today()) + timedelta(days=CONSENT_DAYS)).isoformat()
+def consent_until(today: date | None = None, days: int | None = None) -> str:
+    return ((today or date.today()) + timedelta(days=days or CONSENT_DAYS)).isoformat()

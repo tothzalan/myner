@@ -1,0 +1,99 @@
+# XcodeGen spec. Regenerate the project with: cd ios && xcodegen
+name: Companion
+options:
+  bundleIdPrefix: dev.hackathon.companion
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Companion:
+    type: application
+    platform: iOS
+    sources:
+      - path: Companion
+      - path: Shared
+    dependencies:
+      - target: OtisWidget
+    entitlements:
+      path: Companion/Companion.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.otis.companion
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.hackathon.companion.app
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_STRICT_CONCURRENCY: complete
+    info:
+      path: Companion/Info.plist
+      properties:
+        CFBundleDisplayName: Otis
+        UILaunchScreen:
+          UIColorName: Ground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  OtisWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Shared
+      # The API types, Theme (colours, OtisView) and Otis's artwork, shared with the app.
+      - path: Companion/API
+      - path: Companion/Theme
+      - path: Companion/Resources/Assets.xcassets
+    entitlements:
+      path: Widget/OtisWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.otis.companion
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.hackathon.companion.app.widget
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_STRICT_CONCURRENCY: complete
+        ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: NO
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Otis
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  CompanionTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: CompanionTests
+    dependencies:
+      - target: Companion
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_STRICT_CONCURRENCY: complete
+schemes:
+  Companion:
+    build:
+      targets:
+        Companion: all
+        CompanionTests: [test]
+    test:
+      config: Debug
+      targets:
+        - CompanionTests
+    run:
+      config: Debug
+      # Developer configuration for the local backend (no in-app settings screen).
+      environmentVariables:
+        MYNER_SERVER: http://127.0.0.1:8000
+        MYNER_USER: alice
+        MYNER_TOKEN: ""

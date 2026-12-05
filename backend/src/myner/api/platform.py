@@ -7,15 +7,16 @@ from datetime import date, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, field_validator
 
 from myner.api.deps import container
 from myner.container import Container
+from myner.core import connect as bank_connect
 from myner.core import loop
 from myner.core.product import (
-    BANKS,
     GlanceStore,
     SettingsStore,
     Source,
@@ -218,8 +219,12 @@ class CallbackIn(BaseModel):
 
 
 @router.get("/banks")
-def banks(country: str = "NL") -> list[dict]:
-    return BANKS
+def banks(country: str | None = None, c: Container = Depends(container)) -> list[dict]:
+    """Enable Banking's banks for the configured country when it is set up, else the mock catalog."""
+    try:
+        return bank_connect.banks(c)
+    except bank_connect.ConnectError as e:
+        raise HTTPException(502, str(e)) from e
 
 
 @router.get("/users/{user_id}/sources")
@@ -229,11 +234,34 @@ def list_sources(user_id: str, c: Container = Depends(container)) -> list[dict]:
 
 @router.post("/users/{user_id}/sources/connect")
 def connect(user_id: str, body: ConnectIn, c: Container = Depends(container)) -> dict:
-    if bank_by_id(body.bank) is None:
-        raise HTTPException(422, "unknown bank")
-    sid = SourceStore(c.state).start_session(user_id, body.bank)
-    base = c.settings.public_base_url.rstrip("/")
-    return {"session_id": sid, "auth_url": f"{base}/mock-bank/consent?session={sid}"}
+    try:
+        if bank_connect.bank_info(c, body.bank) is None:
+            raise HTTPException(422, "unknown bank")
+        sid = SourceStore(c.state).start_session(user_id, body.bank)
+        return {"session_id": sid, **bank_connect.start(c, user_id, body.bank, sid)}
+    except bank_connect.ConnectError as e:
+        raise HTTPException(502, str(e)) from e
+
+
+@router.get("/enable-banking/return")
+def enable_banking_return(
+    state: str = "", code: str | None = None, error: str | None = None, c: Container = Depends(container)
+) -> RedirectResponse:
+    """Where the app sends the bank's redirect (it catches the registered redirect URL and opens this
+    instead). Swaps the code for a session, then hands back to the app like the mock bank does."""
+    store = SourceStore(c.state)
+    sess = store.session(state)
+    if not sess:
+        return RedirectResponse(f"otis://connected?session={state}&error=expired", status_code=302)
+    if error or not code:
+        reason = "cancelled" if error in (None, "access_denied", "cancelled") else "failed"
+        return RedirectResponse(f"otis://connected?session={state}&error={reason}", status_code=302)
+    try:
+        bank_connect.finish(c, sess["user_id"], code)
+    except bank_connect.ConnectError:
+        return RedirectResponse(f"otis://connected?session={state}&error=failed", status_code=302)
+    store.approve_session(state)
+    return RedirectResponse(f"otis://connected?session={state}", status_code=302)
 
 
 @router.post("/users/{user_id}/sources/callback")
@@ -245,13 +273,22 @@ def callback(user_id: str, body: CallbackIn, c: Container = Depends(container)) 
     if not sess.get("approved"):
         raise HTTPException(409, "the bank has not approved this session")
     bank = bank_by_id(sess["bank"]) or {"id": sess["bank"], "name": sess["bank"]}
-    accounts = [
-        {"id": a.id, "name": a.name, "iban_last4": a.iban.replace(" ", "")[-4:]} for a in c.bank.accounts(user_id)
-    ]
+    try:
+        accounts = [
+            {"id": a.id, "name": a.name, "iban_last4": a.iban.replace(" ", "")[-4:]} for a in c.bank.accounts(user_id)
+        ]
+    except (KeyError, httpx.HTTPError) as e:
+        raise HTTPException(502, f"couldn't read the accounts: {e}") from e
+    real = bank_connect.is_real(c)
     src = store.put(
         user_id,
         Source(
-            id=f"src-{bank['id']}", bank=bank["id"], name=bank["name"], accounts=accounts, valid_until=consent_until()
+            id=f"src-{bank_connect.slug(bank['id'])}",
+            bank=bank["id"],
+            name=bank["name"],
+            accounts=accounts,
+            valid_until=consent_until(days=c.settings.enable_banking_consent_days if real else None),
+            mock=not real,
         ),
     )
     store.end_session(body.session_id)
