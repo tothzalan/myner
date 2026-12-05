@@ -198,13 +198,15 @@ def test_open_proposals_are_capped_at_three_and_the_queue_is_promoted():
     for i in range(3):
         store.add("u", make(f"p{i}"))
     q1 = store.add("u", make("small", "whenever", 5))
-    q2 = store.add("u", make("urgent", "now", 50))
-    assert q1.status == q2.status == "queued"
-    assert len(store.open("u")) == 3
-    first = store.open("u")[0]
+    assert q1.status == "queued"
+    q2 = store.add("u", make("urgent", "now", 50))  # more valuable than any open card: it jumps the queue
+    assert q2.status == "open" and len(store.open("u")) == 3
+    bumped = [p for p in store.list("u", "queued") if p.title != "small"]
+    assert len(bumped) == 1 and bumped[0].title.startswith("p")
+    first = next(p for p in store.open("u") if p.title != "urgent")
     store.decide("u", first.id, "not_now")
     titles = [p.title for p in store.open("u")]
-    assert "urgent" in titles and "small" not in titles  # most valuable queued one is promoted
+    assert bumped[0].title in titles and "small" not in titles  # most valuable queued one is promoted
     with pytest.raises(Conflict):
         store.decide("u", first.id, "approve")
     dup = make("dup")
@@ -442,3 +444,42 @@ def test_otis_may_not_ask_for_more_data_unless_a_kept_watcher_needs_it(c, client
     enqueue_sync(c, "alice")
     drain(c)
     assert [x["title"] for x in client.get("/users/alice/proposals?status=open").json()] == [ask["title"]]
+
+
+def test_a_valuable_card_jumps_the_queue_but_never_bumps_a_watcher_card():
+    from myner.adapters.memory import MemoryStateStore
+
+    store = ProposalStore(MemoryStateStore())
+
+    def make(title, kind="action", urgency="whenever", confidence="medium", amount=None):
+        return Proposal(
+            title=title,
+            because="b",
+            action="a",
+            effect="e",
+            kind=kind,
+            urgency=urgency,
+            confidence=confidence,
+            amount=amount,
+            watcher_id=title if kind == "watcher" else None,
+        )
+
+    # The first look leaves two watcher cards and a question open, as on real data; then a fee turns up.
+    store.add("u", make("Safe to spend", "watcher", confidence="high"))
+    store.add("u", make("Subscription check", "watcher", confidence="high"))
+    store.add("u", make("What are these moves?", "question", amount=2_940_670))
+    fee = store.add("u", make("Card fee every month", urgency="soon", confidence="high", amount=1196))
+    assert fee.status == "open"
+    assert {p.title for p in store.open("u")} == {"Safe to spend", "Subscription check", "Card fee every month"}
+    assert [p.title for p in store.list("u", "queued")] == ["What are these moves?"]
+    # A still more urgent card bumps the fee, never one of the watcher cards.
+    urgent = store.add("u", make("Overdraft tomorrow", urgency="now", confidence="high", amount=5000))
+    assert urgent.status == "open" and store.get("u", fee.id).status == "queued"
+    assert {p.title for p in store.open("u")} == {"Safe to spend", "Subscription check", "Overdraft tomorrow"}
+    # A weaker card waits.
+    assert store.add("u", make("Tiny tip", confidence="low")).status == "queued"
+    # Only watcher cards open: nothing to bump, so even an urgent card waits.
+    only = ProposalStore(MemoryStateStore())
+    for name in ("w1", "w2", "w3"):
+        only.add("u", make(name, "watcher"))
+    assert only.add("u", make("Urgent", urgency="now", confidence="high", amount=1)).status == "queued"

@@ -161,6 +161,35 @@ enum Fixtures {
         }
         """)
         #expect(s.status == .reconfirm && s.accounts.first?.ibanLast4 == "4471" && s.lastSyncedAt == nil)
+        #expect(s.accounts.first?.currency == nil && s.accountsSummary == "Betaalrekening ··4471")
+
+        // Revolut: an account per currency, every one named after the holder. One line per currency.
+        let rev = try Fixtures.decode(Source.self, """
+        {
+          "id": "src-revolut", "kind": "bank", "bank": "revolut", "name": "Revolut",
+          "accounts": [
+            {"id": "a1", "name": "Holder", "iban_last4": "4735", "currency": "HUF"},
+            {"id": "a2", "name": "Holder", "iban_last4": "4735", "currency": "USD"},
+            {"id": "a3", "name": "Holder", "iban_last4": "", "currency": "HUF"},
+            {"id": "a4", "name": "Holder", "iban_last4": "", "currency": "HUF"}
+          ],
+          "status": "active", "valid_until": null, "connected_at": null, "last_synced_at": null
+        }
+        """)
+        #expect(rev.accountLines.map(\.title) == ["HUF account", "USD account"])
+        #expect(rev.accountLines.map(\.count) == [3, 1] && rev.accountLines.first?.ibanLast4 == "4735")
+        #expect(rev.accountsSummary == "4 accounts · HUF, USD")
+
+        // Differently named accounts keep their names, with the currency when the bank sent it.
+        let ing = Source(
+            id: "s", kind: "bank", bank: "ing", name: "ING",
+            accounts: [
+                SourceAccount(id: "a", name: "Current", ibanLast4: "1111", currency: "EUR"),
+                SourceAccount(id: "b", name: "Savings", ibanLast4: "2222"),
+            ],
+            status: .active, validUntil: nil, connectedAt: nil, lastSyncedAt: nil
+        )
+        #expect(ing.accountLines.map(\.title) == ["Current · EUR", "Savings"])
 
         let start = try Fixtures.decode(ConnectStart.self, """
         {"session_id": "sess-1", "auth_url": "http://127.0.0.1:8000/mock-bank/consent?session=sess-1"}

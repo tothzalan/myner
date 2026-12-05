@@ -110,7 +110,20 @@ class ProposalStore:
         ):
             raise Conflict("this watcher already has a proposal waiting")
         open_now = [q for q in items if q.status == "open"]
-        p.status = "open" if len(open_now) < MAX_OPEN else "queued"
+        if len(open_now) < MAX_OPEN:
+            p.status = "open"
+            return self._put(user_id, p)
+        # Full: a more valuable card (a fee found now, say) takes the place of the least valuable open one,
+        # which waits in the queue instead. Watcher cards stay put: they are the user's keep-or-skip on
+        # what Otis set up, and a first-look story ends on one.
+        bumpable = [q for q in open_now if q.kind != "watcher"]
+        weakest = max(bumpable, key=Proposal.value, default=None)
+        if weakest is not None and p.value() < weakest.value():
+            weakest.status = "queued"
+            self._put(user_id, weakest)
+            p.status = "open"
+        else:
+            p.status = "queued"
         return self._put(user_id, p)
 
     def decide(self, user_id: str, pid: str, decision: Decision) -> Proposal:

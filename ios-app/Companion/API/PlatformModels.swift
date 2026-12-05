@@ -183,6 +183,17 @@ struct SourceAccount: Codable, Hashable, Sendable, Identifiable {
     let id: String
     let name: String
     let ibanLast4: String?
+    /// Sources saved before the backend sent it have none.
+    var currency: String? = nil
+}
+
+/// One line of a source's account list. A bank like Revolut opens an account per currency, each with
+/// the holder's name, so accounts that look alike are grouped by currency instead of listed eight times.
+struct AccountLine: Hashable, Sendable, Identifiable {
+    let id: String
+    let title: String
+    let count: Int
+    let ibanLast4: String?
 }
 
 struct Source: Codable, Hashable, Sendable, Identifiable {
@@ -197,6 +208,44 @@ struct Source: Codable, Hashable, Sendable, Identifiable {
     let validUntil: String?
     let connectedAt: String?
     let lastSyncedAt: String?
+
+    /// The accounts as the user should read them, in the bank's order: by currency when they all share
+    /// one name (Revolut's "HUF account ×4"), else by name, with the currency when the bank sent it.
+    var accountLines: [AccountLine] {
+        let byName = Set(accounts.map(\.name)).count > 1
+        var order: [String] = []
+        var groups: [String: [SourceAccount]] = [:]
+        for a in accounts {
+            let key = byName ? "\(a.name)|\(a.currency ?? "")" : (a.currency ?? "")
+            if groups[key] == nil { order.append(key) }
+            groups[key, default: []].append(a)
+        }
+        return order.compactMap { key in
+            guard let group = groups[key], let first = group.first else { return nil }
+            let title = byName
+                ? first.currency.map { "\(first.name) · \($0)" } ?? first.name
+                : first.currency.map { "\($0) account" } ?? first.name
+            let last4 = group.compactMap(\.ibanLast4).first { !$0.isEmpty }
+            return AccountLine(id: key, title: title, count: group.count, ibanLast4: last4)
+        }
+    }
+
+    /// The currencies held here, in the bank's order.
+    var currencies: [String] {
+        var seen: [String] = []
+        for c in accounts.compactMap(\.currency) where !seen.contains(c) { seen.append(c) }
+        return seen
+    }
+
+    /// One line for the whole source: "8 accounts · HUF, USD, EUR", or "Betaalrekening ··4471" for one.
+    var accountsSummary: String {
+        if accounts.count == 1, let a = accounts.first {
+            let last4 = a.ibanLast4.flatMap { $0.isEmpty ? nil : "··\($0)" }
+            return [a.name, last4].compactMap { $0 }.joined(separator: " ")
+        }
+        let count = "\(accounts.count) accounts"
+        return currencies.isEmpty ? count : "\(count) · \(currencies.joined(separator: ", "))"
+    }
 }
 
 struct ConnectStart: Codable, Hashable, Sendable {

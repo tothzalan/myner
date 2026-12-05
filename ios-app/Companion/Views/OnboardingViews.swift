@@ -235,22 +235,17 @@ private struct ConnectedScreen: View {
                     .font(Theme.otis(32))
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
-                    ForEach(source.accounts) { account in
-                        HStack(spacing: 12) {
-                            LetterTile(text: String(source.name.prefix(3)), size: 36)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(source.name) \(account.name)").font(.body.weight(.semibold))
-                                if let last4 = account.ibanLast4 { Text("··\(last4)").font(.caption).foregroundStyle(Theme.mute) }
-                            }
-                            Spacer()
-                            Pill(text: "Active", tone: .good)
-                        }
-                        .padding(14)
-                        .accessibilityElement(children: .combine)
-                        if account.id != source.accounts.last?.id { Divider().padding(.leading, 62) }
+                HStack(spacing: 12) {
+                    LetterTile(text: String(source.name.prefix(3)), size: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(source.name).font(.body.weight(.semibold))
+                        Text(source.accountsSummary).font(.caption).foregroundStyle(Theme.mute)
                     }
+                    Spacer()
+                    Pill(text: "Active", tone: .good)
                 }
+                .padding(14)
+                .accessibilityElement(children: .combine)
                 .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
 
                 reading
