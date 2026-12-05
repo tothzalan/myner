@@ -17,6 +17,7 @@ import io
 import os
 import shlex
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -180,7 +181,10 @@ class SubprocessMachine:
         (self.home / RO).chmod(0o555)
 
     def run(self, command: str, *, timeout_s: int) -> CommandResult:
-        env = {"PATH": os.environ.get("PATH", ""), "HOME": str(self.home), "PYTHONIOENCODING": "utf-8"}
+        # The backend's venv first, so `python` is the one with pandas (uv sync --extra machine), as in the
+        # cloud sandbox image. LC_ALL keeps sort and number formats the same as there.
+        path = os.pathsep.join([str(Path(sys.executable).parent), os.environ.get("PATH", "")])
+        env = {"PATH": path, "HOME": str(self.home), "PYTHONIOENCODING": "utf-8", "LC_ALL": "C.UTF-8"}
         start = time.monotonic()
         try:
             proc = subprocess.run(

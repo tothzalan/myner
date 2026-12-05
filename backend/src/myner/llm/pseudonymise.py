@@ -12,6 +12,35 @@ import re
 
 IBAN_RE = re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?\b")
 
+_UP = "A-ZÁÉÍÓÖŐÚÜŰ"
+_LOW = "a-záéíóöőúüű"
+# Two to four capitalised words, like "Kovács Anna" or "Anna Kovács-Tóth".
+PERSON_RE = re.compile(rf"^[{_UP}][{_LOW}]+\.?(?:[ -][{_UP}][{_LOW}]+\.?){{1,3}}$")
+BUSINESS_RE = re.compile(
+    r"\b(kft|zrt|nyrt|bt|ltd|llc|inc|gmbh|ag|sa|plc|bank|pay|payment|payments|services?|shop|store|market|"
+    r"food|foods|group|holding|company|co|online|digital|app|apps|budapest|hungary|magyarország|europe|"
+    r"insurance|biztosító|energy|telecom|mobile|airlines|air|hotel|cafe|café|bistro|restaurant|pizza|"
+    r"pharmacy|patika|gyógyszertár|posta|tesco|lidl|aldi|spar|auchan|penny|rossmann|dm|ikea|decathlon|"
+    r"revolut|wise|paypal|google|apple|amazon|netflix|spotify|adobe|microsoft|uber|bolt|wolt|foodora)\b",
+    re.IGNORECASE,
+)
+
+
+def looks_like_person(name: str) -> bool:
+    """A counterparty that reads as a person's name rather than a business. A heuristic: it masks a few
+    small businesses named after their owner too, which only costs the agent the merchant's name."""
+    name = name.strip()
+    return bool(PERSON_RE.match(name)) and not BUSINESS_RE.search(name)
+
+
+def name_variants(name: str) -> list[str]:
+    """A full name and its reversed order: banks write "Valcsev Dániel" or "Dániel Valcsev"."""
+    parts = name.split()
+    out = [name.strip()]
+    if len(parts) == 2:
+        out.append(f"{parts[1]} {parts[0]}")
+    return out
+
 
 class Pseudonymiser:
     def __init__(

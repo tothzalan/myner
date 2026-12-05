@@ -129,7 +129,8 @@ def test_agent_wake_calls_all_three_market_platform_tools(c):
                     subscriptions=["Spotify", "YouTube Premium", "Netflix"],
                 ),
                 answer(
-                    "You can save 42,000 Ft/year on your bank, 8,657 Ft/month on mobile, and $4.09/month in Romania."
+                    "You can save 42,000 Ft/year with a CIB package, 8,657 Ft/month on mobile with Tarifa L, "
+                    "and $4.09/month in Romania."
                 ),
             ]
         ),

@@ -47,7 +47,7 @@ worker: ## run the wake worker against the emulator
 	$(LOCAL) uv run --extra banking python -m myner.worker
 
 dev: ## no Docker at all: API + in-process worker on memory adapters
-	MYNER_ENV=memory uv run --extra banking uvicorn myner.api.app:app --reload --port 8000
+	MYNER_ENV=memory uv run --extra banking --extra machine uvicorn myner.api.app:app --reload --port 8000
 
 test: ## unit tests (memory adapters, scripted LLM; no Docker, no keys)
 	uv run pytest

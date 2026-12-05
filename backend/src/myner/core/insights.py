@@ -135,14 +135,30 @@ class _TxnRow:
         self.category = category
 
 
-class _RecurringRule:
-    __slots__ = ("counterparty", "usual_day", "amount", "last_date")
+STOPPED_AFTER_DAYS = 45  # a monthly charge not seen for this long has stopped (cancelled or lapsed)
 
-    def __init__(self, counterparty: str, usual_day: int, amount: float, last_date: date) -> None:
+
+class _RecurringRule:
+    __slots__ = ("counterparty", "usual_day", "amount", "last_date", "months", "extras")
+
+    def __init__(
+        self,
+        counterparty: str,
+        usual_day: int,
+        amount: float,
+        last_date: date,
+        months: int = 0,
+        extras: list[_TxnRow] | None = None,
+    ) -> None:
         self.counterparty = counterparty
         self.usual_day = usual_day
-        self.amount = amount  # positive outflow magnitude
+        self.amount = amount  # positive outflow magnitude of the latest usual charge (a price change shows here)
         self.last_date = last_date
+        self.months = months
+        self.extras = extras or []  # other charges from the same payee in a month that already had the usual one
+
+    def stopped(self, today: date) -> bool:
+        return (today - self.last_date).days > STOPPED_AFTER_DAYS
 
 
 def compute_insights(
@@ -277,6 +293,9 @@ def _resolve_cycle_start(txns: list[_TxnRow], today: date) -> date:
 
 
 def _detect_recurring_outflows(txns: list[_TxnRow]) -> list[_RecurringRule]:
+    """Payees charged about once a month. Each month's usual charge is the one nearest the payee's typical
+    amount; any other charge that month is an extra (a one-off top-up or second purchase), not a new price.
+    A month with only a different amount is a price change, so the rule's amount is the latest usual charge."""
     by_payee: dict[str, list[_TxnRow]] = defaultdict(list)
     for t in txns:
         if t.amount < 0 and not _is_salary(t):
@@ -284,21 +303,35 @@ def _detect_recurring_outflows(txns: list[_TxnRow]) -> list[_RecurringRule]:
 
     rules: list[_RecurringRule] = []
     for payee, items in by_payee.items():
-        months = {(t.booking_date.year, t.booking_date.month) for t in items}
-        if len(months) < 2:
+        by_month: dict[tuple[int, int], list[_TxnRow]] = defaultdict(list)
+        for t in items:
+            by_month[(t.booking_date.year, t.booking_date.month)].append(t)
+        if len(by_month) < 2:
             continue
         # Monthly-ish: roughly one charge per month, not 3x/week grocery shops.
-        if len(items) > len(months) * 1.4 and items[-1].category not in FIXED_CATEGORIES:
+        if len(items) > len(by_month) * 1.4 and items[-1].category not in FIXED_CATEGORIES:
             continue
-        mags = [abs(t.amount) for t in items]
+        singles = [abs(m[0].amount) for m in by_month.values() if len(m) == 1]
+        typical = statistics.median(singles or [abs(t.amount) for t in items])
+        usual: list[_TxnRow] = []
+        extras: list[_TxnRow] = []
+        for month in sorted(by_month):
+            charges = sorted(by_month[month], key=lambda t: abs(abs(t.amount) - typical))
+            usual.append(charges[0])
+            extras.extend(charges[1:])
+        mags = [abs(t.amount) for t in usual]
         avg_mag = sum(mags) / len(mags)
         spread = max(mags) - min(mags)
         is_fixed_cat = any(t.category in FIXED_CATEGORIES for t in items)
-        if not is_fixed_cat and spread > max(5.0, avg_mag * 0.2):
-            continue
-        days = sorted(t.booking_date.day for t in items)
+        if not is_fixed_cat and spread > max(5.0, avg_mag * 0.2) and len(set(mags[:-1])) > 1:
+            continue  # amounts all over the place (a steady price that changed once still counts)
+        days = sorted(t.booking_date.day for t in usual)
         usual_day = days[len(days) // 2]
-        rules.append(_RecurringRule(payee, usual_day, mags[-1], items[-1].booking_date))
+        rules.append(
+            _RecurringRule(payee, usual_day, mags[-1], usual[-1].booking_date, len(by_month), sorted(
+                extras, key=lambda t: t.booking_date
+            ))
+        )
     return sorted(rules, key=lambda r: -r.amount)
 
 
@@ -339,6 +372,8 @@ def _build_runway(
     upcoming: list[UpcomingBill] = []
     bills_by_date: dict[date, list[UpcomingBill]] = defaultdict(list)
     for rule in recurring:
+        if rule.stopped(today):
+            continue  # cancelled or lapsed: no bill coming
         for ym in {(today.year, today.month), (horizon_end.year, horizon_end.month)}:
             last_dom = calendar.monthrange(ym[0], ym[1])[1]
             cand = date(ym[0], ym[1], min(rule.usual_day, last_dom))
@@ -652,3 +687,104 @@ def _build_breakdown(
         everyday_total=round(everyday_total, 2),
         categories=slices,
     )
+
+
+# ---------- data brief for the first look ----------
+
+
+def _next_on_day(today: date, day: int) -> date:
+    """The next date (after today) that falls on this day of the month, clamped to short months."""
+    for months_ahead in (0, 1, 2):
+        y, m = today.year + (today.month - 1 + months_ahead) // 12, (today.month - 1 + months_ahead) % 12 + 1
+        d = date(y, m, min(day, calendar.monthrange(y, m)[1]))
+        if d > today:
+            return d
+    return today + timedelta(days=30)
+
+
+def data_brief(conn: sqlite3.Connection, today: date | None = None) -> str:
+    """A few plain lines the agent starts its first look from: balances, likely recurring charges, regular
+    inflows and the likely payday. Heuristics, labelled as such: the agent checks them in its own script."""
+    today = today or date.today()
+    accounts = conn.execute(
+        "SELECT a.name, b.currency, b.amount FROM bank_balances b LEFT JOIN bank_accounts a ON a.id = b.account_id"
+    ).fetchall()
+    rows = conn.execute(
+        "SELECT booking_date, amount, currency, counterparty, category FROM bank_transactions "
+        "ORDER BY booking_date ASC, id ASC"
+    ).fetchall()
+    txns: list[_TxnRow] = []
+    counts: dict[str, int] = defaultdict(int)
+    for r in rows:
+        try:
+            d = date.fromisoformat(str(r[0])[:10])
+        except ValueError:
+            continue
+        cur = str(r[2] or "EUR").upper()
+        counts[cur] += 1
+        txns.append(_TxnRow(d, float(r[1]), cur, str(r[3] or "Payment").strip() or "Payment", str(r[4] or "").lower()))
+    if not txns and not accounts:
+        return "(no bank data yet)"
+    currency = max(counts, key=lambda k: counts[k]) if counts else str(accounts[0][1] or "EUR").upper()
+    main = [t for t in txns if t.currency == currency]
+    lines = [f"Main currency: {currency} ({counts.get(currency, 0)} of {len(txns)} transactions)."]
+    if accounts:
+        total = sum(float(a[2]) for a in accounts if str(a[1] or "").upper() == currency)
+        lines.append(
+            "Balances: "
+            + "; ".join(f"{a[0] or 'account'} {float(a[2]):.2f} {a[1]}" for a in accounts)
+            + f". Total in {currency}: {total:.2f}."
+        )
+
+    found = [r for r in _detect_recurring_outflows(main) if not _is_move(r.counterparty, main)]
+    recurring = [r for r in found if not r.stopped(today)][:12]
+    stopped = [r for r in found if r.stopped(today)][:6]
+    if recurring:
+        lines.append(
+            f"Likely recurring charges in {currency}, still active (counterparty: latest usual amount, usual day, "
+            "last seen, months seen):"
+        )
+        for r in recurring:
+            line = f"- {r.counterparty}: {r.amount:.2f}, day {r.usual_day}, {r.last_date}, {r.months} months"
+            if r.extras:
+                extra = ", ".join(f"{abs(t.amount):.2f} on {t.booking_date}" for t in r.extras[-3:])
+                line += f"; plus separate one-off charge(s): {extra} (not a price change)"
+            lines.append(line)
+        lines.append(f"Sum of these per month: {sum(r.amount for r in recurring):.2f} {currency}.")
+    else:
+        lines.append("Likely recurring charges: none found by the simple rule.")
+    if stopped:
+        lines.append(
+            f"Stopped (no charge for over {STOPPED_AFTER_DAYS} days, so not a current subscription): "
+            + "; ".join(f"{r.counterparty}, last {abs(r.amount):.2f} on {r.last_date}" for r in stopped)
+            + "."
+        )
+
+    inflows: dict[str, list[_TxnRow]] = defaultdict(list)
+    for t in main:
+        if t.amount > 0:
+            inflows[t.counterparty].append(t)
+    regular = []
+    for who, items in inflows.items():
+        months = {(t.booking_date.year, t.booking_date.month) for t in items}
+        if len(months) >= 2:
+            days = sorted(t.booking_date.day for t in items)
+            regular.append((statistics.median(abs(t.amount) for t in items), who, days[len(days) // 2], len(months)))
+    regular.sort(reverse=True)
+    if regular:
+        lines.append("Regular inflows (counterparty: typical amount, usual day, months seen):")
+        lines += [f"- {who}: {amt:.2f}, day {day}, {n} months" for amt, who, day, n in regular[:3]]
+        amt, who, day, _ = regular[0]
+        lines.append(f"Likely payday: day {day} ({who}); next {_next_on_day(today, day).isoformat()}.")
+    else:
+        lines.append("Likely payday: no regular monthly inflow found.")
+
+    since = today - timedelta(days=30)
+    out = [t for t in main if t.amount < 0 and t.booking_date >= since and t.category not in MOVE_CATEGORIES]
+    spent = -sum(t.amount for t in out)
+    lines.append(f"Money out in the last 30 days (not counting moves between own pots): {spent:.2f} {currency}.")
+    return "\n".join(lines)
+
+
+def _is_move(counterparty: str, txns: list[_TxnRow]) -> bool:
+    return all(t.category in MOVE_CATEGORIES for t in txns if t.counterparty == counterparty and t.amount < 0)

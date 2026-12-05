@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from myner.api import app as api
+from myner.core import demo, market_data
 from myner.core.product import Source, SourceStore, consent_until
 from tests.conftest import ScriptedModel, answer, call, with_llm
 from tests.unit.test_platform import connect_with_watcher
@@ -39,7 +40,7 @@ def test_scenarios_need_bank_data(c, client):
     assert client.post("/dev/users/alice/admin/scenarios/salary").status_code == 409
     assert client.post("/dev/users/alice/admin/scenarios/nope").status_code == 404
     names = [s["name"] for s in client.get("/dev/admin/scenarios").json()]
-    assert names == ["salary", "price_rise", "hidden_fee", "impulse_spree"]
+    assert names == ["adobe", "spotify_rise", "bank_fees", "price_rise", "impulse_spree", "hidden_fee", "salary"]
 
 
 def test_expiry_simulator_only_changes_fixture_sources(c, client):
@@ -71,8 +72,17 @@ def test_salary_scenario_arrives_as_new_bank_data_and_clears_out(c, client):
     r = client.post("/dev/users/alice/admin/scenarios/salary").json()
     (txn,) = r["added"]
     assert txn["id"].startswith("demo-") and txn["category"] == "salary"
+    # Picking a scenario puts the row in Otis's data quietly: nothing wakes.
+    assert r["wake_id"] is None and drain(c) == []
+    assert rows(c, "SELECT 1 FROM bank_transactions WHERE id = ?", (txn["id"],)) == [(1,)]
+    bank = client.get("/dev/users/alice/admin/bank").json()
+    assert bank["unannounced"] == 1 and next(t for t in bank["transactions"] if t["id"] == txn["id"])["quiet"]
+
+    # Waking Otis announces it as new, so the payday flow runs as it would for a real salary.
+    assert client.post("/dev/users/alice/admin/wake").json()["announced"] == 1
     out = drain(c)
     assert any(m.kind == "event" and m.reason == "salary.detected" for m, _ in out)
+    assert client.get("/dev/users/alice/admin/bank").json()["unannounced"] == 0
     assert rows(c, "SELECT category FROM bank_transactions WHERE id = ?", (txn["id"],)) == [("salary",)]
     assert balance(c) == pytest.approx(before + txn["amount"])
 
@@ -90,11 +100,76 @@ def test_salary_scenario_arrives_as_new_bank_data_and_clears_out(c, client):
 def test_every_scenario_adds_demo_rows_in_the_accounts_currency(c, client):
     connect_with_watcher(c)
     with_llm(c, ScriptedModel(steps=[answer("ok")] * 40))
-    for name, n in (("hidden_fee", 3), ("impulse_spree", 6), ("price_rise", 1)):
+    scenes = (("hidden_fee", 1), ("impulse_spree", 6), ("adobe", 3), ("spotify_rise", 4), ("bank_fees", 3))
+    for name, n in scenes:
         added = client.post(f"/dev/users/alice/admin/scenarios/{name}").json()["added"]
         assert len(added) == n and all(t["id"].startswith("demo-") and t["amount"] < 0 for t in added)
-    drain(c)
-    assert rows(c, "SELECT count(*) FROM bank_transactions WHERE id LIKE 'demo-%'") == [(10,)]
+    assert rows(c, "SELECT count(*) FROM bank_transactions WHERE id LIKE 'demo-%'") == [(17,)]
+
+
+def test_the_price_rise_raises_the_latest_charge_instead_of_adding_one(c, client):
+    connect_with_watcher(c)
+    total = rows(c, "SELECT count(*) FROM bank_transactions")
+    (edited,) = client.post("/dev/users/alice/admin/scenarios/price_rise").json()["added"]
+    assert not edited["id"].startswith("demo-") and rows(c, "SELECT count(*) FROM bank_transactions") == total
+    history = rows(
+        c,
+        "SELECT amount FROM bank_transactions WHERE counterparty = ? ORDER BY booking_date",
+        (edited["counterparty"],),
+    )
+    assert history[-1] == (edited["amount"],) and len({a for (a,) in history[:-1]}) == 1
+    assert edited["amount"] < history[0][0]  # dearer than every earlier month
+    bank = client.get("/dev/users/alice/admin/bank").json()
+    assert bank["unannounced"] == 1
+    assert client.post("/dev/users/alice/admin/wake").json()["announced"] == 1
+
+
+def test_the_adobe_scenario_charges_the_hungarian_price_every_month(c, client):
+    connect_with_watcher(c)
+    added = client.post("/dev/users/alice/admin/scenarios/adobe?wake=true").json()["added"]
+    cur = added[0]["currency"]
+    assert {t["counterparty"] for t in added} == {"Adobe"} and {t["category"] for t in added} == {"subscription"}
+    assert {t["amount"] for t in added} == {-demo._from_huf(demo.adobe_hungary_huf(c), cur)}
+    # The same Hungarian price the EU country comparison starts from, so the two tell one story.
+    hu = market_data.evaluate_eu_subscription_savings(market_data.store_for(c.settings), subscriptions=["Adobe"])
+    assert demo.adobe_hungary_huf(c) == hu["baseline_monthly_total_huf"] == 16910
+    assert len({t["booking_date"] for t in added}) == 3
+
+
+def test_a_scene_goes_in_quietly_and_no_sync_turns_it_into_news(c, client):
+    """The demo adds Adobe; Otis finds it the next time he runs, but nothing wakes him until asked."""
+    connect_with_watcher(c)
+    r = client.post("/dev/users/alice/admin/scenarios/adobe").json()
+    assert r["wake_id"] is None and c.queue.pending() == 0
+    assert rows(c, "SELECT count(*) FROM bank_transactions WHERE id LIKE 'demo-%' AND counterparty = 'Adobe'") == [(3,)]
+
+    # A later sync finds the rows already there: no transactions.new, no agent run.
+    client.post("/dev/users/alice/admin/sync")
+    assert [(m.kind, o.detail) for m, o in drain(c)] == [("bank_sync", "0 new transactions")]
+    assert client.get("/dev/users/alice/admin/bank").json()["unannounced"] == 3
+
+
+def test_spotify_doubles_and_bank_fees_name_the_bank(c, client):
+    connect_with_watcher(c)
+    spotify = client.post("/dev/users/alice/admin/scenarios/spotify_rise").json()["added"]
+    cur = spotify[0]["currency"]
+    by_date = sorted(spotify, key=lambda t: t["booking_date"])
+    old, new = -demo.money(demo.SPOTIFY_OLD_EUR, cur), -demo.money(demo.SPOTIFY_NEW_EUR, cur)
+    assert [t["amount"] for t in by_date] == [old, old, old, new] and new == 2 * old
+    assert demo.money(demo.SPOTIFY_OLD_EUR, "HUF") == 1000 and demo.money(demo.SPOTIFY_NEW_EUR, "HUF") == 2000
+
+    fees = client.post("/dev/users/alice/admin/scenarios/bank_fees").json()["added"]
+    pkg = demo.bank_package(c, "alice")
+    assert {t["category"] for t in fees} == {"bank_fee"} and {t["counterparty"] for t in fees} == {pkg["bank"]}
+    assert "Részvénytársaság" not in pkg["bank"] and pkg["rank"] == demo.BANK_PACKAGE_RANK
+    assert len(fees) == 3 and {t["description"] for t in fees} == {
+        f"{pkg['package_name']} account package, monthly fee"
+    }
+    # A real package from the MNB snapshot, dearer than the cheapest one the comparison will offer.
+    profiles = {p["slug"]: p for p in market_data.store_for(c.settings).bank_packages()["profiles"]}
+    cheapest = profiles[pkg["profile"]]["packages"][0]
+    assert cheapest["annual_fee_huf"] < pkg["annual_fee_huf"]
+    assert {t["amount"] for t in fees} == {-demo._from_huf(round(pkg["annual_fee_huf"] / 12), fees[0]["currency"])}
 
 
 def test_edit_hide_and_restore_a_real_transaction(c, client):
@@ -164,7 +239,7 @@ def test_overview_and_machine(c, client):
 
 def test_page_is_served_locally(client):
     r = client.get("/admin")
-    assert r.status_code == 200 and "demo control room" in r.text
+    assert r.status_code == 200 and "<title>Otis, live</title>" in r.text
 
 
 def test_no_authentication_anywhere(c, monkeypatch):

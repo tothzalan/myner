@@ -11,6 +11,7 @@ from myner.bank.broker import BankBroker
 from myner.bank.enable_banking import EnableBankingClient, EnableBankingConfig, EnableBankingSource
 from myner.bank.fixture import FixtureBank
 from myner.bank.overlay import DemoOverlay
+from myner.bank.sample import SampleOrRealBank, wants_sample
 from myner.config import Settings
 from myner.core.agent_db import AgentDbStore
 from myner.core.inbox import Inbox, NotificationGate
@@ -43,8 +44,13 @@ class Container:
 
     @property
     def overlay(self) -> DemoOverlay:
-        """The admin page's demo changes over the real bank."""
-        return DemoOverlay(self.bank, self.blobs)
+        """The admin page's demo changes over the real bank (or, for a user who chose sample data and
+        hasn't connected a bank yet, over the fixture bank)."""
+        bank = self.bank
+        if isinstance(bank, EnableBankingSource):
+            fixture = FixtureBank(self.settings.fixtures_dir, self.blobs)
+            bank = SampleOrRealBank(bank, fixture, lambda u: wants_sample(self.state, u))
+        return DemoOverlay(bank, self.blobs)
 
     @property
     def broker(self) -> BankBroker:

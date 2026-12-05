@@ -16,7 +16,7 @@ from myner.core.tools import ToolContext
 from myner.devclock import enqueue_sync
 from myner.llm.pseudonymise import Pseudonymiser
 from myner.models import WakeMessage
-from tests.conftest import ScriptedModel, answer, call, with_llm
+from tests.conftest import ScriptedModel, answer, with_llm
 from tests.unit.test_wake_and_api import drain
 
 
@@ -143,7 +143,7 @@ def test_chart_v1_validation_and_chat_inline_tag(c, client):
                         )
                     ]
                 ),
-                answer("You spent **€105.50** on takeaway."),
+                answer("Here is your takeaway spend by place."),  # an unsourced sum would go back (core/grounding.py)
             ]
         ),
     )
@@ -152,3 +152,35 @@ def test_chart_v1_validation_and_chat_inline_tag(c, client):
     turns = client.get("/users/alice/chats").json()
     reply = next(t["content"] for t in reversed(turns) if t["role"] == "assistant")
     assert "[[chart:takeaway]]" in reply
+
+
+def _row(day, amount, payee, category="subscriptions"):
+    from datetime import date as d
+
+    from myner.core.insights import _TxnRow
+
+    return _TxnRow(d.fromisoformat(day), amount, "HUF", payee, category)
+
+
+def test_recurring_keeps_the_usual_price_and_sets_extras_and_stopped_charges_apart():
+    from datetime import date as d
+
+    from myner.core.insights import _detect_recurring_outflows
+
+    rows = [
+        # Google: 2,690 each month, plus a separate 6,900 purchase days after the November charge
+        _row("2026-09-12", -2690, "Google"), _row("2026-10-12", -2690, "Google"),
+        _row("2026-11-12", -2690, "Google"), _row("2026-11-14", -6900, "Google"),
+        # Anthropic: last paid in August, so stopped by December
+        _row("2026-06-15", -7500, "Anthropic"), _row("2026-07-15", -7500, "Anthropic"),
+        _row("2026-08-15", -7500, "Anthropic"),
+        # Spotify: the usual charge itself went up, a price rise
+        _row("2026-09-03", -1000, "Spotify"), _row("2026-10-03", -1000, "Spotify"),
+        _row("2026-11-03", -2000, "Spotify"),
+    ]
+    rules = {r.counterparty: r for r in _detect_recurring_outflows(rows)}
+    today = d(2026, 12, 5)
+    g = rules["Google"]
+    assert g.amount == 2690 and [abs(x.amount) for x in g.extras] == [6900] and not g.stopped(today)
+    assert rules["Anthropic"].stopped(today)
+    assert rules["Spotify"].amount == 2000 and not rules["Spotify"].extras

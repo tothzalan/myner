@@ -37,16 +37,19 @@ def test_bank_connect_wakes_agent_which_remembers_notifies_and_schedules(c):
             call("schedule_wakeup", at="2099-01-01T00:00:00+00:00", reason="x"),  # too far: error back to model
             call("schedule_wakeup", at=_tomorrow(), reason="monthly subscription audit", note="run sub_audit"),
             answer("Set up: remembered salary day, notified, scheduled an audit."),
+            answer("Forecast built."),  # the follow-up forecast wake
         ]
     )
     with_llm(c, llm)
     c.queue.send(WakeMessage(user_id="alice", kind="bank_sync", reason="connect"))
     outcomes = drain(c)
-    assert [(m.kind, o.status) for m, o in outcomes] == [("bank_sync", "done"), ("event", "done")]
-    assert outcomes[1][0].reason == "bank.connected"
+    assert [(m.kind, o.status) for m, o in outcomes] == [("bank_sync", "done"), ("event", "done"), ("event", "done")]
+    assert [m.reason for m, _ in outcomes[1:]] == ["bank.connected", "first_look.forecast"]
 
     first_prompt = llm.calls[0][1].content
     assert "bank.connected" in first_prompt and "HU42" not in first_prompt
+    assert "## Data brief" in first_prompt and "## First look" in first_prompt
+    assert "## Forecast" in llm.calls[-1][1].content and "## First look" not in llm.calls[-1][1].content
 
     co = c.agent_dbs.checkout("alice")
     conn = co.connect()
@@ -55,7 +58,7 @@ def test_bank_connect_wakes_agent_which_remembers_notifies_and_schedules(c):
     assert mem.get("/memories/about-me.md") is None  # background runs can't write user topics
     assert "10th" in mem.get("/memories/agent-notes/next.md")["content"]
     assert "agent-notes" in llm.calls[1][-1].content or "background" in llm.calls[1][-1].content
-    assert conn.execute("SELECT count(*) FROM runs").fetchone()[0] == 1
+    assert conn.execute("SELECT count(*) FROM runs").fetchone()[0] == 2
     assert [i.title for i in c.inbox.list("alice")] == ["Welcome"]
     assert len(c.state.query("user#alice", "sched#")) == 1
 
@@ -110,7 +113,7 @@ def test_api_chat_roundtrip(c):
         assert client.get("/health").json() == {"ok": True, "env": "memory"}
         r = client.post("/users/alice/bank/sync")
         assert r.status_code == 202
-        llm.steps.insert(0, answer("connected"))  # the bank.connected wake
+        llm.steps[:0] = [answer("connected"), answer("forecast")]  # the bank.connected and forecast wakes
         drain(c)
         r = client.post("/users/alice/chat", json={"message": "How much do I spend on takeaway?"})
         assert r.status_code == 202

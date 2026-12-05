@@ -134,8 +134,17 @@ class Trace:
         ev["ms"] = self._ms() - ev["at_ms"]
         self._save()
 
+    def check(self, verdict: dict[str, list[str]], *, sent_back: bool, kind: str = "numbers") -> None:
+        """A check on a chat reply (core/grounding.py). numbers: what it checked, what had no source.
+        findings: which comparison savings it looked for (checked) and which the reply left out (unbacked)."""
+        event = {"type": "check", "kind": kind, "at_ms": self._ms(), "sent_back": sent_back, **verdict}
+        self.data["events"].append(event)
+        if kind == "numbers":
+            self.data["grounding"] = {**verdict, "sent_back": sent_back}
+        self._save()
+
     def finish(self, *, stopped: str, text: str, turns: int, provider: str, usage: dict[str, int]) -> None:
-        self.data["status"] = "done" if stopped == "answer" else stopped
+        self.data["status"] = "done" if stopped in ("answer", "story") else stopped
         self.data["result"] = {
             "stopped": stopped,
             "text": text,  # already unmasked: what the user saw

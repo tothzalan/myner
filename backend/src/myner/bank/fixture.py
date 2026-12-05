@@ -78,6 +78,8 @@ class FixtureBank:
         rng = random.Random(f"{user_id}-{spec.get('seed', 1)}")
         start = self.today - timedelta(days=30 * spec.get("months", 4))
         default_account = spec["accounts"][0]["id"]
+        # A transaction is in its account's currency (a HUF account's payments are in forints).
+        currency = {a["id"]: a.get("currency", "EUR") for a in spec["accounts"]}
         out: list[Transaction] = []
 
         for r in spec.get("recurring", []):
@@ -93,6 +95,7 @@ class FixtureBank:
                             account_id=r.get("account", default_account),
                             booking_date=when,
                             amount=r["amount"],
+                            currency=currency.get(r.get("account", default_account), "EUR"),
                             counterparty=r["counterparty"],
                             description=r.get("description", ""),
                             category=r.get("category"),
@@ -113,6 +116,7 @@ class FixtureBank:
                             account_id=s.get("account", default_account),
                             booking_date=day,
                             amount=amount,
+                            currency=currency.get(s.get("account", default_account), "EUR"),
                             counterparty=who,
                             description=s.get("description", "Card payment"),
                             category=s.get("category"),
