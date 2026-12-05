@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import sqlite3
 import tarfile
 
 import pytest
@@ -75,6 +76,63 @@ def test_sensitive_topics_and_chats_follow_the_users_settings(c, setup):
     mem.set_setting("chat_search", "0")
     files = readonly_copy(co, mem)
     assert "memories/health.md" in files and "chats.jsonl" not in files
+
+
+def test_readonly_bank_copy_omits_account_and_free_text_identifiers(c, setup):
+    co, _ = setup
+    with co.connect() as conn:
+        account_id, iban = conn.execute("SELECT id, iban FROM bank_accounts LIMIT 1").fetchone()
+        txn_id, txn_account, counterparty, description = conn.execute(
+            "SELECT id, account_id, counterparty, description FROM bank_transactions LIMIT 1"
+        ).fetchone()
+
+    data = readonly_copy(co, None)["bank.db"]
+    db = sqlite3.connect(":memory:")
+    db.deserialize(data)
+    account_columns = {row[1] for row in db.execute("PRAGMA table_info(bank_accounts)")}
+    transaction_columns = {row[1] for row in db.execute("PRAGMA table_info(bank_transactions)")}
+    assert "iban" not in account_columns
+    assert "description" not in transaction_columns and "synced_at" not in transaction_columns
+
+    account = db.execute("SELECT id, name FROM bank_accounts LIMIT 1").fetchone()
+    txn = db.execute(
+        "SELECT id, account_id, counterparty FROM bank_transactions WHERE counterparty=?", (counterparty,)
+    ).fetchone()
+    assert account[0].startswith("ACCOUNT_") and account[0] != account_id
+    assert account[1] == "Current account"
+    assert txn[0].startswith("TXN_") and txn[0] != txn_id
+    assert txn[1].startswith("ACCOUNT_") and txn[1] != txn_account
+    assert txn[2] == counterparty
+    assert (
+        account_id.encode() not in data
+        and txn_id.encode() not in data
+        and iban.encode() not in data
+        and description.encode() not in data
+    )
+
+    next_data = readonly_copy(co, None)["bank.db"]
+    next_db = sqlite3.connect(":memory:")
+    next_db.deserialize(next_data)
+    assert next_db.execute("SELECT id FROM bank_accounts LIMIT 1").fetchone()[0] == account[0]
+    next_txn = next_db.execute("SELECT id FROM bank_transactions WHERE counterparty=?", (counterparty,)).fetchone()[0]
+    assert next_txn == txn[0]
+    next_db.close()
+    db.close()
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Current account", "Current account"),
+        ("Savings", "Savings"),
+        ("Alice's holiday account", "Account"),
+        (None, "Account"),
+    ],
+)
+def test_bank_copy_keeps_only_coarse_account_type(name, expected):
+    from myner.core.machine import _safe_account_name
+
+    assert _safe_account_name(name) == expected
 
 
 def test_a_concurrent_wake_that_saved_first_wins(c, setup):

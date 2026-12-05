@@ -237,10 +237,25 @@ class WakeHandler:
         conn = co.connect()
         try:
             ibans = [r[0] for r in conn.execute("SELECT iban FROM bank_accounts") if r[0]]
+            account_ids = sorted(
+                row[0]
+                for row in conn.execute(
+                    "SELECT id FROM bank_accounts WHERE id IS NOT NULL "
+                    "UNION SELECT account_id FROM bank_balances WHERE account_id IS NOT NULL "
+                    "UNION SELECT account_id FROM bank_transactions WHERE account_id IS NOT NULL"
+                )
+            )
+            transaction_ids = [r[0] for r in conn.execute("SELECT id FROM bank_transactions ORDER BY id")]
         finally:
             conn.close()
         names = [n for n in [mem.setting("display_name")] if n]
-        return Pseudonymiser(ibans=ibans, names=names)
+        return Pseudonymiser(
+            ibans=ibans,
+            names=names,
+            account_ids=account_ids,
+            transaction_ids=transaction_ids,
+            scope=co.user_id,
+        )
 
     @staticmethod
     def _policy(msg: WakeMessage, mem: Memory) -> Policy:
@@ -281,7 +296,8 @@ class WakeHandler:
                 migrate_legacy(mem, legacy)
             finally:
                 legacy.close()
-            machine = UserMachine(msg.user_id, self.c.machines, self.c.blobs, lambda: readonly_copy(co, mem))
+            pseudo = self._pseudonymiser(co, mem)
+            machine = UserMachine(msg.user_id, self.c.machines, self.c.blobs, lambda: readonly_copy(co, mem, pseudo))
             ctx = ToolContext(
                 user_id=msg.user_id,
                 wake=msg,
@@ -292,7 +308,7 @@ class WakeHandler:
                 state=self.c.state,
                 blobs=self.c.blobs,
                 gate=self.c.gate,
-                pseudo=self._pseudonymiser(co, mem),
+                pseudo=pseudo,
                 memory=mem,
                 policy=self._policy(msg, mem),
             )

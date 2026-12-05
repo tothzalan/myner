@@ -92,8 +92,12 @@ export. `DELETE /users/{id}/chats/{wake_id}?forget=true` also undoes what memory
 **Tool shelf.** The agent saves its own tools as `tools/<name>.py` in its home (docstring first line =
 description) and runs them with `shell`. Every prompt lists the saved tools.
 
-**Privacy.** IBANs and the user's name are pseudonymised (`ACCT_1`, `PERSON_1`) before any text reaches
-an LLM, and restored on the way back to the user.
+**Privacy.** Before content reaches an LLM, IBANs and the user's name are pseudonymised (`ACCT_1`,
+`PERSON_1`). The machine's bank copy also replaces account and transaction IDs with stable,
+user-scoped tokens, replaces custom account names with coarse account-type labels, and omits
+free-text transaction descriptions.
+Merchant names, dates, amounts, balances, memory, and relevant chat text can still reach the configured
+provider; the code does not guarantee provider-side retention or training terms.
 
 **Loop guards** (`core/agent.py`): a request limit (max turns), a wall-clock deadline, a repeat guard
 for identical tool calls, and failover through Pydantic AI's `FallbackModel` with our circuit breaker
@@ -166,9 +170,9 @@ How the connect works locally:
    app then calls `POST /sources/callback`, which reads the accounts and queues the first sync.
 
 **This reads real bank data.** The team's app is in Enable Banking's production environment and is
-used with our own accounts only. Transactions are sent to the LLM provider (DeepSeek) when the
-agent runs. That deviates from AGENTS.md's "sandbox data only" rule on purpose, for the demo; leave
-the two variables unset to stay on fixtures.
+used with our own accounts only. Minimized transaction fields are sent to the LLM provider (DeepSeek)
+when the agent reads them. That deviates from AGENTS.md's "sandbox data only" rule on purpose, for the
+demo; leave the two variables unset to stay on fixtures.
 
 Limits: on `make dev` the bank session lives in memory, so restarting the API means connecting again.
 

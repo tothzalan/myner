@@ -42,11 +42,13 @@ def run(ctx, tool, **args):
 def test_shell_reads_bank_data_and_masks_ibans(ctx):
     script = (
         "import sqlite3; db = sqlite3.connect('readonly/bank.db');"
-        " print(db.execute('select count(*), (select iban from bank_accounts) from bank_transactions').fetchone())"
+        " print(db.execute('select count(*), (select id from bank_accounts), "
+        "(select id from bank_transactions) from bank_transactions').fetchone())"
     )
     res, err = run(ctx, "shell", command=f'python3 -c "{script}"')
     assert not err and res["exit_code"] == 0, res
-    assert "ACCT_1" in res["stdout"] and "HU42" not in res["stdout"]  # the real IBAN never reaches the model
+    assert "ACCOUNT_" in res["stdout"] and "TXN_" in res["stdout"]
+    assert "HU42" not in res["stdout"]  # the real IBAN never reaches the machine or model
 
 
 def test_shell_reports_failures_and_timeouts(ctx):

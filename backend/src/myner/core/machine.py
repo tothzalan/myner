@@ -27,6 +27,7 @@ from typing import Any
 
 from myner.core.agent_db import Checkout
 from myner.core.memory import Memory
+from myner.llm.pseudonymise import Pseudonymiser
 from myner.ports import BlobStore, Machines, MachineSession
 
 log = logging.getLogger(__name__)
@@ -152,9 +153,9 @@ def home_files(blobs: BlobStore, user_id: str, text_cap: int = 40_000) -> list[d
 # ---------- the read-only copy ----------
 
 
-def readonly_copy(co: Checkout, mem: Memory | None) -> dict[str, bytes]:
-    """bank.db, memories/*.md and chats.jsonl, as they are now. Sensitive topics only if the user opted in."""
-    files = {"bank.db": _bank_db(co.path)}
+def readonly_copy(co: Checkout, mem: Memory | None, pseudo: Pseudonymiser | None = None) -> dict[str, bytes]:
+    """Build fresh agent inputs; the bank copy omits account identifiers and free-text descriptions."""
+    files = {"bank.db": _bank_db(co.path, pseudo, scope=co.user_id)}
     if mem is None:
         return files
     include_sensitive = mem.flag("include_sensitive")
@@ -171,14 +172,80 @@ def readonly_copy(co: Checkout, mem: Memory | None) -> dict[str, bytes]:
     return files
 
 
-def _bank_db(agent_db: Path) -> bytes:
+def _bank_db(agent_db: Path, pseudo: Pseudonymiser | None = None, *, scope: str = "") -> bytes:
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "bank.db"
         with closing(sqlite3.connect(out)) as conn:
+            conn.row_factory = sqlite3.Row
             conn.execute("ATTACH DATABASE ? AS src", (str(agent_db),))
-            for table in ("bank_accounts", "bank_balances", "bank_transactions"):
-                conn.execute(f"CREATE TABLE {table} AS SELECT * FROM src.{table}")
+            account_ids = sorted(
+                row[0]
+                for row in conn.execute(
+                    "SELECT id FROM src.bank_accounts WHERE id IS NOT NULL "
+                    "UNION SELECT account_id FROM src.bank_balances WHERE account_id IS NOT NULL "
+                    "UNION SELECT account_id FROM src.bank_transactions WHERE account_id IS NOT NULL"
+                )
+            )
+            transaction_ids = [row[0] for row in conn.execute("SELECT id FROM src.bank_transactions ORDER BY id")]
+            pseudo = pseudo or Pseudonymiser(account_ids=account_ids, transaction_ids=transaction_ids, scope=scope)
+
+            conn.execute("CREATE TABLE bank_accounts(id TEXT PRIMARY KEY, name TEXT, currency TEXT)")
+            conn.executemany(
+                "INSERT INTO bank_accounts(id, name, currency) VALUES (?,?,?)",
+                [
+                    (pseudo.mask(str(row["id"])), _safe_account_name(row["name"]), row["currency"])
+                    for row in conn.execute("SELECT id, name, currency FROM src.bank_accounts ORDER BY id")
+                ],
+            )
+
+            conn.execute(
+                "CREATE TABLE bank_balances(account_id TEXT PRIMARY KEY, amount REAL, currency TEXT, as_of TEXT)"
+            )
+            conn.executemany(
+                "INSERT INTO bank_balances(account_id, amount, currency, as_of) VALUES (?,?,?,?)",
+                [
+                    (pseudo.mask(str(row["account_id"])), row["amount"], row["currency"], row["as_of"])
+                    for row in conn.execute("SELECT account_id, amount, currency, as_of FROM src.bank_balances")
+                ],
+            )
+
+            conn.execute(
+                "CREATE TABLE bank_transactions("
+                "id TEXT PRIMARY KEY, account_id TEXT, booking_date TEXT, amount REAL, currency TEXT, "
+                "counterparty TEXT, category TEXT)"
+            )
+            conn.executemany(
+                "INSERT INTO bank_transactions(id, account_id, booking_date, amount, currency, counterparty, "
+                "category) VALUES (?,?,?,?,?,?,?)",
+                [
+                    (
+                        pseudo.mask(str(row["id"])),
+                        pseudo.mask(str(row["account_id"])),
+                        row["booking_date"],
+                        row["amount"],
+                        row["currency"],
+                        row["counterparty"],
+                        row["category"],
+                    )
+                    for row in conn.execute(
+                        "SELECT id, account_id, booking_date, amount, currency, counterparty, category "
+                        "FROM src.bank_transactions"
+                    )
+                ],
+            )
             conn.execute("CREATE INDEX bank_transactions_date ON bank_transactions(booking_date)")
             conn.commit()
             conn.execute("DETACH DATABASE src")
         return out.read_bytes()
+
+
+def _safe_account_name(name: str | None) -> str:
+    """Keep only broad account-type hints; never send a bank's personalized account label."""
+    value = (name or "").casefold()
+    if any(term in value for term in ("saving", "savings", "megtakarítás")):
+        return "Savings"
+    if any(term in value for term in ("current", "checking", "chequing", "folyószámla")):
+        return "Current account"
+    if "credit" in value or "hitel" in value:
+        return "Credit account"
+    return "Account"
