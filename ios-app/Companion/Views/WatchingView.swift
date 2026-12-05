@@ -196,9 +196,8 @@ private struct WatcherDetail: View {
 
             if let chart = watcher.dashboard {
                 Section("Chart I made") {
-                    DashboardChart(name: chart)
-                        .frame(height: 280)
-                        .listRowInsets(EdgeInsets())
+                    DashboardChart(name: chart, compact: true)
+                        .padding(.vertical, 6)
                     NavigationLink("Open full screen") { DashboardView(name: chart, title: watcher.title) }
                 }
             }

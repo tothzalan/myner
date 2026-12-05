@@ -1,0 +1,635 @@
+"""Deterministic read-model for the iOS 'Your Money' overview charts (no LLM required at read time).
+
+Computes three complementary series directly from `agent.db` (`bank_balances`, `bank_transactions`)
+and the optional `GlanceStore` forecast:
+  1. `runway`    — 14-day booked balance history + projected path to next payday with bill step-downs
+  2. `pace`      — cumulative everyday spending pace vs. historical 3-cycle average (or 12-week bars for 90d)
+  3. `breakdown` — fixed bills vs. everyday categories with usual-spend deltas and top payees
+"""
+
+from __future__ import annotations
+
+import calendar
+import sqlite3
+import statistics
+from collections import defaultdict
+from datetime import date, timedelta
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from myner.core.product import expected_payday
+
+Period = Literal["cycle", "30d", "90d"]
+
+FIXED_CATEGORIES = {"rent", "subscription", "subscriptions", "utilities", "bank_fee", "bank_fees", "insurance", "loan"}
+INCOME_CATEGORIES = {"salary", "income"}
+
+CATEGORY_META: dict[str, tuple[str, str, Literal["fixed", "everyday"]]] = {
+    "rent": ("rent", "Rent & housing", "fixed"),
+    "subscription": ("subscriptions", "Subscriptions", "fixed"),
+    "subscriptions": ("subscriptions", "Subscriptions", "fixed"),
+    "utilities": ("utilities", "Utilities & internet", "fixed"),
+    "bank_fee": ("bank_fees", "Bank fees", "fixed"),
+    "bank_fees": ("bank_fees", "Bank fees", "fixed"),
+    "groceries": ("groceries", "Groceries", "everyday"),
+    "takeaway": ("takeaway", "Takeaway & dining", "everyday"),
+    "dining": ("takeaway", "Takeaway & dining", "everyday"),
+    "transport": ("transport", "Transport", "everyday"),
+    "shopping": ("shopping", "Shopping", "everyday"),
+}
+
+
+class UpcomingBill(BaseModel):
+    date: str
+    counterparty: str
+    amount: float
+
+
+class RunwayPoint(BaseModel):
+    date: str
+    balance: float
+    projected: bool = False
+    low: float | None = None
+    high: float | None = None
+    event: str | None = None
+
+
+class RunwaySeries(BaseModel):
+    currency: str = "EUR"
+    current_balance: float = 0.0
+    safe_to_spend: float | None = None
+    low: float | None = None
+    high: float | None = None
+    payday: str | None = None
+    days_to_payday: int | None = None
+    history: list[RunwayPoint] = Field(default_factory=list)
+    projection: list[RunwayPoint] = Field(default_factory=list)
+    upcoming_bills: list[UpcomingBill] = Field(default_factory=list)
+
+
+class PacePoint(BaseModel):
+    day: int
+    date: str
+    label: str
+    actual: float | None = None
+    usual: float = 0.0
+
+
+class PaceSeries(BaseModel):
+    bucket_kind: Literal["daily_cumulative", "weekly"] = "daily_cumulative"
+    period_label: str = "This cycle"
+    spent_so_far: float = 0.0
+    usual_at_this_point: float | None = None
+    delta: float | None = None
+    points: list[PacePoint] = Field(default_factory=list)
+
+
+class MerchantTotal(BaseModel):
+    name: str
+    amount: float
+    count: int
+
+
+class CategorySlice(BaseModel):
+    key: str
+    label: str
+    kind: Literal["fixed", "everyday"]
+    amount: float
+    share: float
+    usual_amount: float | None = None
+    delta: float | None = None
+    top_merchants: list[MerchantTotal] = Field(default_factory=list)
+
+
+class CategoryBreakdown(BaseModel):
+    period_label: str = "This cycle"
+    total_spent: float = 0.0
+    fixed_total: float = 0.0
+    everyday_total: float = 0.0
+    categories: list[CategorySlice] = Field(default_factory=list)
+
+
+class MoneyInsights(BaseModel):
+    period: Period = "cycle"
+    currency: str = "EUR"
+    as_of: str
+    has_data: bool = False
+    paused: bool = False
+    runway: RunwaySeries = Field(default_factory=RunwaySeries)
+    pace: PaceSeries = Field(default_factory=PaceSeries)
+    breakdown: CategoryBreakdown = Field(default_factory=CategoryBreakdown)
+
+
+class _TxnRow:
+    __slots__ = ("booking_date", "amount", "currency", "counterparty", "category")
+
+    def __init__(self, booking_date: date, amount: float, currency: str, counterparty: str, category: str) -> None:
+        self.booking_date = booking_date
+        self.amount = amount
+        self.currency = currency
+        self.counterparty = counterparty
+        self.category = category
+
+
+class _RecurringRule:
+    __slots__ = ("counterparty", "usual_day", "amount", "last_date")
+
+    def __init__(self, counterparty: str, usual_day: int, amount: float, last_date: date) -> None:
+        self.counterparty = counterparty
+        self.usual_day = usual_day
+        self.amount = amount  # positive outflow magnitude
+        self.last_date = last_date
+
+
+def compute_insights(
+    conn: sqlite3.Connection,
+    forecast: dict[str, Any] | None = None,
+    *,
+    period: Period = "cycle",
+    today: date | None = None,
+    paused: bool = False,
+) -> MoneyInsights:
+    today = today or date.today()
+    if paused:
+        return MoneyInsights(period=period, as_of=today.isoformat(), paused=True)
+
+    bal_rows = conn.execute("SELECT amount, currency FROM bank_balances").fetchall()
+    raw_txns = conn.execute(
+        "SELECT booking_date, amount, currency, counterparty, description, category "
+        "FROM bank_transactions ORDER BY booking_date ASC, id ASC"
+    ).fetchall()
+
+    if not bal_rows and not raw_txns:
+        return MoneyInsights(period=period, as_of=today.isoformat(), has_data=False)
+
+    txns: list[_TxnRow] = []
+    currency_counts: dict[str, int] = defaultdict(int)
+    for r in raw_txns:
+        try:
+            d = date.fromisoformat(str(r[0])[:10])
+        except ValueError:
+            continue
+        if d > today:
+            continue
+        cur = str(r[2] or "EUR").upper()
+        currency_counts[cur] += 1
+        who = str(r[3] or r[4] or "Payment").strip() or "Payment"
+        cat = str(r[5] or "").strip().lower()
+        txns.append(_TxnRow(d, float(r[1]), cur, who, cat))
+
+    if bal_rows:
+        current_balance = round(sum(float(r[0]) for r in bal_rows), 2)
+        currency = str(bal_rows[0][1] or "EUR").upper()
+    else:
+        current_balance = round(sum(t.amount for t in txns), 2)
+        currency = max(currency_counts, key=lambda k: currency_counts[k]) if currency_counts else "EUR"
+
+    if forecast and forecast.get("currency"):
+        currency = str(forecast["currency"]).upper()
+
+    recurring = _detect_recurring_outflows(txns)
+    recurring_names = {r.counterparty for r in recurring}
+
+    payday_date = _resolve_payday(conn, forecast, today)
+    cycle_start = _resolve_cycle_start(txns, today)
+
+    runway = _build_runway(
+        txns=txns,
+        recurring=recurring,
+        current_balance=current_balance,
+        currency=currency,
+        payday_date=payday_date,
+        forecast=forecast,
+        today=today,
+    )
+    pace = _build_pace(
+        txns=txns,
+        recurring_names=recurring_names,
+        period=period,
+        cycle_start=cycle_start,
+        payday_date=payday_date,
+        today=today,
+    )
+    breakdown = _build_breakdown(
+        txns=txns,
+        recurring_names=recurring_names,
+        period=period,
+        cycle_start=cycle_start,
+        today=today,
+    )
+
+    return MoneyInsights(
+        period=period,
+        currency=currency,
+        as_of=today.isoformat(),
+        has_data=bool(txns or bal_rows),
+        paused=False,
+        runway=runway,
+        pace=pace,
+        breakdown=breakdown,
+    )
+
+
+def _is_salary(t: _TxnRow) -> bool:
+    return t.category == "salary" or (t.amount >= 1000 and "salary" in t.counterparty.lower())
+
+
+def _is_fixed(t: _TxnRow, recurring_names: set[str]) -> bool:
+    return t.category in FIXED_CATEGORIES or t.counterparty in recurring_names
+
+
+def _resolve_payday(conn: sqlite3.Connection, forecast: dict[str, Any] | None, today: date) -> date | None:
+    if forecast and forecast.get("payday"):
+        try:
+            cand = date.fromisoformat(str(forecast["payday"])[:10])
+            if cand >= today:
+                return cand
+        except ValueError:
+            pass
+    try:
+        return expected_payday(conn, today=today)
+    except sqlite3.DatabaseError:
+        return None
+
+
+def _resolve_cycle_start(txns: list[_TxnRow], today: date) -> date:
+    salaries = [t.booking_date for t in txns if _is_salary(t) and t.booking_date <= today]
+    if salaries and (today - salaries[-1]).days <= 38:
+        return salaries[-1]
+    return today - timedelta(days=29)
+
+
+def _detect_recurring_outflows(txns: list[_TxnRow]) -> list[_RecurringRule]:
+    by_payee: dict[str, list[_TxnRow]] = defaultdict(list)
+    for t in txns:
+        if t.amount < 0 and not _is_salary(t):
+            by_payee[t.counterparty].append(t)
+
+    rules: list[_RecurringRule] = []
+    for payee, items in by_payee.items():
+        months = {(t.booking_date.year, t.booking_date.month) for t in items}
+        if len(months) < 2:
+            continue
+        # Monthly-ish: roughly one charge per month, not 3x/week grocery shops.
+        if len(items) > len(months) * 1.4 and items[-1].category not in FIXED_CATEGORIES:
+            continue
+        mags = [abs(t.amount) for t in items]
+        avg_mag = sum(mags) / len(mags)
+        spread = max(mags) - min(mags)
+        is_fixed_cat = any(t.category in FIXED_CATEGORIES for t in items)
+        if not is_fixed_cat and spread > max(5.0, avg_mag * 0.2):
+            continue
+        days = sorted(t.booking_date.day for t in items)
+        usual_day = days[len(days) // 2]
+        rules.append(_RecurringRule(payee, usual_day, mags[-1], items[-1].booking_date))
+    return sorted(rules, key=lambda r: -r.amount)
+
+
+def _build_runway(
+    *,
+    txns: list[_TxnRow],
+    recurring: list[_RecurringRule],
+    current_balance: float,
+    currency: str,
+    payday_date: date | None,
+    forecast: dict[str, Any] | None,
+    today: date,
+) -> RunwaySeries:
+    daily_net: dict[date, float] = defaultdict(float)
+    for t in txns:
+        daily_net[t.booking_date] += t.amount
+
+    # Walk backwards 13 days from today's booked balance so history[-1] == current_balance.
+    history_rev: list[RunwayPoint] = []
+    running = current_balance
+    for offset in range(14):
+        d = today - timedelta(days=offset)
+        history_rev.append(RunwayPoint(date=d.isoformat(), balance=round(running, 2), projected=False))
+        running -= daily_net.get(d, 0.0)
+    history = list(reversed(history_rev))
+
+    days_to_payday = (payday_date - today).days if payday_date else None
+    horizon_days = (
+        max(1, min(days_to_payday, 35))
+        if days_to_payday is not None and days_to_payday > 0
+        else (0 if days_to_payday == 0 else 14)
+    )
+    horizon_end = today + timedelta(days=horizon_days)
+
+    # Upcoming recurring bills between tomorrow and horizon_end (before payday lands).
+    bill_cutoff = payday_date - timedelta(days=1) if payday_date and payday_date > today else horizon_end
+    upcoming: list[UpcomingBill] = []
+    bills_by_date: dict[date, list[UpcomingBill]] = defaultdict(list)
+    for rule in recurring:
+        for ym in {(today.year, today.month), (horizon_end.year, horizon_end.month)}:
+            last_dom = calendar.monthrange(ym[0], ym[1])[1]
+            cand = date(ym[0], ym[1], min(rule.usual_day, last_dom))
+            if today < cand <= bill_cutoff and (cand - rule.last_date).days >= 20:
+                b = UpcomingBill(date=cand.isoformat(), counterparty=rule.counterparty, amount=round(rule.amount, 2))
+                upcoming.append(b)
+                bills_by_date[cand].append(b)
+    upcoming.sort(key=lambda b: (b.date, -b.amount))
+
+    recurring_names = {r.counterparty for r in recurring}
+    everyday_cutoff = today - timedelta(days=89)
+    everyday_recent = [
+        abs(t.amount) for t in txns if t.amount < 0 and t.booking_date >= everyday_cutoff and not _is_fixed(t, recurring_names)
+    ]
+    span_days = max(14, (today - min((t.booking_date for t in txns), default=today)).days + 1)
+    span_days = min(span_days, 90)
+    daily_burn = (sum(everyday_recent) / span_days) if everyday_recent else 0.0
+
+    safe = float(forecast["safe_to_spend"]) if forecast and forecast.get("safe_to_spend") is not None else None
+    f_low = float(forecast["low"]) if forecast and forecast.get("low") is not None else None
+    f_high = float(forecast["high"]) if forecast and forecast.get("high") is not None else None
+
+    # Anchor projection at today so the dashed line connects seamlessly to history[-1].
+    projection: list[RunwayPoint] = []
+    if horizon_days > 0:
+        projection.append(
+            RunwayPoint(
+                date=today.isoformat(),
+                balance=round(current_balance, 2),
+                projected=True,
+                low=round(current_balance, 2),
+                high=round(current_balance, 2),
+                event="Today",
+            )
+        )
+        proj_bal = current_balance
+        downside_end = max((safe - f_low) if (safe is not None and f_low is not None) else 0.0, daily_burn * horizon_days * 0.25)
+        upside_end = max((f_high - safe) if (safe is not None and f_high is not None) else 0.0, daily_burn * horizon_days * 0.25)
+
+        for step in range(1, horizon_days + 1):
+            d = today + timedelta(days=step)
+            day_bills = bills_by_date.get(d, [])
+            proj_bal -= sum(b.amount for b in day_bills) + daily_burn
+            frac = step / horizon_days
+            low_val = round(proj_bal - downside_end * frac, 2)
+            high_val = round(proj_bal + upside_end * frac, 2)
+            event: str | None = None
+            if day_bills:
+                lead = day_bills[0]
+                more = f" +{len(day_bills) - 1}" if len(day_bills) > 1 else ""
+                event = f"{lead.counterparty}{more}"
+            elif payday_date and d == payday_date:
+                event = "Payday"
+            projection.append(
+                RunwayPoint(
+                    date=d.isoformat(),
+                    balance=round(proj_bal, 2),
+                    projected=True,
+                    low=low_val,
+                    high=high_val,
+                    event=event,
+                )
+            )
+
+    return RunwaySeries(
+        currency=currency,
+        current_balance=current_balance,
+        safe_to_spend=round(safe, 2) if safe is not None else None,
+        low=round(f_low, 2) if f_low is not None else None,
+        high=round(f_high, 2) if f_high is not None else None,
+        payday=payday_date.isoformat() if payday_date else None,
+        days_to_payday=days_to_payday,
+        history=history,
+        projection=projection,
+        upcoming_bills=upcoming,
+    )
+
+
+def _build_pace(
+    *,
+    txns: list[_TxnRow],
+    recurring_names: set[str],
+    period: Period,
+    cycle_start: date,
+    payday_date: date | None,
+    today: date,
+) -> PaceSeries:
+    everyday_by_date: dict[date, float] = defaultdict(float)
+    earliest = today
+    for t in txns:
+        if t.booking_date < earliest:
+            earliest = t.booking_date
+        if t.amount < 0 and not _is_fixed(t, recurring_names):
+            everyday_by_date[t.booking_date] += abs(t.amount)
+
+    if period == "90d":
+        # 12 weekly buckets ending today.
+        points: list[PacePoint] = []
+        totals: list[float] = []
+        for idx in range(12):
+            w_end = today - timedelta(days=(11 - idx) * 7)
+            w_start = w_end - timedelta(days=6)
+            if w_end < earliest:
+                continue
+            wk_sum = round(sum(everyday_by_date.get(w_start + timedelta(days=k), 0.0) for k in range(7)), 2)
+            totals.append(wk_sum)
+            points.append(
+                PacePoint(
+                    day=len(points) + 1,
+                    date=w_start.isoformat(),
+                    label=w_start.strftime("%-d %b"),
+                    actual=wk_sum,
+                    usual=0.0,
+                )
+            )
+        median_wk = round(statistics.median(totals), 2) if totals else 0.0
+        for p in points:
+            p.usual = median_wk
+        spent_total = round(sum(totals), 2)
+        usual_total = round(median_wk * len(points), 2) if points else None
+        return PaceSeries(
+            bucket_kind="weekly",
+            period_label="Last 12 weeks",
+            spent_so_far=spent_total,
+            usual_at_this_point=usual_total,
+            delta=round(spent_total - usual_total, 2) if usual_total is not None else None,
+            points=points,
+        )
+
+    if period == "30d":
+        start = today - timedelta(days=29)
+        total_days = 30
+        elapsed = 30
+        label = "Last 30 days"
+    else:
+        start = cycle_start
+        end = (payday_date - timedelta(days=1)) if (payday_date and payday_date > today) else (start + timedelta(days=29))
+        total_days = max(7, min((end - start).days + 1, 35))
+        elapsed = min(total_days, max(1, (today - start).days + 1))
+        label = f"Since {start.strftime('%-d %b')}"
+
+    # Prior windows of length `total_days` to build the `usual` cumulative curve.
+    prior_curves: list[list[float]] = []
+    for k in range(1, 4):
+        p_end = start - timedelta(days=1 + (k - 1) * total_days)
+        p_start = p_end - timedelta(days=total_days - 1)
+        if p_end < earliest:
+            break
+        avail_days = (p_end - max(p_start, earliest)).days + 1
+        if avail_days < max(7, total_days // 2):
+            break
+        scale = total_days / avail_days if avail_days < total_days else 1.0
+        cum = 0.0
+        curve: list[float] = []
+        for d_idx in range(total_days):
+            d = p_start + timedelta(days=d_idx)
+            cum += everyday_by_date.get(d, 0.0) * scale
+            curve.append(cum)
+        prior_curves.append(curve)
+
+    points = []
+    actual_cum = 0.0
+    for d_idx in range(total_days):
+        d = start + timedelta(days=d_idx)
+        if d_idx < elapsed:
+            actual_cum += everyday_by_date.get(d, 0.0)
+            act_val: float | None = round(actual_cum, 2)
+        else:
+            act_val = None
+        usual_val = (
+            round(sum(c[d_idx] for c in prior_curves) / len(prior_curves), 2)
+            if prior_curves
+            else round((actual_cum / max(elapsed, 1)) * (d_idx + 1), 2)
+        )
+        points.append(
+            PacePoint(
+                day=d_idx + 1,
+                date=d.isoformat(),
+                label=d.strftime("%-d %b"),
+                actual=act_val,
+                usual=usual_val,
+            )
+        )
+
+    spent_so_far = round(actual_cum, 2)
+    usual_now = points[elapsed - 1].usual if (points and prior_curves) else None
+    delta = round(spent_so_far - usual_now, 2) if usual_now is not None else None
+    return PaceSeries(
+        bucket_kind="daily_cumulative",
+        period_label=label,
+        spent_so_far=spent_so_far,
+        usual_at_this_point=usual_now,
+        delta=delta,
+        points=points,
+    )
+
+
+def _classify_category(t: _TxnRow, recurring_names: set[str]) -> tuple[str, str, Literal["fixed", "everyday"]]:
+    if t.category in CATEGORY_META:
+        return CATEGORY_META[t.category]
+    if t.counterparty in recurring_names or t.category in FIXED_CATEGORIES:
+        return ("regular_bills", "Regular bills", "fixed")
+    if t.category and t.category not in INCOME_CATEGORIES:
+        clean = t.category.replace("_", " ").replace("-", " ")
+        return (t.category, clean[:1].upper() + clean[1:], "everyday")
+    return ("everyday_other", "Everyday", "everyday")
+
+
+def _build_breakdown(
+    *,
+    txns: list[_TxnRow],
+    recurring_names: set[str],
+    period: Period,
+    cycle_start: date,
+    today: date,
+) -> CategoryBreakdown:
+    if period == "90d":
+        start = today - timedelta(days=89)
+        label = "Last 3 months"
+    elif period == "30d":
+        start = today - timedelta(days=29)
+        label = "Last 30 days"
+    else:
+        start = cycle_start
+        label = f"Since {start.strftime('%-d %b')}"
+
+    window_days = max(1, (today - start).days + 1)
+    earliest = min((t.booking_date for t in txns), default=today)
+    prior_end = start - timedelta(days=1)
+    prior_start = max(earliest, prior_end - timedelta(days=89))
+    prior_days = (prior_end - prior_start).days + 1 if prior_end >= prior_start else 0
+
+    cat_totals: dict[str, float] = defaultdict(float)
+    cat_meta: dict[str, tuple[str, Literal["fixed", "everyday"]]] = {}
+    cat_merchants: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+    prior_totals: dict[str, float] = defaultdict(float)
+
+    fixed_total = 0.0
+    everyday_total = 0.0
+
+    for t in txns:
+        if t.amount >= 0 or _is_salary(t):
+            continue
+        key, title, kind = _classify_category(t, recurring_names)
+        mag = abs(t.amount)
+        if start <= t.booking_date <= today:
+            cat_totals[key] += mag
+            cat_meta[key] = (title, kind)
+            cat_merchants[key][t.counterparty].append(mag)
+            if kind == "fixed":
+                fixed_total += mag
+            else:
+                everyday_total += mag
+        elif prior_days >= 14 and prior_start <= t.booking_date <= prior_end:
+            prior_totals[key] += mag
+
+    total_spent = round(fixed_total + everyday_total, 2)
+    if total_spent <= 0:
+        return CategoryBreakdown(period_label=label)
+
+    ordered = sorted(cat_totals.items(), key=lambda kv: -kv[1])
+    if len(ordered) > 6:
+        top_five = ordered[:5]
+        rest_keys = [k for k, _ in ordered[5:]]
+        other_amt = sum(cat_totals[k] for k in rest_keys)
+        other_prior = sum(prior_totals[k] for k in rest_keys)
+        other_merchants: dict[str, list[float]] = defaultdict(list)
+        for k in rest_keys:
+            for m_name, m_vals in cat_merchants[k].items():
+                other_merchants[m_name].extend(m_vals)
+        cat_totals["other"] = other_amt
+        prior_totals["other"] = other_prior
+        cat_meta["other"] = ("Other", "everyday")
+        cat_merchants["other"] = other_merchants
+        ordered = [*top_five, ("other", other_amt)]
+
+    slices: list[CategorySlice] = []
+    for key, amt in ordered:
+        title, kind = cat_meta[key]
+        usual: float | None = None
+        delta: float | None = None
+        if prior_days >= 14:
+            usual = round(prior_totals.get(key, 0.0) * (window_days / prior_days), 2)
+            delta = round(amt - usual, 2)
+        merchants = sorted(
+            (
+                MerchantTotal(name=m_name, amount=round(sum(vals), 2), count=len(vals))
+                for m_name, vals in cat_merchants[key].items()
+            ),
+            key=lambda m: (-m.amount, m.name),
+        )[:3]
+        slices.append(
+            CategorySlice(
+                key=key,
+                label=title,
+                kind=kind,
+                amount=round(amt, 2),
+                share=round(amt / total_spent, 4),
+                usual_amount=usual,
+                delta=delta,
+                top_merchants=merchants,
+            )
+        )
+
+    return CategoryBreakdown(
+        period_label=label,
+        total_spent=total_spent,
+        fixed_total=round(fixed_total, 2),
+        everyday_total=round(everyday_total, 2),
+        categories=slices,
+    )

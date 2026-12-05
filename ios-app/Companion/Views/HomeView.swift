@@ -90,34 +90,92 @@ private struct OtisHeadline: View {
     }
 }
 
-/// "Safe to spend until payday · about €212 · 8 days ≈ €26 a day", or days to payday, or nothing.
+/// "Safe to spend until payday · about €212 · 8 days ≈ €26 a day", with a native runway sparkline
+/// that opens `MoneyOverviewView` ("Your money").
 private struct GlanceCard: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
         if let g = store.glance.value {
             if let spend = GlanceCopy.spend(g) {
-                Card {
-                    Text(spend.title).font(.subheadline).foregroundStyle(Theme.mute)
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(spend.amount)
-                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                            .foregroundStyle(Theme.ink)
-                        Spacer()
-                        if let detail = spend.detail {
-                            Text(detail).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.primary).multilineTextAlignment(.trailing)
+                NavigationLink {
+                    MoneyOverviewView()
+                } label: {
+                    Card {
+                        HStack {
+                            Text(spend.title).font(.subheadline).foregroundStyle(Theme.mute)
+                            Spacer()
+                            HStack(spacing: 3) {
+                                Text("Your money")
+                                Image(systemName: "chevron.right")
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.primary)
+                        }
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(spend.amount)
+                                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                                .foregroundStyle(Theme.ink)
+                                .privacySensitive()
+                            Spacer()
+                            if let detail = spend.detail {
+                                Text(detail)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Theme.primary)
+                                    .multilineTextAlignment(.trailing)
+                                    .privacySensitive()
+                            }
+                        }
+                        if let ins = store.insights.value, ins.hasData, !ins.paused {
+                            RunwaySparkline(runway: ins.runway)
+                                .padding(.top, 2)
                         }
                     }
                 }
+                .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
-            } else if let days = GlanceCopy.daysToPayday(g.daysToPayday), !g.paused {
-                Card {
-                    HStack {
-                        Image(systemName: "calendar").foregroundStyle(Theme.primary)
-                        Text(days).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+                .accessibilityHint("Opens your money charts")
+            } else if !g.paused, let days = GlanceCopy.daysToPayday(g.daysToPayday) {
+                NavigationLink {
+                    MoneyOverviewView()
+                } label: {
+                    Card {
+                        HStack {
+                            Image(systemName: "calendar").foregroundStyle(Theme.primary)
+                            Text(days).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+                            Spacer()
+                            HStack(spacing: 3) {
+                                Text("Your money")
+                                Image(systemName: "chevron.right")
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.primary)
+                        }
+                        if let ins = store.insights.value, ins.hasData, !ins.paused {
+                            RunwaySparkline(runway: ins.runway)
+                                .padding(.top, 2)
+                        }
                     }
                 }
+                .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
+                .accessibilityHint("Opens your money charts")
+            } else if !g.paused, let ins = store.insights.value, ins.hasData {
+                NavigationLink {
+                    MoneyOverviewView()
+                } label: {
+                    Card {
+                        HStack {
+                            Text("Your money").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.mute)
+                        }
+                        RunwaySparkline(runway: ins.runway)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Opens your money charts")
             }
         } else if let error = store.glance.error {
             Card {

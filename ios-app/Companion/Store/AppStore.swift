@@ -25,6 +25,7 @@ final class AppStore {
     private(set) var gate: LaunchGate = .checking
     private(set) var onboarding = OnboardingMachine()
     private(set) var glance: LoadState<Glance> = .idle
+    private(set) var insights: LoadState<MoneyInsights> = .idle
     private(set) var proposals: LoadState<[Proposal]> = .idle
     private(set) var decisions = DecisionBook()
     private(set) var settings = SettingsMachine()
@@ -124,6 +125,19 @@ final class AppStore {
 
     func continueWithoutSources() { gate.send(.continueAnyway) }
 
+    /// "Look around with sample data first": seed the backend with disclosed mock data (no bank
+    /// connection needed), then go to Home. Seeding is best-effort — without it Home still shows
+    /// its empty states rather than blocking.
+    func lookAround() async {
+        try? await api.devSampleData()
+        if case .failed = gate {
+            gate.send(.continueAnyway)
+            await refresh()
+            return
+        }
+        finishOnboarding(skipped: true)
+    }
+
     /// You › Sources › Add a source: the onboarding bank picker again, straight on the picker.
     /// Skipping it goes back to the tabs; connecting runs the same connect flow and first look.
     func addSource() {
@@ -136,8 +150,9 @@ final class AppStore {
     func refresh() async {
         // The cheap read models first, so notifications can find their proposal's label.
         async let g: Void = loadGlance()
+        async let i: Void = loadInsights()
         async let p: Void = loadProposals()
-        _ = await (g, p)
+        _ = await (g, i, p)
         do {
             async let items = api.inbox()
             async let acts = api.activity(limit: 10)
@@ -177,6 +192,15 @@ final class AppStore {
             if g != before { WidgetCenter.shared.reloadAllTimelines() }
         } catch {
             glance.send(.failed(error.localizedDescription))
+        }
+    }
+
+    func loadInsights() async {
+        insights.send(.start)
+        do {
+            insights.send(.succeeded(try await api.insights(period: .cycle)))
+        } catch {
+            insights.send(.failed(error.localizedDescription))
         }
     }
 
@@ -562,6 +586,7 @@ final class AppStore {
         inbox = []
         recap = nil
         glance = .idle
+        insights = .idle
         proposals = .idle
         sources = .idle
         gate.send(.reset)

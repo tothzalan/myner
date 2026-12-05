@@ -41,6 +41,7 @@ class Proposal(BaseModel):
     urgency: Literal["now", "soon", "whenever"] = "soon"
     status: Status = "open"
     watcher_id: str | None = None
+    dashboard: str | None = None
     dedupe_key: str | None = None
     created_at: str = Field(default_factory=lambda: utcnow().isoformat())
     expires_at: str = Field(default_factory=lambda: (utcnow() + DEFAULT_EXPIRY).isoformat())

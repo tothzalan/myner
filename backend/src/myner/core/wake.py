@@ -333,6 +333,11 @@ class WakeHandler:
                 return self._requeue(msg, str(e))
 
             incognito = msg.kind == "chat" and bool(msg.payload.get("incognito"))
+            reply_text = result.text
+            if msg.kind == "chat" and ctx.saved_dashboards:
+                tags = [f"[[chart:{slug}]]" for slug in ctx.saved_dashboards if f"[[chart:{slug}]]" not in reply_text]
+                if tags:
+                    reply_text = reply_text.rstrip() + "\n\n" + "\n\n".join(tags)
             conn = co.connect()
             with conn:
                 conn.execute(
@@ -349,7 +354,7 @@ class WakeHandler:
             if msg.kind == "chat" and not incognito:
                 with mconn:
                     mem.add_turn("user", msg.payload.get("message", ""), msg.id)
-                    mem.add_turn("assistant", result.text, msg.id)
+                    mem.add_turn("assistant", reply_text, msg.id)
             mconn.close()
             # Any ConflictError below -> handle() releases the claim and SQS redelivers the whole wake.
             try:
@@ -373,7 +378,7 @@ class WakeHandler:
                     user_id=msg.user_id,
                     kind="chat_reply",
                     title="Otis",
-                    body=result.text,
+                    body=reply_text,
                     wake_id=msg.id,
                     data={"in_reply_to": msg.payload.get("message_id")},
                 )

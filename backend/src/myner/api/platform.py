@@ -16,6 +16,7 @@ from myner.api.deps import admin, container
 from myner.container import Container
 from myner.core import connect as bank_connect
 from myner.core import demo, loop
+from myner.core import insights as money_insights
 from myner.core.product import (
     GlanceStore,
     SettingsStore,
@@ -31,6 +32,7 @@ from myner.core.product import (
 )
 from myner.core.proposals import Conflict, ProposalStore
 from myner.core.reminders import ReminderStore
+from myner.core.sample_data import seed_sample_data
 from myner.devclock import enqueue_sync
 from myner.models import WakeMessage, utcnow
 
@@ -174,6 +176,29 @@ def glance(user_id: str, c: Container = Depends(container)) -> dict[str, Any]:
         "top_proposal": open_[0].public() if open_ else None,
         "paused": settings.paused,
     }
+
+
+@router.get("/users/{user_id}/insights")
+def insights(
+    user_id: str,
+    period: money_insights.Period = Query("cycle"),
+    c: Container = Depends(container),
+) -> dict[str, Any]:
+    """Deterministic overview series for Swift Charts (runway, pace, category breakdown)."""
+    settings = SettingsStore(c.state).get(user_id)
+    if settings.paused:
+        return money_insights.MoneyInsights(period=period, as_of=date.today().isoformat(), paused=True).model_dump()
+    forecast = GlanceStore(c.state).forecast(user_id)
+    co = c.agent_dbs.checkout(user_id)
+    try:
+        conn = co.connect()
+        try:
+            result = money_insights.compute_insights(conn, forecast, period=period, paused=False)
+        finally:
+            conn.close()
+    finally:
+        c.agent_dbs.release(co)
+    return result.model_dump()
 
 
 # ---------- stories ----------
@@ -398,6 +423,13 @@ def cancel_reminder(user_id: str, rid: str, c: Container = Depends(container)) -
 def reset(user_id: str, c: Container = Depends(admin)) -> Response:
     loop.reset_user(c, user_id)
     return Response(status_code=204)
+
+
+@router.post("/dev/users/{user_id}/sample-data")
+def sample_data(user_id: str, c: Container = Depends(admin)) -> dict:
+    """Seed disclosed mock data (fixture bank, forecast, proposals, watcher, first-look story) so the
+    app is explorable before a real bank is connected. No LLM, no credentials, idempotent."""
+    return seed_sample_data(c, user_id)
 
 
 @router.post("/dev/users/{user_id}/price-rise", status_code=202)

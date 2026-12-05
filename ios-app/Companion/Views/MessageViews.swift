@@ -71,6 +71,22 @@ struct MessageBody: View {
                 Text(s).font(.system(.footnote, design: .monospaced)).padding(10)
             }
             .background(RoundedRectangle(cornerRadius: 8).fill(Theme.ink.opacity(0.05)))
+        case .chart(let name):
+            VStack(alignment: .leading, spacing: 8) {
+                DashboardChart(name: name, compact: true)
+                NavigationLink {
+                    DashboardView(name: name, title: "Chart")
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("Open full screen")
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.primary)
+                }
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
         }
     }
 }

@@ -61,7 +61,7 @@ private struct ExplainerScreen: View {
             VStack(spacing: 12) {
                 Button("Add my bank") { Task { await store.beginOnboarding() } }
                     .buttonStyle(PrimaryButtonStyle())
-                Button("Look around with sample data first") { store.finishOnboarding(skipped: true) }
+                Button("Look around with sample data first") { Task { await store.lookAround() } }
                     .font(.subheadline.weight(.semibold))
                     .frame(minHeight: 44)
                 Text("Read-only: I can never move money. Disconnect any time. Bank access runs through Enable Banking, a licensed provider.")

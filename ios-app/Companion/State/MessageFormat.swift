@@ -9,6 +9,7 @@ enum MessageBlock: Equatable, Sendable {
     case bullets([String])
     case numbered([String])
     case code(String)
+    case chart(String)
 }
 
 /// Pure markdown handling for chat. Block structure is parsed here; inline styles (bold, italic,
@@ -43,6 +44,11 @@ enum MessageFormat {
             if code != nil { code?.append(raw); continue }
 
             if line.isEmpty || isRule(line) { flush(); continue }
+            if let slug = chartSlug(line) {
+                flush()
+                out.append(.chart(slug))
+                continue
+            }
             if let heading = strip(line, prefix: #"^#{1,6}\s+"#) {
                 flush()
                 out.append(.lead(heading.replacingOccurrences(of: "**", with: "")))
@@ -97,10 +103,11 @@ enum MessageFormat {
 
     /// The text without markdown, for VoiceOver and copying.
     static func plain(_ text: String) -> String {
-        blocks(text).map { block -> String in
+        blocks(text).compactMap { block -> String? in
             switch block {
             case .paragraph(let s), .lead(let s), .code(let s): return String(inline(s).characters)
             case .bullets(let items), .numbered(let items): return items.map { String(inline($0).characters) }.joined(separator: "\n")
+            case .chart: return nil
             }
         }.joined(separator: "\n\n")
     }
@@ -130,5 +137,12 @@ enum MessageFormat {
 
     private static func isTableSeparator(_ line: String) -> Bool {
         line.range(of: #"^\|?[\s:\-|]+\|?$"#, options: .regularExpression) != nil && line.contains("-")
+    }
+
+    private static func chartSlug(_ line: String) -> String? {
+        guard line.hasPrefix("[[chart:"), line.hasSuffix("]]") else { return nil }
+        let slug = String(line.dropFirst(8).dropLast(2)).trimmingCharacters(in: .whitespaces)
+        guard slug.range(of: #"^[a-z0-9][a-z0-9\-]{0,47}$"#, options: .regularExpression) != nil else { return nil }
+        return slug
     }
 }

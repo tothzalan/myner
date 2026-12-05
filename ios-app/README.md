@@ -33,8 +33,9 @@ xcodebuild test -project Companion.xcodeproj -scheme Companion -destination 'pla
 | Screen | What it shows | Backend calls |
 |---|---|---|
 | Onboarding (when `sources` is empty) | "I can look, never touch." → bank picker (popular tiles, list, search) → the bank's page: for a real bank (Enable Banking) an in-app web view that catches the provider's redirect and hands it to the backend (`Store/BankWebView.swift`); for the mock bank `ASWebAuthenticationSession` (`otis://` callback, ephemeral) → "Connected. I'm only looking." with accounts and Otis's live steps → first-look story → its decision ("Yes, watch them" / "Not now"). "Look around with sample data first" skips to Home | `GET /banks`, `POST sources/connect`, `POST sources/callback`, `GET stories/latest?kind=first_look`, `GET proposals`, `POST proposals/{pid}/decision`, `POST stories/{sid}/seen` |
-| Home | Otis's line and mood (`glance.headline`), "Safe to spend until payday · about €212 · 8 days ≈ €26 a day" (or days to payday, or nothing), "Your week" banner while the recap is unseen, Otis's live work, "Needs you · n of 3" cards (approve / Not now), a toast after each answer, "Ask Otis anything" bar (opens Ask as a sheet) | `GET glance`, `GET proposals?status=open` every poll; `GET stories/latest?kind=recap`; `POST …/decision` |
-| Approval sheet | Title, Because, "If you say yes" (effect), "What changes", the payments behind it, "Ask about this" (chat prefilled with "About: …"), Yes / Not now / Fewer like this | `GET transactions?ids=…` |
+| Home | Otis's line and mood (`glance.headline`), "Safe to spend until payday · about €212 · 8 days ≈ €26 a day" with a native runway sparkline (tapping opens **Your money**: interactive Swift Charts for Balance Runway, Everyday Pace vs. Usual, Fixed vs. Everyday Breakdown, and Otis's saved charts), "Your week" banner while the recap is unseen, Otis's live work, "Needs you · n of 3" cards (approve / Not now), a toast after each answer, "Ask Otis anything" bar (opens Ask as a sheet) | `GET glance`, `GET insights?period=cycle`, `GET proposals?status=open` every poll; `GET stories/latest?kind=recap`; `POST …/decision` |
+| Your money | Segmented period switcher (`This cycle` · `30 days` · `3 months`), interactive Swift Charts with touch scrubbing (`chartXSelection`) and `.privacySensitive()` amounts: Balance Runway to Payday, Everyday Spending Pace vs. Usual, Where It Goes (Fixed vs. Everyday + tap-to-expand top payees), and Charts Otis Made | `GET insights?period=cycle\|30d\|90d`, `GET dashboards`, `GET dashboards/{name}` |
+| Approval sheet | Title, Because, "If you say yes" (effect), "What changes", Otis's attached chart or automatic multi-charge receipt history chart, the payments behind it, "Ask about this" (chat prefilled with "About: …"), Yes / Not now / Fewer like this | `GET transactions?ids=…`, `GET dashboards/{name}` |
 | Recap | The same story pager, ending on its one decision | `POST stories/{sid}/seen` |
 | Ask (sheet) | Chat with live steps, unchanged | `POST chat`, `GET chats`, `GET activity` |
 | Watching | "What I'm watching for you": promise, "Last: … · summary", Paused / Preview / Fixing pills. Detail: recent runs, the chart it made, Pause/Resume, Less often/Normal, Remove | `GET watchers`, `GET watchers/{wid}`, `PATCH watchers/{wid}`, `DELETE watchers/{wid}`, `GET dashboards/{name}` |
@@ -87,7 +88,10 @@ the widget also compiles `Companion/API` and `Companion/Theme`.
 
 - The app name is a placeholder: the target is `Companion`, and the display name is "Otis".
 - `/dev/...` endpoints (Demo menu, Everything I did) only exist outside the cloud.
-- Charts load vega-embed from a CDN, which is fine for a dev viewer. Bundle it or move to Swift Charts
-  templates later.
+- "Look around with sample data first" (and the launch-failure "Look around anyway") seeds **disclosed mock
+  data** via `POST /dev/users/{id}/sample-data`: the fixture bank, a forecast, a mock source, open
+  proposals, one watcher and a first-look story — no LLM or credentials needed, so every screen is
+  explorable before a real bank is connected. MOCK.
+- All charts render natively with **Swift Charts** (`Views/MoneyOverviewView.swift`, `Views/DashboardView.swift`, `State/ChartSpec.swift`)—both deterministic bank-data charts (`GET /users/{id}/insights`) and Otis's custom `save_dashboard` specs (Myner Chart v1 templates + Vega-Lite v5 adapter), completely offline with zero `WKWebView` or CDN dependencies.
 - The Otis artwork in `Resources/Assets.xcassets` is exported from the design canvas component; the
   sleeping mood is the calm face dimmed with a "z".
