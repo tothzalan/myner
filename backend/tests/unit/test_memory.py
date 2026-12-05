@@ -104,6 +104,9 @@ def test_sensitive_needs_opt_in_and_user_may_write_it(mem):
 
 def test_paths_and_policies(mem):
     assert normalise_path("goals") == normalise_path("/memories/goals.md") == "/memories/goals.md"
+    # The apps put the path in the URL without its leading slash: that is still the same topic.
+    assert normalise_path("memories/goals.md") == "/memories/goals.md"
+    assert normalise_path("memories/agent-notes/todo.md") == "/memories/agent-notes/todo.md"
     for bad in ("/etc/passwd", "/memories/../x", "/memories/a/b/c", "/memories/Bad Name"):
         with pytest.raises(MemoryRefused):
             normalise_path(bad)
@@ -246,6 +249,8 @@ def test_memory_api(c):
         assert index["settings"]["chat_search"] is True
 
         detail = client.get("/users/alice/memory/topics/bills.md").json()
+        # What the iOS app and the admin page send: the index's path without its leading slash.
+        assert client.get("/users/alice/memory/topics/memories/bills.md").json()["content"] == detail["content"]
         change = detail["history"][0]
         source = client.get(f"/users/alice/memory/changes/{change['id']}/source").json()
         assert source["chat"][0]["content"] == "I'm cancelling Adobe in January"

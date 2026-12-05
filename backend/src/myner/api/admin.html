@@ -665,7 +665,7 @@ async function openTopic(path) {
     $("#topicView").innerHTML = topicEditor({ path: "/memories/", description: "", content: "", history: [] }, true);
     return;
   }
-  try { $("#topicView").innerHTML = topicEditor(await api(U(`/memory/topics/${path.replace(/^\//, "")}`)), false); }
+  try { $("#topicView").innerHTML = topicEditor(await api(U(`/memory/topics/${path.replace(/^\/memories\//, "")}`)), false); }
   catch (e) { $("#topicView").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 function topicEditor(t, isNew) {
@@ -684,10 +684,10 @@ $("#topicView").addEventListener("click", async (e) => {
   if (e.target.id === "tSave") {
     const path = S.memTopic ?? $("#tPath").value.trim();
     const body = { description: $("#tDesc").value.trim(), content: $("#tContent").value };
-    if (await act("Memory saved", () => api(U(`/memory/topics/${path.replace(/^\//, "")}`), { method: "PUT", body }))) { await loadMemory(); openTopic(path); loadOverview(); }
+    if (await act("Memory saved", () => api(U(`/memory/topics/${path.replace(/^\/memories\//, "")}`), { method: "PUT", body }))) { await loadMemory(); openTopic(path); loadOverview(); }
   }
   if (e.target.id === "tDelete" && confirm(`Delete ${S.memTopic}?`)) {
-    await act("Topic deleted", () => api(U(`/memory/topics/${S.memTopic.replace(/^\//, "")}`), { method: "DELETE" }));
+    await act("Topic deleted", () => api(U(`/memory/topics/${S.memTopic.replace(/^\/memories\//, "")}`), { method: "DELETE" }));
     S.memTopic = null; $("#topicView").innerHTML = ""; loadMemory(); loadOverview();
   }
 });
