@@ -8,11 +8,21 @@ struct APIClient: Sendable {
 
     enum APIError: LocalizedError {
         case http(Int, String)
+        /// What the user reads. The server's raw reply stays in `body`, never on screen.
         var errorDescription: String? {
             switch self {
-            case .http(let code, let body): return "Server said \(code): \(body.prefix(200))"
+            case .http(let code, _):
+                switch code {
+                case 500...: return "Something went wrong on my side. Try again in a moment."
+                case 404: return "I couldn't find that any more."
+                case 409: return "That changed in the meantime. Pull down to refresh."
+                case 429: return "That's a lot at once. Give me a minute."
+                default: return "That didn't go through."
+                }
             }
         }
+
+        var body: String { switch self { case .http(_, let body): body } }
 
         var status: Int { switch self { case .http(let code, _): code } }
     }

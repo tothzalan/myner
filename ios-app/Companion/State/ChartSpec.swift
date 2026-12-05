@@ -279,6 +279,11 @@ enum ChartDecoder {
         guard let (payee, group) = grouped.max(by: { $0.value.count < $1.value.count }), group.count >= 2 else {
             return nil
         }
+        // A card about several payees gets no chart for one of them picked at random; one payee gets a
+        // chart only when its price moved or there are enough payments to show a steady line.
+        let steadyPrice = Set(group.map { (abs($0.amount) * 100).rounded() }).count == 1
+        if grouped.count > 1 && steadyPrice { return nil }
+        if steadyPrice && group.count < 3 { return nil }
         let sorted = group.sorted { $0.bookingDate < $1.bookingDate }.suffix(8)
         let currency = sorted.first?.currency.uppercased() ?? "EUR"
         let amounts = sorted.map { abs($0.amount) }
@@ -320,7 +325,7 @@ enum ChartDecoder {
 
         return OtisChartSpec(
             kind: .bar,
-            title: "\(payee) history",
+            title: "\(payee) charges",
             subtitle: subtitle,
             currency: currency,
             referenceValue: changed ? usual : nil,

@@ -55,17 +55,27 @@ private struct ExplainerScreen: View {
                     promise("checkmark.seal.fill", "Your password stays with your bank", "You sign in there. I never see it.")
                 }
                 .padding(16)
-                .background(RoundedRectangle(cornerRadius: 18).fill(Theme.card))
+                .cardBackground()
             }
             .padding(24)
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 12) {
+                if let error = store.sampleError {
+                    Text(error).font(.footnote).foregroundStyle(Theme.warn).multilineTextAlignment(.center)
+                }
                 Button("Add my bank") { Task { await store.beginOnboarding() } }
                     .buttonStyle(PrimaryButtonStyle())
-                Button("Look around with sample data first") { Task { await store.lookAround() } }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(minHeight: 44)
+                    .disabled(store.seedingSample)
+                Button { Task { await store.lookAround() } } label: {
+                    HStack(spacing: 8) {
+                        if store.seedingSample { ProgressView() }
+                        Text(store.seedingSample ? "Setting up sample data…" : "Look around with sample data first")
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: 44)
+                .disabled(store.seedingSample)
                 Text("Read-only: I can never move money. Disconnect any time. Bank access runs through Enable Banking, a licensed provider.")
                     .font(.caption)
                     .foregroundStyle(Theme.mute)
@@ -267,6 +277,12 @@ private struct ConnectedScreen: View {
 
     private var ready: Bool { store.onboarding.firstLook != nil }
 
+    /// The first-look wake ended in an error before writing the story.
+    private var snag: Bool {
+        if !ready, case .finished(let a, _) = store.activity.state { return a.phase == .failed }
+        return false
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -287,7 +303,7 @@ private struct ConnectedScreen: View {
                 }
                 .padding(14)
                 .accessibilityElement(children: .combine)
-                .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
+                .cardBackground(radius: Theme.Radius.inner)
 
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     FirstLookProgressCard(progress: progress(at: context.date), status: liveStatus)
@@ -297,7 +313,10 @@ private struct ConnectedScreen: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                if store.onboarding.slow && !ready {
+                if snag {
+                    Text("I hit a snag reading your bank. I'll try again in the background.")
+                        .font(.footnote).foregroundStyle(Theme.warn).multilineTextAlignment(.center)
+                } else if store.onboarding.slow && !ready {
                     Text("This is taking longer than usual. I'll keep going in the background.")
                         .font(.footnote).foregroundStyle(Theme.mute).multilineTextAlignment(.center)
                 }
@@ -306,7 +325,7 @@ private struct ConnectedScreen: View {
                     .disabled(!ready)
                     .opacity(ready ? 1 : 0.45)
                     .accessibilityHint(ready ? "" : "Available once Otis has finished reading")
-                if store.onboarding.slow && !ready {
+                if (store.onboarding.slow || snag) && !ready {
                     Button("Go to Home") { store.finishOnboarding(skipped: true) }.buttonStyle(PrimaryButtonStyle(filled: false))
                 }
             }

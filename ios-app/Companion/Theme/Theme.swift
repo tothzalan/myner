@@ -15,6 +15,17 @@ enum Theme {
     static let peach = Color(hex: 0xFFF1DE)
     static let sand = Color(hex: 0xF6E3C8)
     static let warn = Color(hex: 0x9A3412)
+    /// "Online", "On", a check that passed.
+    static let positive = Color(hex: 0x16A34A)
+    /// The background of a quiet pill or tile.
+    static let quietFill = Color(hex: 0xEFEBE4)
+
+    /// One set of corner radii: cards, blocks inside a card, small tiles.
+    enum Radius {
+        static let card: CGFloat = 20
+        static let inner: CGFloat = 14
+        static let tile: CGFloat = 10
+    }
 
     /// Otis's chat text: the body style (follows Dynamic Type) in the rounded design, regular weight.
     static let otisBody = Font.system(.body, design: .rounded)

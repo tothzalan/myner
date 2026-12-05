@@ -24,20 +24,6 @@ struct OtisSays: View {
     }
 }
 
-struct Chip: View {
-    let text: String
-    var fg: Color = Theme.amberText
-    var bg: Color = Color(hex: 0xFFF1D6)
-    var body: some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(fg)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background(Capsule().fill(bg))
-    }
-}
-
 struct PrimaryButtonStyle: ButtonStyle {
     var filled = true
     func makeBody(configuration: Configuration) -> some View {
@@ -55,15 +41,18 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Section label in the iOS grouped-list style.
+/// The one section heading style in the app: sentence case, semibold, muted. `inset` lines it up
+/// with the text inside the cards below it.
 struct SectionLabel: View {
     let text: String
+    var inset: CGFloat = 4
     var body: some View {
-        Text(text.uppercased())
-            .font(.footnote)
+        Text(text)
+            .font(.headline)
             .foregroundStyle(Theme.mute)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, inset)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -75,7 +64,14 @@ struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) { content }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(fill))
+            .cardBackground(fill)
+    }
+}
+
+extension View {
+    /// Every card-like surface: the same fill, radius and corner style.
+    func cardBackground(_ fill: Color = Theme.card, radius: CGFloat = Theme.Radius.card) -> some View {
+        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(fill))
     }
 }
 
@@ -90,7 +86,7 @@ struct ConnectionPill: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(Capsule().fill(Color.white))
+        .background(Capsule().fill(Theme.card))
         .accessibilityElement(children: .combine)
     }
 
@@ -98,7 +94,7 @@ struct ConnectionPill: View {
         if store.isPaused && store.connection == .online { return Theme.mute }
         switch store.connection {
         case .connecting: return Theme.mute
-        case .online: return Color(hex: 0x16A34A)
+        case .online: return Theme.positive
         case .offline: return Theme.warn
         }
     }
@@ -137,47 +133,65 @@ extension Date {
     }
 }
 
-/// A network screen's error line with a retry, in Otis's voice.
+/// A network screen's error line with a retry, in Otis's voice. The button shows it is working and
+/// can't be tapped again until the retry finishes.
 struct RetryNote: View {
     let text: String
     var detail: String?
     let retry: () async -> Void
+    @State private var retrying = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(text).font(Theme.otis(15, weight: .semibold)).foregroundStyle(Theme.ink)
             if let detail { Text(detail).font(.caption).foregroundStyle(Theme.mute).lineLimit(3) }
             Button {
-                Task { await retry() }
+                retrying = true
+                Task {
+                    await retry()
+                    retrying = false
+                }
             } label: {
-                Label("Try again", systemImage: "arrow.clockwise")
+                HStack(spacing: 6) {
+                    if retrying { ProgressView() } else { Image(systemName: "arrow.clockwise") }
+                    Text(retrying ? "Trying…" : "Try again")
+                }
             }
             .font(.subheadline.weight(.semibold))
+            .disabled(retrying)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
     }
 }
 
-/// A small status capsule: "Active", "Reconfirm", "Paused", "Preview", "Fixing".
+/// The app's one small capsule: "Active", "Paused", "New automation", "On". An optional icon or dot.
 struct Pill: View {
-    enum Tone { case good, attention, quiet }
+    enum Tone { case good, attention, urgent, quiet }
     let text: String
     var tone: Tone = .quiet
+    var icon: String?
+    var dot = false
 
     var body: some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(fg)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(bg))
+        HStack(spacing: 5) {
+            if dot { Circle().fill(dotColor).frame(width: 7, height: 7) }
+            if let icon { Image(systemName: icon) }
+            Text(text)
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(fg)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(bg))
+        .fixedSize()
     }
 
     private var fg: Color {
         switch tone {
         case .good: Theme.primary
         case .attention: Theme.amberText
+        case .urgent: Theme.warn
         case .quiet: Theme.mute
         }
     }
@@ -185,10 +199,12 @@ struct Pill: View {
     private var bg: Color {
         switch tone {
         case .good: Theme.primarySoft
-        case .attention: Color(hex: 0xFFF1D6)
-        case .quiet: Color(hex: 0xEFEBE4)
+        case .attention, .urgent: Theme.peach
+        case .quiet: Theme.quietFill
         }
     }
+
+    private var dotColor: Color { tone == .good ? Theme.positive : tone == .quiet ? Theme.mute : Theme.amber }
 }
 
 /// A coloured square with a short label: banks and proposal tiles ("ING", "St").
@@ -264,7 +280,7 @@ struct ToastView: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: toast.failed ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                .foregroundStyle(toast.failed ? Theme.amber : Color(hex: 0x86EFAC))
+                .foregroundStyle(toast.failed ? Theme.amber : Theme.primarySoft)
             Text(toast.text).font(Theme.otis(15, weight: .semibold)).foregroundStyle(.white)
         }
         .padding(.horizontal, 16)

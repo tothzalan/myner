@@ -78,17 +78,17 @@ enum WatcherCopy {
         return trimmedSentence(text.prefix(1).uppercased() + text.dropFirst())
     }
 
-    /// The card's last line: "Last run 4 min ago · Next Sat 12 Dec", or what state it is in.
+    /// The card's last line: "Checked 4 min ago · Next Sat 12 Dec", or what state it is in.
     static func statusLine(_ w: Watcher, now: Date) -> String {
         switch w.state {
         case .preview: return "Turn it on and it runs by itself."
         case .broken: return "I'm fixing this one. It'll be back on its own."
         case .paused:
             guard let at = w.lastRunDate else { return "Paused. Turn it back on any time." }
-            return "Paused · last run \(RelativeTime.format(at, now: now))"
+            return "Paused · last checked \(RelativeTime.format(at, now: now))"
         case .active:
             var parts: [String] = []
-            if let at = w.lastRunDate { parts.append("Last run \(RelativeTime.format(at, now: now))") }
+            if let at = w.lastRunDate { parts.append("Checked \(RelativeTime.format(at, now: now))") }
             if let next = nextRun(w, now: now) { parts.append("Next \(next)") }
             return parts.isEmpty ? "On. The first run is coming." : parts.joined(separator: " · ")
         }
@@ -181,16 +181,16 @@ enum WatcherCopy {
 
     static let ideas: [Idea] = [
         Idea(icon: "arrow.triangle.2.circlepath", title: "Subscription check", when: "When new payments come in",
-             then: "Tell me if a regular payment goes up",
+             then: "Tell you if a regular payment goes up",
              prompt: "Set up an automation that tells me when a subscription or regular payment goes up."),
         Idea(icon: "calendar.badge.clock", title: "Safe to spend", when: "Every morning",
-             then: "Work out what I can spend until payday",
+             then: "Work out what you can spend until payday",
              prompt: "Set up an automation that works out each morning how much I can safely spend until payday."),
-        Idea(icon: "banknote", title: "Payday plan", when: "When my salary lands",
+        Idea(icon: "banknote", title: "Payday plan", when: "When your salary lands",
              then: "Suggest how much to set aside",
              prompt: "Set up an automation that suggests how much to set aside when my salary lands."),
         Idea(icon: "percent", title: "Fee finder", when: "Once a month",
-             then: "Look for bank fees I could avoid",
+             then: "Look for bank fees you could avoid",
              prompt: "Set up an automation that looks once a month for bank fees I could avoid."),
     ]
 

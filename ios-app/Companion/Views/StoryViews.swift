@@ -120,7 +120,7 @@ private struct NoticedPage: View {
                 }
             }
             .padding(.horizontal, 16)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
+            .cardBackground()
         }
     }
 }
@@ -158,7 +158,7 @@ struct StoryCardView: View {
                         if i < min(lines.count, 6) - 1 { Divider().padding(.leading, 14) }
                     }
                 }
-                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+                .cardBackground(radius: Theme.Radius.inner)
             }
         }
         .accessibilityElement(children: .contain)

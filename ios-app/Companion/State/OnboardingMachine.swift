@@ -78,6 +78,8 @@ struct OnboardingMachine: Equatable, Sendable {
         case callbackSucceeded(Source, at: Date)
         case callbackFailed(String)
         case firstLookArrived(Story)
+        /// "Look around with sample data first": the seeded first look, straight from the explainer.
+        case sampleStoryArrived(Story)
         case proposalLoaded(Proposal?)
         case tick(Date)
         case showStory
@@ -179,6 +181,9 @@ struct OnboardingMachine: Equatable, Sendable {
 
         case (.connected, .firstLookArrived(let story)), (.done, .firstLookArrived(let story)):
             firstLook = story
+        case (.explainer, .sampleStoryArrived(let story)):
+            firstLook = story
+            step = .story(story)
         case (_, .proposalLoaded(let p)):
             proposal = p
         case (.connected(_, let since), .tick(let now)):

@@ -18,8 +18,9 @@ enum ProposalList {
         return Array(sorted.map(\.element).prefix(cap))
     }
 
-    /// The section over the cards. No count: "2 of 3" reads as a missing third card.
-    static func header(count: Int) -> String { "Your call" }
+    /// The section over the cards, in the same words as Otis's "Two things need you". No count: "2 of 3"
+    /// reads as a missing third card.
+    static let header = "Needs you"
 
     static let calm = "All calm. Nothing needs you."
 
@@ -163,10 +164,10 @@ enum DecisionCopy {
 }
 
 extension String {
-    /// "Your salary…" → "your salary…", but leaves "I found…", "ING…" and "Netflix…" alone.
+    /// "Your salary…" → "your salary…", "A few…" → "a few…", but leaves "I found…", "ING…" and "Netflix…" alone.
     var lowercasedFirst: String {
         let words = split(separator: " ", maxSplits: 1)
-        guard let first = words.first, first.count > 1, first.dropFirst().allSatisfy(\.isLowercase),
+        guard let first = words.first, first != "I", first.dropFirst().allSatisfy(\.isLowercase),
               !Self.properStarts.contains(String(first)) else { return self }
         return prefix(1).lowercased() + dropFirst()
     }

@@ -10,7 +10,7 @@ struct SourcesSection: View {
             case .idle, .loading(previous: nil):
                 HStack { Spacer(); ProgressView(); Spacer() }
             case .failed(let error, previous: nil):
-                RetryNote(text: "I couldn't fetch your sources.", detail: error) { await store.loadSources() }
+                RetryNote(text: "I couldn't fetch your banks.", detail: error) { await store.loadSources() }
             default:
                 let list = store.sources.value ?? []
                 if list.isEmpty {
@@ -21,13 +21,13 @@ struct SourcesSection: View {
             Button {
                 store.addSource()
             } label: {
-                Label("Add a source", systemImage: "plus.circle.fill")
+                Label("Add a bank", systemImage: "plus.circle.fill")
             }
             .foregroundStyle(Theme.primary)
         } header: {
-            Text("Sources")
+            Text("Banks")
         } footer: {
-            Text("Every source is read-only.")
+            Text("I can only read your banks, never change anything.")
         }
     }
 }
@@ -96,7 +96,7 @@ private struct SourceRow: View {
     private var subtitle: String {
         var parts = ["\(source.accounts.count) account\(source.accounts.count == 1 ? "" : "s")"]
         if let synced = source.lastSyncedAt.flatMap(ISO8601.parse) { parts.append("Read \(RelativeTime.format(synced, now: .now))") }
-        if let until = source.validUntil { parts.append("access until \(until)") }
+        if let until = source.validUntil { parts.append("access until \(MoneyCopy.shortDate(until, year: true) ?? until)") }
         return parts.joined(separator: " · ")
     }
 }

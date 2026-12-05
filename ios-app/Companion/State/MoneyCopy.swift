@@ -35,7 +35,7 @@ enum MoneyCopy {
             let total = r.upcomingBills.reduce(0) { $0 + abs($1.amount) }
             return "\(bills == 1 ? "1 bill" : "\(bills) bills") coming up: \(Money.format(total, currency: r.currency, cents: false))."
         }
-        let when = r.payday.flatMap(shortDate).map { "by payday on \($0)" } ?? "in two weeks"
+        let when = r.payday.flatMap { shortDate($0) }.map { "by payday on \($0)" } ?? "in two weeks"
         if end.balance < 0 {
             let short = Money.format(abs(end.balance).rounded(.up), currency: r.currency, cents: false)
             return "At your usual pace you'd be about \(short) short \(when)\(after)."
@@ -51,17 +51,33 @@ enum MoneyCopy {
         return (start, day + " · ≈ " + Money.format(last.balance.rounded(.down), currency: r.currency, cents: false))
     }
 
-    /// "2026-12-10" → "10 Dec"
-    static func shortDate(_ iso: String) -> String? {
-        let parse = DateFormatter()
-        parse.locale = Locale(identifier: "en_US_POSIX")
-        parse.timeZone = TimeZone(identifier: "UTC")
-        parse.dateFormat = "yyyy-MM-dd"
-        guard let d = parse.date(from: String(iso.prefix(10))) else { return nil }
-        let out = DateFormatter()
-        out.locale = Locale(identifier: "en_GB")
-        out.timeZone = TimeZone(identifier: "UTC")
-        out.dateFormat = "d MMM"
-        return out.string(from: d)
+    /// "2026-12-10" → "10 Dec" (or "10 Dec 2026" with `year`). The app's one day format.
+    static func shortDate(_ iso: String, year: Bool = false) -> String? {
+        guard let d = dayParser.date(from: String(iso.prefix(10))) else { return nil }
+        return (year ? dayYearOut : dayOut).string(from: d)
     }
+
+    private static let dayParser: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    private static let dayOut: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "d MMM"
+        return f
+    }()
+
+    private static let dayYearOut: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "d MMM yyyy"
+        return f
+    }()
 }

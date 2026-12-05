@@ -15,7 +15,7 @@ from typing import Any
 
 from myner.bank.sample import mark_sample
 from myner.container import Container
-from myner.core import loop
+from myner.core import insights, loop
 from myner.core.machine import UserMachine, readonly_copy
 from myner.core.product import (
     GlanceIn,
@@ -51,7 +51,7 @@ def seed_sample_data(c: Container, user_id: str) -> dict[str, Any]:
     """Seed disclosed mock data and return what changed. Safe to call again (idempotent)."""
     mark_sample(c.state, user_id)  # until a real bank is connected, syncs read the fixture bank
     bank = _sync_bank(c, user_id)
-    _write_forecast(c, user_id, bank["currency"], bank["balance"], bank["payday"])
+    _write_forecast(c, user_id, bank["currency"], bank["balance"] - bank["bills_due"], bank["payday"])
     source_added = _ensure_source(c, user_id, bank["accounts"])
     watcher_added = _ensure_watcher(c, user_id)
     proposal_ids = _ensure_proposals(c, user_id, bank)
@@ -83,6 +83,15 @@ def _sync_bank(c: Container, user_id: str) -> dict[str, Any]:
             accounts = [dict(r) for r in conn.execute("SELECT id, name, iban FROM bank_accounts ORDER BY id")]
             sub_total = _latest_monthly_total(conn, "category = 'subscription'")
             fee_total = _latest_monthly_total(conn, "category = 'bank_fee'")
+            sub_names = [
+                r[0]
+                for r in conn.execute(
+                    "SELECT counterparty FROM bank_transactions WHERE category = 'subscription' AND amount < 0 "
+                    "GROUP BY counterparty ORDER BY min(amount)"
+                ).fetchall()
+            ]
+            # Bills still due before payday: what "safe to spend" holds back (the runway's own detection).
+            bills_due = sum(b.amount for b in insights.compute_insights(conn).runway.upcoming_bills)
             sub_ids = [
                 r[0]
                 for r in conn.execute(
@@ -110,6 +119,8 @@ def _sync_bank(c: Container, user_id: str) -> dict[str, Any]:
         "accounts": accounts,
         "subscription_total": sub_total,
         "fee_total": fee_total,
+        "subscription_names": sub_names,
+        "bills_due": round(bills_due, 2),
         "subscription_ids": sub_ids,
         "fee_ids": fee_ids,
         "new_transactions": len(result.new),
@@ -139,8 +150,9 @@ def _currency(conn: sqlite3.Connection) -> str:
     return "EUR"
 
 
-def _write_forecast(c: Container, user_id: str, currency: str, balance: float, payday: Any) -> None:
-    safe = round(max(0.0, balance), 2)
+def _write_forecast(c: Container, user_id: str, currency: str, free: float, payday: Any) -> None:
+    """Safe to spend = the balance minus the bills still due before payday (never below zero)."""
+    safe = round(max(0.0, free), 2)
     GlanceStore(c.state).save_forecast(
         user_id,
         GlanceIn(
@@ -230,15 +242,16 @@ def _ensure_proposals(c: Container, user_id: str, bank: dict[str, Any]) -> list[
 def _sample_proposals(bank: dict[str, Any]) -> list[Proposal]:
     out: list[Proposal] = []
     sub_total = bank["subscription_total"]
+    names = bank["subscription_names"]
+    cur = bank["currency"]
     if sub_total > 0:
         out.append(
             Proposal(
                 kind="action",
-                title="Your subscriptions keep renewing",
-                because="A few subscriptions charge you every month without you having to do anything.",
-                action="Audit them",
-                effect="I'll show you which ones you use and what each costs, and flag any you could pause. "
-                "Nothing changes at your bank.",
+                title=f"{len(names)} subscriptions renew every month",
+                because=f"{_listed(names)} together cost about {_money(sub_total, cur)} a month.",
+                action="Check them",
+                effect="I'll show what each one costs and flag any you could pause.",
                 evidence=bank["subscription_ids"],
                 amount=sub_total,
                 confidence="high",
@@ -251,11 +264,10 @@ def _sample_proposals(bank: dict[str, Any]) -> list[Proposal]:
         out.append(
             Proposal(
                 kind="action",
-                title="A small bank fee you could avoid",
-                because="Your bank charged you its monthly account and card fee again.",
+                title="A bank fee you could avoid",
+                because=f"Your bank charged its account fee again this month, about {_money(fee_total, cur)}.",
                 action="Compare banks",
-                effect="I'll compare your bank's fees against cheaper options and tell you what you'd save. "
-                "Nothing changes at your bank.",
+                effect="I'll compare your bank's fees with cheaper accounts and tell you what you'd save.",
                 evidence=bank["fee_ids"],
                 amount=fee_total,
                 confidence="medium",
@@ -264,3 +276,19 @@ def _sample_proposals(bank: dict[str, Any]) -> list[Proposal]:
             )
         )
     return out
+
+
+def _listed(names: list[str]) -> str:
+    """"Netflix, Spotify and Adobe"."""
+    if len(names) <= 1:
+        return "".join(names) or "Your subscriptions"
+    return ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _money(amount: float, currency: str) -> str:
+    """Whole units: "€89", "4 990 Ft"."""
+    whole = round(amount)
+    if currency == "HUF":
+        return f"{whole:,} Ft".replace(",", "\u00a0")
+    symbol = {"EUR": "€", "USD": "$", "GBP": "£"}.get(currency)
+    return f"{symbol}{whole:,}" if symbol else f"{whole:,} {currency}"
