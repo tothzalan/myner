@@ -80,6 +80,16 @@ def test_parse_output_contract():
             parse_output(bad)
 
 
+def test_payday_demo_without_bank_account_returns_actionable_conflict(c, client, monkeypatch):
+    missing_fixture = client.post("/dev/users/no-such-fixture/salary", json={"amount": 3000})
+    monkeypatch.setattr(c.bank, "accounts", lambda _user: [])
+    empty_accounts = client.post("/dev/users/alice/salary", json={"amount": 3000})
+
+    for response in (missing_fixture, empty_accounts):
+        assert response.status_code == 409
+        assert response.json()["detail"] == "no bank account found; connect a bank or seed sample data first"
+
+
 def test_watcher_waits_for_keep_it_then_runs_on_schedule_without_the_model(c, client):
     llm = connect_with_watcher(c)
     tool_results = [m.content for m in llm.calls[-1] if m.role == "tool"]

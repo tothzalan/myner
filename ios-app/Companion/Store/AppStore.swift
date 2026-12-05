@@ -23,6 +23,7 @@ final class AppStore {
 
     private(set) var gate: LaunchGate = .checking
     private(set) var onboarding = OnboardingMachine()
+    private(set) var isAddingSource = false
     private(set) var glance: LoadState<Glance> = .idle
     private(set) var insights: LoadState<MoneyInsights> = .idle
     private(set) var proposals: LoadState<[Proposal]> = .idle
@@ -154,13 +155,19 @@ final class AppStore {
         finishOnboarding(skipped: true)
     }
 
-    /// You › Sources › Add a source: the onboarding bank picker again, straight on the picker.
-    /// Skipping it goes back to the tabs; connecting runs the same connect flow and first look.
+    /// Present bank onboarding over the current tab so cancelling returns to the same place.
     func addSource() {
         firstLookTask?.cancel()
         onboarding = OnboardingMachine()
         onboarding.send(.begin)
-        gate.send(.addSource)
+        isAddingSource = true
+    }
+
+    func cancelAddingSource() {
+        guard isAddingSource else { return }
+        firstLookTask?.cancel()
+        onboarding = OnboardingMachine()
+        isAddingSource = false
     }
 
     func refresh() async {
@@ -510,7 +517,11 @@ final class AppStore {
     func finishOnboarding(skipped: Bool) {
         if !onboarding.isDone { onboarding.send(.skip) }
         firstLookTask?.cancel()
-        gate.send(.onboardingFinished)
+        if isAddingSource {
+            isAddingSource = false
+        } else {
+            gate.send(.onboardingFinished)
+        }
         Task {
             await refresh()
             await loadSources()

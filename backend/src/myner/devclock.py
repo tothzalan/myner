@@ -22,6 +22,10 @@ from myner.core.memory import Memory
 from myner.models import Transaction, WakeMessage
 
 
+class NoBankAccount(Exception):
+    """The payday demo trigger needs a connected or fixture bank account."""
+
+
 def pending(c: Container, user: str | None = None) -> list[dict]:
     rows = c.state.query("schedules", "", limit=1000, newest_first=False)
     return [r for r in rows if user is None or r["user_id"] == user]
@@ -48,7 +52,13 @@ def enqueue_sync(c: Container, user: str) -> WakeMessage:
 
 def inject_salary(c: Container, user: str, amount: float) -> Transaction:
     """Demo trigger: a salary credit today, as a demo row in the overlay (the real bank is untouched)."""
-    account = c.bank.accounts(user)[0]
+    try:
+        accounts = c.bank.accounts(user)
+    except KeyError as exc:
+        raise NoBankAccount from exc
+    if not accounts:
+        raise NoBankAccount
+    account = accounts[0]
     txn = Transaction(
         id="demo-",
         account_id=account.id,

@@ -18,7 +18,6 @@ enum LaunchGate: Equatable, Sendable {
         case questionnaireSaved(hasSources: Bool)
         case loadFailed(String)
         case onboardingFinished
-        case addSource
         case reset
     }
 
@@ -32,7 +31,6 @@ enum LaunchGate: Equatable, Sendable {
             self = hasSources ? .ready : .onboarding
         case (.checking, .loadFailed(let reason)): self = .failed(reason)
         case (.onboarding, .onboardingFinished): self = .ready
-        case (.ready, .addSource): self = .onboarding
         case (_, .reset): self = .questionnaire
         default: break
         }

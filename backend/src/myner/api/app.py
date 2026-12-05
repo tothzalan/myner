@@ -22,7 +22,7 @@ from myner.container import Container, get_container
 from myner.core import activity
 from myner.core.inbox import Feedback, mark_active
 from myner.core.machine import saved_tools
-from myner.devclock import enqueue_sync, fire, inject_salary
+from myner.devclock import NoBankAccount, enqueue_sync, fire, inject_salary
 from myner.models import InboxItem, WakeMessage, new_id
 
 log = logging.getLogger("myner.api")
@@ -133,7 +133,10 @@ class SalaryIn(BaseModel):
 
 @app.post("/dev/users/{user_id}/salary", status_code=202)
 def dev_salary(user_id: str, body: SalaryIn, c: Container = Depends(admin)) -> Accepted:
-    inject_salary(c, user_id, body.amount)
+    try:
+        inject_salary(c, user_id, body.amount)
+    except NoBankAccount:
+        raise HTTPException(409, "no bank account found; connect a bank or seed sample data first") from None
     return Accepted(wake_id=enqueue_sync(c, user_id).id)
 
 
