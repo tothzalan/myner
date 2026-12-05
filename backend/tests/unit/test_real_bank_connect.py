@@ -49,9 +49,11 @@ class FakeEnableBanking:
     def __init__(self) -> None:
         self.auth_bodies: list[dict] = []
         self.codes: list[str] = []
+        self.paths: list[str] = []
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         path = req.url.path
+        self.paths.append(path)
         if path == "/aspsps":
             return httpx.Response(
                 200,
@@ -126,7 +128,11 @@ def test_real_bank_connects_and_syncs_into_the_agent_db(c, client, fake):  # noq
     assert back.status_code == 302 and back.headers["location"] == f"otis://connected?session={sid}"
     assert fake.codes == ["one-time-code"]
 
+    fake.paths.clear()
     src = client.post("/users/alice/sources/callback", json={"session_id": sid}).json()
+    # Finishing reads the account list from the saved session: no call to the bank, so the app's
+    # "connecting" screen doesn't wait on a balance request per account. The sync reads them next.
+    assert fake.paths == []
     assert src["id"] == "src-revolut" and src["name"] == "Revolut" and src["mock"] is False
     assert src["accounts"] == [{"id": "acc1", "name": "Current account", "iban_last4": "1234", "currency": "HUF"}]
 

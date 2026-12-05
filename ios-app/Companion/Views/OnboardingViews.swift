@@ -11,8 +11,10 @@ struct OnboardingView: View {
             switch m.step {
             case .explainer:
                 ExplainerScreen()
-            case .picker, .connecting, .authorizing, .finishing:
+            case .picker, .connecting, .authorizing:
                 NavigationStack { BankPickerScreen() }
+            case .finishing(let bank, _):
+                FinishingScreen(bank: bank)
             case .connected(let source, _):
                 ConnectedScreen(source: source)
             case .story(let story):
@@ -183,7 +185,7 @@ private struct BankPickerScreen: View {
             selected = bank
         } label: {
             VStack(spacing: 8) {
-                LetterTile(text: bank.short.count <= 3 ? bank.short : String(bank.short.prefix(2)), color: color(bank), size: 48)
+                BankIcon(name: bank.name, short: bank.short, color: color(bank), size: 48)
                 Text(bank.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, minHeight: 92)
@@ -204,7 +206,7 @@ private struct BankPickerScreen: View {
             selected = bank
         } label: {
             HStack(spacing: 12) {
-                LetterTile(text: String(bank.short.prefix(2)), color: color(bank), size: 32)
+                BankIcon(name: bank.name, short: bank.short, color: color(bank), size: 32)
                 Text(bank.name).foregroundStyle(Theme.ink)
                 Spacer()
                 if selected?.id == bank.id { Image(systemName: "checkmark").foregroundStyle(Theme.primary) }
@@ -217,23 +219,55 @@ private struct BankPickerScreen: View {
     private func color(_ bank: Bank) -> Color { bank.hex.map { Color(hex: $0) } ?? Theme.primary }
 }
 
-/// "Connected. I'm only looking." The source's accounts and Otis reading, live; the story button
-/// appears once the first look is written.
+/// Back from the bank's page: the bank said yes and the app is fetching the account list. Its own
+/// screen, so the picker's "Opening …" button doesn't linger after the bank has closed.
+private struct FinishingScreen: View {
+    let bank: Bank
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Spacer()
+            HStack(spacing: 14) {
+                BankIcon(name: bank.name, short: bank.short, color: bank.hex.map { Color(hex: $0) } ?? Theme.primary, size: 56)
+                Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Theme.primary)
+                OtisView(mood: .glad, size: 56)
+            }
+            Text("\(bank.name) said yes")
+                .font(Theme.otis(28))
+                .foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Finding your accounts…").font(.body).foregroundStyle(Theme.mute)
+            }
+            Spacer()
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        .groundBackground()
+    }
+}
+
+/// "Connected. I'm only looking." The bank, an overall progress bar with the stages Otis goes through,
+/// and the button to the first look, greyed out until it is written.
 private struct ConnectedScreen: View {
     @Environment(AppStore.self) private var store
     let source: Source
 
+    private var ready: Bool { store.onboarding.firstLook != nil }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                OtisView(mood: store.onboarding.firstLook == nil ? .thinking : .glad, size: 80)
+                OtisView(mood: ready ? .glad : .thinking, size: 80)
                     .padding(.top, 24)
-                Text("Connected.\nI'm only looking.")
+                Text(ready ? "Done.\nHere's your first look." : "Connected.\nI'm only looking.")
                     .font(Theme.otis(32))
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 12) {
-                    LetterTile(text: String(source.name.prefix(3)), size: 36)
+                    BankIcon(name: source.name, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(source.name).font(.body.weight(.semibold))
                         Text(source.accountsSummary).font(.caption).foregroundStyle(Theme.mute)
@@ -245,44 +279,110 @@ private struct ConnectedScreen: View {
                 .accessibilityElement(children: .combine)
                 .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
 
-                reading
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    FirstLookProgressCard(progress: progress(at: context.date), status: liveStatus)
+                }
             }
             .padding(24)
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                if store.onboarding.firstLook != nil {
-                    Text("I've already spotted a few things.").font(Theme.otis(17)).foregroundStyle(Theme.ink)
-                    Button("Show me what you found") { store.showFirstLook() }.buttonStyle(PrimaryButtonStyle())
-                } else if store.onboarding.slow {
-                    Text("This is taking longer than usual. I'll keep reading in the background.")
+                if store.onboarding.slow && !ready {
+                    Text("This is taking longer than usual. I'll keep going in the background.")
                         .font(.footnote).foregroundStyle(Theme.mute).multilineTextAlignment(.center)
+                }
+                Button(ready ? "Show me what you found" : "Your first look is on its way") { store.showFirstLook() }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(!ready)
+                    .opacity(ready ? 1 : 0.45)
+                    .accessibilityHint(ready ? "" : "Available once Otis has finished reading")
+                if store.onboarding.slow && !ready {
                     Button("Go to Home") { store.finishOnboarding(skipped: true) }.buttonStyle(PrimaryButtonStyle(filled: false))
                 }
             }
             .padding(.horizontal, 24)
+            .padding(.top, 8)
             .padding(.bottom, 8)
-            .animation(.snappy, value: store.onboarding.firstLook)
+            .background(Theme.ground)
+            .animation(.snappy, value: ready)
         }
         .groundBackground()
+        .sensoryFeedback(.success, trigger: ready) { _, now in now }
     }
 
-    /// Otis reading: the live steps from the activity feed.
-    @ViewBuilder private var reading: some View {
-        switch store.activity.state {
-        case .working(let a), .finished(let a, _):
-            OtisWorkingCard(activity: a)
-        case .queued(let label, let since):
-            OtisWorkingCard(queuedLabel: label, since: since)
-        case .idle:
-            if store.onboarding.firstLook == nil {
-                Card(fill: Theme.peach) {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                        Text("Reading your payments…").font(Theme.otis(16, weight: .semibold))
+    private func progress(at now: Date) -> FirstLookProgress {
+        let steps: [WakeActivity.Step] = switch store.activity.state {
+        case .working(let a), .finished(let a, _): a.steps
+        case .queued, .idle: []
+        }
+        let since: Date = if case .connected(_, let since) = store.onboarding.step { since } else { now }
+        return FirstLookProgress(steps: steps, since: since, now: now, ready: ready)
+    }
+
+    /// What Otis is doing this second, from the activity feed ("Crunching the numbers…").
+    private var liveStatus: String? {
+        if ready { return nil }
+        if case .working(let a) = store.activity.state { return ActivityCopy.status(a) }
+        return nil
+    }
+}
+
+/// The overall progress: one bar, the stage list with ticks, and a time estimate.
+private struct FirstLookProgressCard: View {
+    let progress: FirstLookProgress
+    let status: String?
+
+    var body: some View {
+        Card(fill: Theme.card) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(progress.ready ? "All done" : progress.stage.label)
+                        .font(Theme.otis(17))
+                        .foregroundStyle(Theme.ink)
+                        .contentTransition(.opacity)
+                    Spacer(minLength: 8)
+                    if let remaining = progress.remaining {
+                        Text(remaining).font(.caption).foregroundStyle(Theme.mute).monospacedDigit()
                     }
                 }
+                ProgressView(value: progress.fraction)
+                    .tint(Theme.primary)
+                    .animation(.easeInOut(duration: 0.8), value: progress.fraction)
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(FirstLookProgress.Stage.allCases, id: \.self) { stage in
+                        row(stage)
+                    }
+                }
+                if let status {
+                    Text(status).font(.footnote).foregroundStyle(Theme.mute).lineLimit(1)
+                        .contentTransition(.opacity)
+                }
             }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(progress.ready ? "All done" : "\(progress.stage.label). \(progress.remaining ?? "")")
+        .accessibilityValue(Text(progress.fraction, format: .percent.precision(.fractionLength(0))))
+        .animation(.snappy, value: progress.stage)
+    }
+
+    @ViewBuilder private func row(_ stage: FirstLookProgress.Stage) -> some View {
+        let current = progress.stage
+        let done = progress.ready || stage.rawValue < current.rawValue
+        let active = !progress.ready && stage == current
+        HStack(spacing: 10) {
+            ZStack {
+                if done {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.primary)
+                } else if active {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: "circle").foregroundStyle(Theme.mute.opacity(0.5))
+                }
+            }
+            .frame(width: 20, height: 20)
+            Text(stage.label)
+                .font(.subheadline.weight(active ? .semibold : .regular))
+                .foregroundStyle(done || active ? Theme.ink : Theme.mute)
         }
     }
 }

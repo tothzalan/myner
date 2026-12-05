@@ -48,6 +48,6 @@ enum ReminderCopy {
         return f.string(from: date)
     }
 
-    static let sectionTitle = "Reminders on your phone"
-    static let footer = "Your phone shows these at the time, even offline. Swipe one to cancel it."
+    static let sectionTitle = "Coming up"
+    static let footer = "Your phone shows these at the time, even offline. Press and hold one to cancel it."
 }

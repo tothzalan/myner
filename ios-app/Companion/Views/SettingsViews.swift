@@ -38,7 +38,7 @@ private struct SourceRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                LetterTile(text: String(source.name.prefix(3)), size: 36)
+                BankIcon(name: source.name, size: 36)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(source.name).font(.body.weight(.semibold))
                     Text(subtitle).font(.caption).foregroundStyle(Theme.mute)
