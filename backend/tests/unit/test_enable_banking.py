@@ -213,3 +213,28 @@ def test_enable_banking_source_syncs_into_agent_db(c):
     assert json.loads(json.dumps(rows["eb-1"]["category"])) == "salary"
     assert rows["eb-2"]["category"] == "groceries"
     conn.close()
+
+
+def test_balances_for_every_account_are_read_at_once(c):
+    pytest.importorskip("jwt")
+    import threading
+
+    n = 3
+    barrier = threading.Barrier(n, timeout=5)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/balances"):
+            barrier.wait()  # only passes if all three balance requests are in flight together
+            row = {"balance_type": "CLBD", "balance_amount": {"amount": "10", "currency": "EUR"}}
+            return httpx.Response(200, json={"balances": [row]})
+        raise AssertionError(f"unexpected request {request.url}")
+
+    cfg = EnableBankingConfig(app_id="test-app-id", private_key_pem=_test_pem(), bank_name="Sandbox Bank")
+    http = httpx.Client(base_url=cfg.base_url, transport=httpx.MockTransport(handler))
+    source = EnableBankingSource(EnableBankingClient(cfg, http=http), c.blobs)
+    source.save_session(
+        "alice", {"accounts": [{"uid": f"acc-{i}", "currency": "EUR", "account_id": {}} for i in range(n)]}
+    )
+    accounts = source.accounts("alice")
+    assert [a.id for a in accounts] == ["acc-0", "acc-1", "acc-2"]
+    assert all(a.balance == 10.0 for a in accounts)

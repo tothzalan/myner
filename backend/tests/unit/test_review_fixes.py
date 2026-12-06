@@ -240,3 +240,69 @@ def test_a_second_wake_for_the_same_user_waits_its_turn(c, monkeypatch):
     c.state.delete("user#alice", "lock")
     assert wake.WakeHandler(c).handle(msg).status == "done"
     assert c.state.get("user#alice", "lock") is None
+
+
+# ---- parallel bank reads ----
+
+
+class BarrierBank:
+    """Every account's transactions wait for all the others: the sync only finishes if they are read at once."""
+
+    def __init__(self, n: int) -> None:
+        self.accounts_ = [Account(id=f"acc{i}", name=f"A{i}", iban=f"X{i}", currency="EUR") for i in range(n)]
+        self.barrier = threading.Barrier(n, timeout=5)
+        self.threads: set[int] = set()
+
+    def accounts(self, user_id: str) -> list[Account]:
+        return self.accounts_
+
+    def transactions(self, user_id: str, account_id: str, since: date) -> list[Transaction]:
+        self.threads.add(threading.get_ident())
+        self.barrier.wait()
+        return [_txn(f"{account_id}-t{j}", account_id, date.today() - timedelta(days=j)) for j in range(3)]
+
+
+def test_sync_reads_every_accounts_transactions_at_once():
+    bank, conn = BarrierBank(4), _db()
+    result = BankBroker(bank).sync("alice", conn)
+    assert len(bank.threads) == 4
+    # Written in account order on the caller's connection, whatever order the reads finished in.
+    assert [t.id for t in result.new] == [f"acc{i}-t{j}" for i in range(4) for j in range(3)]
+    assert conn.execute("SELECT count(*) FROM bank_transactions").fetchone()[0] == 12
+
+
+def test_a_failed_account_read_fails_the_sync_and_writes_nothing():
+    class Broken(BarrierBank):
+        def transactions(self, user_id: str, account_id: str, since: date) -> list[Transaction]:
+            if account_id == "acc1":
+                raise RuntimeError("bank down")
+            return []
+
+    bank, conn = Broken(2), _db()
+    try:
+        BankBroker(bank).sync("alice", conn)
+        raise AssertionError("expected the sync to fail")
+    except RuntimeError as e:
+        assert "bank down" in str(e)
+    assert conn.execute("SELECT count(*) FROM bank_accounts").fetchone()[0] == 0
+
+
+def test_balances_and_transactions_are_read_together_when_accounts_are_known_upfront():
+    class SessionBank(BarrierBank):
+        """Like Enable Banking: the accounts are known without a request; their balances need one."""
+
+        def __init__(self, n: int) -> None:
+            super().__init__(n)
+            self.barrier = threading.Barrier(n + 1, timeout=5)  # n transaction reads + the balance read
+
+        def listed_accounts(self, user_id: str) -> list[Account]:
+            return self.accounts_
+
+        def accounts(self, user_id: str) -> list[Account]:
+            self.barrier.wait()
+            return [a.model_copy(update={"balance": 7.0}) for a in self.accounts_]
+
+    bank, conn = SessionBank(3), _db()
+    result = BankBroker(bank).sync("alice", conn)
+    assert len(result.new) == 9
+    assert conn.execute("SELECT count(*) FROM bank_balances WHERE amount = 7.0").fetchone()[0] == 3

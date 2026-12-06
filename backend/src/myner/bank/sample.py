@@ -54,6 +54,11 @@ class SampleOrRealBank:
         bank, uid = self._pick(user_id)
         return bank.accounts(uid)
 
+    def listed_accounts(self, user_id: str) -> list[Account] | None:
+        bank, uid = self._pick(user_id)
+        listed = getattr(bank, "listed_accounts", None)
+        return listed(uid) if listed else None
+
     def transactions(self, user_id: str, account_id: str, since: date) -> list[Transaction]:
         bank, uid = self._pick(user_id)
         return bank.transactions(uid, account_id, since)
