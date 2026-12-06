@@ -58,7 +58,9 @@ class SettingsStore:
 
 class OnboardingProfileFields(BaseModel):
     name: str | None = None
-    age_group: Literal["18-24", "25-34", "35-44", "45-54", "55+"]
+    # Onboarding asks three things (name, goals, what matters); these three are optional so older
+    # profiles still load and the bank data, not a survey, says how someone spends.
+    age_group: Literal["18-24", "25-34", "35-44", "45-54", "55+"] | None = None
     current_situation: Literal[
         "Student",
         "Early Career Professional",
@@ -68,14 +70,14 @@ class OnboardingProfileFields(BaseModel):
         "Business Owner",
         "Between Jobs",
         "Retired",
-    ]
+    ] | None = None
     spending_habits: Literal[
         "I spend almost everything I earn",
         "I don't really track my spending",
         "I try to budget but often exceed it",
         "I track my spending occasionally",
         "I actively manage my finances",
-    ]
+    ] | None = None
     financial_goals: list[
         Literal[
             "Build an emergency fund",
@@ -302,6 +304,8 @@ class Story(BaseModel):
     # First look only: the facts Otis now believes about the user, shown as "Here's what I noticed"
     # so the user can correct a wrong one before Otis builds on it.
     noticed: Annotated[list[StoryLine], _at_most(6)] = Field(default_factory=list, max_length=6)
+    # True for the fallback first look counted without the agent (turn limit, outage), so the app can say so.
+    plain: bool = False
     created_at: str = Field(default_factory=lambda: utcnow().isoformat())
     seen: bool = False
 

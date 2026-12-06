@@ -73,9 +73,17 @@ struct StoryPager: View {
             }
             .accessibilityHidden(true)
             HStack {
-                Text("\(story.title) · \(min(index + 1, pageCount)) of \(pageCount)")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.mute)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(story.title) · \(min(index + 1, pageCount)) of \(pageCount)")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.mute)
+                    // The fallback first look (Otis's run didn't finish): say it is plain counting.
+                    if story.plain == true {
+                        Text("Counted straight from your transactions.")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.mute)
+                    }
+                }
                 Spacer()
                 Button {
                     onClose()

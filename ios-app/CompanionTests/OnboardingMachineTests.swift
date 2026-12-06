@@ -40,12 +40,16 @@ private func authorizing() -> OnboardingMachine {
         #expect(store.gate == initialGate)
     }
 
-    @Test func sampleDataGoesFromTheExplainerStraightToTheStory() {
+    @Test func sampleDataGoesThroughTheSameLiveReveal() {
         var m = OnboardingMachine()
-        let ok = m.send(.sampleStoryArrived(story))
-        #expect(ok && m.step == .story(story) && m.firstLook == story)
-        let again = m.send(.sampleStoryArrived(story))
-        #expect(!again)  // only from the explainer
+        let ok = m.send(.sampleConnected(source, at: t0))
+        #expect(ok && m.step == .connected(source, since: t0) && m.waitingForFirstLook)
+        let again = m.send(.sampleConnected(source, at: t0))
+        #expect(!again)  // only before a bank is connected
+        var fromPicker = OnboardingMachine()
+        fromPicker.send(.begin)
+        let picked = fromPicker.send(.sampleConnected(source, at: t0))
+        #expect(picked)
     }
 
     @Test func happyPathToHome() {

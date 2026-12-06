@@ -221,9 +221,8 @@ Remember them now, so every later run starts from who the user says they are. On
 available in this run: no bank analysis, no cards, no messages to the user.
 1. memory view /memories to see what already exists.
 2. Write the answers into these topics, in short plain bullets, each marked "(said in onboarding, <date>)":
-   - about-me: age group and current situation
    - goals: their financial goals and what they want from you (the app values they picked)
-   - habits: how they spend, their biggest money challenge, when they overspend, how they decide purchases
+   - about-me: age group and current situation, only if they answered them (onboarding no longer asks)
    Create a topic that doesn't exist; edit one that does (str_replace), replacing older onboarding
    answers instead of adding a second copy. Keep their wording; don't add advice or guesses.
 3. Finish with one short sentence saying what you saved."""
@@ -242,11 +241,18 @@ calls that don't need each other's results in the same turn. In this order:
 2. In one turn: save_dashboard name='subscriptions', title='Monthly regular payments', a Myner Chart v1
    'bar' spec with each recurring charge's monthly amount; and watch create subscription-check (weekly, on
    transactions.new, dashboard='subscriptions') with a promise and a because from the numbers you saw.
-3. tell_story kind=first_look: 3-4 cards with one number each (subscriptions with up to 5 lines, the
-   payday if the brief has one, one surprise such as a fee or a price rise), using the user's self-reported
-   onboarding profile to choose what to lead with, without treating it as verified financial data;
-   proposal_id = the subscription-check watcher proposal; noticed = 3-5 short facts you will build on
-   (payday, rent, biggest regular payments), each value under 30 characters, so the user can fix one."""
+3. tell_story kind=first_look: 3-4 cards with one number each, in this order, skipping one without data:
+   the payday (from the brief), the regular payments (count and monthly total), the subscriptions among
+   them (your judgement, up to 5 lines, each with its monthly price), and one surprise (a price rise on a
+   regular charge, with the old and new price, or a bank fee). Every total comes from your script's
+   output at current prices, never added up in your head; the regular payments card uses the count and
+   total the brief says the app already showed, unless your script found them wrong. Make it personal
+   from the onboarding profile: lead with the card that matches what they said matters or their goal, and say so in that
+   card's text in plain words ("You said tracking subscriptions matters, so I started there."; "You want
+   an emergency fund, so here's what's free after your bills."). It is self-reported, not verified
+   financial data: never claim a fact from it. proposal_id = the subscription-check watcher proposal;
+   noticed = 3-5 short facts you will build on (payday, rent, biggest regular payments, the price rise),
+   each value under 30 characters, so the user can fix one."""
 
 FORECAST_PLAN = """## Forecast: the first story is told; now build the forecast behind the Home screen glance
 1. edit_file create tools/forecast.py and, in the same turn, run it with shell: safe to spend until the next
@@ -299,12 +305,22 @@ def _data_brief(ctx: ToolContext) -> str:
     conn = ctx.checkout.connect()
     try:
         return "## Data brief (computed by the platform from the bank data; check it, don't trust it blindly)\n" + (
-            insights.data_brief(conn)
+            insights.data_brief(conn) + _shown_line(insights.first_look_facts(conn))
         )
     except sqlite3.DatabaseError as e:
         return f"## Data brief\n(unavailable: {e})"
     finally:
         conn.close()
+
+
+def _shown_line(facts: dict[str, Any]) -> str:
+    """What the app's live reveal already showed the user, so the story's numbers agree with it."""
+    if not facts.get("ready") or not facts.get("recurring"):
+        return ""
+    return (
+        f"\nAlready shown in the app while you work: {len(facts['recurring'])} regular payments, "
+        f"{facts['recurring_total']:.0f} {facts.get('currency') or ''} a month at current prices."
+    )
 
 
 def _new_rows_brief(ctx: ToolContext) -> str:

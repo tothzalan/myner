@@ -53,6 +53,7 @@ struct RootView: View {
                     Tab("Automations", systemImage: "clock.arrow.circlepath") { WatchingView() }
                     Tab("You", systemImage: "person.crop.circle") { YouView() }
                 }
+                .demoTools(active: !store.isAddingSource)
                 .fullScreenCover(
                     isPresented: Binding(
                         get: { store.isAddingSource },

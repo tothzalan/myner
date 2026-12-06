@@ -170,6 +170,31 @@ struct Story: Codable, Hashable, Sendable, Identifiable {
     /// First look only: facts Otis will build on, shown so the user can correct one.
     var noticed: [StoryLine]? = nil
     var seen: Bool
+    /// The fallback first look, counted without Otis (his run hit a limit or the model was down).
+    var plain: Bool? = nil
+}
+
+/// What the platform has counted from the bank data so far, shown on the Connected screen while Otis
+/// works. Plain counting; which payments are subscriptions is Otis's call and comes with his story.
+struct FirstLookFacts: Decodable, Equatable, Sendable {
+    struct Payday: Decodable, Equatable, Sendable {
+        let day: Int
+        let next: String
+    }
+
+    struct Recurring: Decodable, Equatable, Sendable {
+        let counterparty: String
+        let amount: Double
+        var previous: Double? = nil
+    }
+
+    let ready: Bool
+    let transactions: Int
+    let accounts: Int
+    var currency: String? = nil
+    var payday: Payday? = nil
+    var recurring: [Recurring]? = nil
+    var recurringTotal: Double? = nil
 }
 
 // MARK: Sources and banks
@@ -260,9 +285,10 @@ struct Source: Codable, Hashable, Sendable, Identifiable {
 
 struct OnboardingProfile: Decodable, Equatable, Sendable {
     let name: String?
-    let ageGroup: String
-    let currentSituation: String
-    let spendingHabits: String
+    /// Older profiles have these; onboarding now asks only name, goals and what matters.
+    var ageGroup: String? = nil
+    var currentSituation: String? = nil
+    var spendingHabits: String? = nil
     let financialGoals: [String]
     let appValues: [String]
     var completedAt: String? = nil
@@ -270,9 +296,10 @@ struct OnboardingProfile: Decodable, Equatable, Sendable {
 
 struct OnboardingProfileRequest: Encodable, Equatable, Sendable {
     let name: String
-    let ageGroup: String
-    let currentSituation: String
-    let spendingHabits: String
+    /// Not asked any more (nil is left out of the JSON); the bank data says how someone spends.
+    var ageGroup: String? = nil
+    var currentSituation: String? = nil
+    var spendingHabits: String? = nil
     let financialGoals: [String]
     let appValues: [String]
 

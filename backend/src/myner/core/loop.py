@@ -347,10 +347,11 @@ def ensure_first_look(c: Container, user_id: str) -> bool:
         user_id,
         Story(
             kind="first_look",
-            title="First look",
+            title="Quick summary",
             cards=cards,
             proposal_id=open_watchers[0].id if open_watchers else None,
             noticed=noticed,
+            plain=True,
         ),
     )
     log.warning("first look for %s: the agent wrote no story; wrote the plain one", user_id)

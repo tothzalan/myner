@@ -196,6 +196,11 @@ struct APIClient: Sendable {
     /// Seeds disclosed mock data (fixture bank, forecast, proposals, watcher, story) so the app is
     /// explorable before a real bank is connected. Served only when the backend is not in the cloud.
     func devSampleData() async throws { try await sendEmpty("dev/users/\(userId)/sample-data", method: "POST") }
+    /// The hidden demo panel's sample bank, connected like a real one (Otis does a live first look). MOCK.
+    func connectSample() async throws -> Source {
+        try await post("dev/users/\(userId)/sample-data/connect", body: [String: String]())
+    }
+    func firstLookFacts() async throws -> FirstLookFacts { try await get("users/\(userId)/first-look/facts") }
     func devPriceRise() async throws { try await sendEmpty("dev/users/\(userId)/price-rise", method: "POST") }
     func devRecap() async throws { try await sendEmpty("dev/users/\(userId)/recap", method: "POST") }
     func devRunWatcher(_ id: String) async throws { try await sendEmpty("dev/users/\(userId)/watchers/\(id)/run", method: "POST") }

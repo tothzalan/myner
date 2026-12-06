@@ -14,7 +14,7 @@ struct SourcesSection: View {
             default:
                 let list = store.sources.value ?? []
                 if list.isEmpty {
-                    Text("Nothing connected yet. I'm using sample data.").foregroundStyle(Theme.mute)
+                    Text("No bank connected yet. Add one and I'll start looking.").foregroundStyle(Theme.mute)
                 }
                 ForEach(list) { SourceRow(source: $0) }
             }

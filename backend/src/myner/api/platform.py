@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import sqlite3
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -35,7 +36,7 @@ from myner.core.product import (
 )
 from myner.core.proposals import Conflict, ProposalStore
 from myner.core.reminders import ReminderStore
-from myner.core.sample_data import seed_sample_data
+from myner.core.sample_data import connect_sample, seed_sample_data
 from myner.devclock import enqueue_sync
 from myner.models import WakeMessage, utcnow
 
@@ -197,6 +198,23 @@ def glance(user_id: str, c: Container = Depends(container)) -> dict[str, Any]:
         "top_proposal": open_[0].public() if open_ else None,
         "paused": settings.paused,
     }
+
+
+@router.get("/users/{user_id}/first-look/facts")
+def first_look_facts(user_id: str, c: Container = Depends(container)) -> dict[str, Any]:
+    """What the platform has counted from the bank data so far (transactions, payday, regular payments),
+    for the Connected screen to fill in while Otis writes the first look. ready=false until the sync lands."""
+    co = c.agent_dbs.checkout(user_id)
+    try:
+        conn = co.connect()
+        try:
+            return money_insights.first_look_facts(conn)
+        except sqlite3.DatabaseError:
+            return {"ready": False, "transactions": 0, "accounts": 0}
+        finally:
+            conn.close()
+    finally:
+        c.agent_dbs.release(co)
 
 
 @router.get("/users/{user_id}/insights")
@@ -485,6 +503,16 @@ def sample_data(user_id: str, c: Container = Depends(admin)) -> dict:
     """Seed disclosed mock data (fixture bank, forecast, proposals, watcher, first-look story) so the
     app is explorable before a real bank is connected. No LLM, no credentials, idempotent."""
     return seed_sample_data(c, user_id)
+
+
+@router.post("/dev/users/{user_id}/sample-data/connect")
+def sample_data_connect(user_id: str, c: Container = Depends(admin)) -> Source:
+    """Connect the sample bank the way a real one connects: the source is saved, the sync starts and the
+    first sync wakes Otis for a live first look. The demo fallback for the live bank connect. MOCK."""
+    try:
+        return connect_sample(c, user_id)
+    except KeyError as e:
+        raise HTTPException(409, f"no sample profile: {e}") from e
 
 
 @router.post("/dev/users/{user_id}/price-rise", status_code=202)

@@ -1,4 +1,7 @@
-"""Deterministic sample data so the app is explorable before any bank is connected. MOCK.
+"""Sample data so the app is explorable before any bank is connected. MOCK.
+
+`connect_sample` is what the app uses (from the hidden demo menu): it connects the sample bank the way a
+real bank connects, so Otis writes a live first look from it, through the same Connected screen.
 
 `seed_sample_data` syncs the fixture bank into the user's agent.db, then writes a forecast, a mock
 source, a first-look story with its subscriptions chart, a couple of open proposals and one active
@@ -27,6 +30,7 @@ from myner.core.product import (
 )
 from myner.core.proposals import Conflict, Proposal, ProposalStore
 from myner.core.watchers import Watcher, WatcherStore
+from myner.devclock import enqueue_sync
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +49,23 @@ rows = conn.execute(
 total = -sum(r[1] for r in rows)
 print(json.dumps({"summary": f"{len(rows)} subscriptions at {total:.2f} a month", "findings": []}))
 '''
+
+
+def connect_sample(c: Container, user_id: str) -> Source:
+    """Connect the sample bank like a real one: save a mock source, start the sync, and let the first sync
+    wake Otis (bank.connected) for a live first look. Nothing is pre-written: the story, the watcher and
+    the forecast come from his run, with the deterministic first look as the fallback if it fails."""
+    mark_sample(c.state, user_id)  # until a real bank is connected, syncs read the fixture bank
+    accounts = [
+        {"id": a.id, "name": a.name or "Account", "iban": a.iban, "currency": a.currency}
+        for a in c.overlay.accounts(user_id)  # the bank a sample user's syncs read
+    ]
+    store = SourceStore(c.state)
+    store.delete(user_id, SAMPLE_SOURCE_ID)  # fresh account list on a repeat connect
+    _ensure_source(c, user_id, accounts)
+    enqueue_sync(c, user_id)
+    loop.schedule_recap(c, user_id)
+    return next(s for s in store.list(user_id) if s.id == SAMPLE_SOURCE_ID)
 
 
 def seed_sample_data(c: Container, user_id: str) -> dict[str, Any]:
@@ -181,6 +202,7 @@ def _ensure_source(c: Container, user_id: str, accounts: list[dict[str, Any]]) -
                     "id": a["id"],
                     "name": a["name"] or "Account",
                     "iban_last4": (a["iban"] or "").replace(" ", "")[-4:],
+                    **({"currency": a["currency"]} if a.get("currency") else {}),
                 }
                 for a in accounts
             ],

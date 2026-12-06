@@ -17,13 +17,17 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    OtisHeadline()
-                    GlanceCard()
-                    if let recap = store.recap, !recap.seen {
-                        RecapBanner(story: recap) { recapOpen = recap }
+                    if store.hasNoBank {
+                        NoBankCard()
+                    } else {
+                        OtisHeadline()
+                        GlanceCard()
+                        if let recap = store.recap, !recap.seen {
+                            RecapBanner(story: recap) { recapOpen = recap }
+                        }
+                        ActivitySlot()
+                        NeedsYouSection(open: { detail = $0 })
                     }
-                    ActivitySlot()
-                    NeedsYouSection(open: { detail = $0 })
                     if case .offline(let reason) = store.connection {
                         Card { RetryNote(text: "I can't reach the server right now.", detail: reason) { await store.refresh() } }
                     }
@@ -34,13 +38,8 @@ struct HomeView: View {
             .groundBackground()
             .navigationTitle(greeting)
             .toolbar {
-                #if DEBUG
-                // Demo triggers hide behind a long-press on the status pill, so the first screen has no
-                // unlabeled tool in it.
-                ToolbarItem(placement: .topBarTrailing) { DemoMenu() }
-                #else
+                // The demo triggers moved to the hidden demo tools (Control-Option-D), off the screen.
                 ToolbarItem(placement: .topBarTrailing) { ConnectionPill() }
-                #endif
             }
             .refreshable {
                 await store.refresh()
@@ -80,6 +79,35 @@ struct HomeView: View {
         let h = Calendar.current.component(.hour, from: .now)
         let part = h < 12 ? "Morning" : h < 18 ? "Afternoon" : "Evening"
         return "\(part), \(store.displayName)"
+    }
+}
+
+/// Home for someone who chose "Not now, continue without a bank": one honest card instead of empty
+/// sections, saying what Otis would find and offering the one step that unlocks it.
+private struct NoBankCard: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        Card {
+            HStack(alignment: .top, spacing: 14) {
+                OtisView(mood: .calm, size: 56)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("I can't see anything yet.")
+                        .font(Theme.otis(20))
+                        .foregroundStyle(Theme.ink)
+                    Text("Connect your bank and in about 30 seconds I'll find your payday, your regular payments and your subscriptions.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.mute)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Button("Connect my bank") { store.addSource() }
+                .buttonStyle(PrimaryButtonStyle())
+                .padding(.top, 4)
+            Label("Read-only. I can't move money.", systemImage: "lock.shield.fill")
+                .font(.caption)
+                .foregroundStyle(Theme.mute)
+        }
     }
 }
 
@@ -290,61 +318,5 @@ private struct ToastOverlay: View {
             }
         }
         .animation(.snappy, value: store.decisions.toast)
-    }
-}
-
-/// Dev triggers that drive the real backend pipeline. Debug builds only.
-private struct DemoMenu: View {
-    @Environment(AppStore.self) private var store
-    @State private var confirmReset = false
-
-    var body: some View {
-        Menu {
-            Section("Wake Otis") {
-                trigger("Payday lands", icon: "eurosign.circle") { _ = try await $0.devSalary(amount: 3240) }
-                trigger("Price rise", icon: "arrow.up.right.circle") { try await $0.devPriceRise() }
-                trigger("Sync bank", icon: "arrow.triangle.2.circlepath") { _ = try await $0.syncBank() }
-                trigger("Run scheduled check-ins", icon: "clock") { _ = try await $0.devFireSchedules() }
-                trigger("Run recap", icon: "sparkles") { try await $0.devRecap() }
-            }
-            Section {
-                Button("Start over", systemImage: "arrow.counterclockwise", role: .destructive) { confirmReset = true }
-            }
-        } label: {
-            if store.action.isRunning {
-                ProgressView()
-            } else {
-                ConnectionPill()
-            }
-        } primaryAction: {}
-        .disabled(store.action.isRunning)
-        .confirmationDialog("Start over?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Forget everything and start over", role: .destructive) { Task { await store.startOver() } }
-        } message: {
-            Text("Otis forgets this user on the local backend: memory, automations, cards and the bank connection.")
-        }
-        .alert(
-            failedTitle,
-            isPresented: Binding(get: { failedTitle != "" }, set: { if !$0 { store.dismissActionError() } })
-        ) {
-            Button("OK") { store.dismissActionError() }
-        } message: {
-            if case .failed(_, let reason) = store.action { Text(reason) }
-        }
-    }
-
-    private var failedTitle: String {
-        if case .failed(let label, _) = store.action { return "\(label) didn't work" }
-        return ""
-    }
-
-    private func trigger(_ title: String, icon: String, _ call: @escaping @Sendable (APIClient) async throws -> Void) -> some View {
-        Button(title, systemImage: icon) {
-            Task {
-                await store.run(title, call)
-                await store.loadRecap()
-            }
-        }
-        .disabled(store.activity.isBusy)
     }
 }

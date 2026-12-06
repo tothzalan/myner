@@ -12,27 +12,16 @@ struct QuestionnaireQuestion: Equatable, Sendable, Identifiable {
     let options: [String]
     let selection: Selection
 
+    /// Only what the bank data can't tell: what the user wants. Each answer changes what Otis leads with
+    /// in the first look. Age, situation and spending habits were cut: the transactions answer those.
     static let all: [QuestionnaireQuestion] = [
-        .init(id: 0, title: "Age group", prompt: "What age group are you in?",
-              options: ["18-24", "25-34", "35-44", "45-54", "55+"], selection: .single),
-        .init(id: 1, title: "Current situation", prompt: "Which best describes your current situation?",
-              options: [
-                "Student", "Early Career Professional", "Mid-Career Professional", "Senior Professional",
-                "Freelancer / Contractor", "Business Owner", "Between Jobs", "Retired",
-              ], selection: .single),
-        .init(id: 2, title: "Spending habits", prompt: "How would you describe your spending habits?",
-              options: [
-                "I spend almost everything I earn", "I don't really track my spending",
-                "I try to budget but often exceed it", "I track my spending occasionally",
-                "I actively manage my finances",
-              ], selection: .single),
-        .init(id: 3, title: "Financial goals", prompt: "What are your financial goals?",
+        .init(id: 0, title: "Your goals", prompt: "What are you working towards?",
               options: [
                 "Build an emergency fund", "Save for a home", "Save for a car", "Become debt free",
                 "Travel more", "Invest more", "Retire comfortably", "Increase my income",
                 "Stop living paycheck to paycheck",
               ], selection: .multiple(limit: nil)),
-        .init(id: 4, title: "What matters to you", prompt: "What would make this app valuable to you?",
+        .init(id: 1, title: "Where I help", prompt: "Where should I help most?",
               options: [
                 "Find ways to save money", "Help me avoid impulse purchases", "Help me reach goals faster",
                 "Track subscriptions", "Improve my spending habits", "Investment guidance",
@@ -85,13 +74,6 @@ struct QuestionnaireDraft: Equatable, Sendable {
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanName.isEmpty, selections.count == QuestionnaireQuestion.all.count,
               selections.allSatisfy({ !$0.isEmpty }) else { return nil }
-        return OnboardingProfileRequest(
-            name: cleanName,
-            ageGroup: selections[0][0],
-            currentSituation: selections[1][0],
-            spendingHabits: selections[2][0],
-            financialGoals: selections[3],
-            appValues: selections[4]
-        )
+        return OnboardingProfileRequest(name: cleanName, financialGoals: selections[0], appValues: selections[1])
     }
 }

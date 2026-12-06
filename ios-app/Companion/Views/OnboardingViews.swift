@@ -31,10 +31,13 @@ struct OnboardingView: View {
             }
         }
         .animation(.snappy, value: m.step)
+        .demoTools()
     }
 }
 
-/// "I can look, never touch." One screen, benefit first, read-only said as what Otis cannot do.
+/// "I can look, never touch." One screen, benefit first, then three trust rows that each answer a
+/// different worry (can he move money, does he see my password, who is behind this). Connecting is the
+/// one big button; going on without a bank is a quiet link, there but not competing with it.
 private struct ExplainerScreen: View {
     @Environment(AppStore.self) private var store
 
@@ -47,12 +50,14 @@ private struct ExplainerScreen: View {
                     .font(Theme.otis(36))
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text("Add your bank and in about a minute I'll show you your subscriptions, your fees and your payday.")
+                Text("Connect your bank and in about 30 seconds I'll show you your payday, your regular payments and your subscriptions.")
                     .font(Theme.otis(18, weight: .medium))
                     .foregroundStyle(Theme.ink)
                 VStack(alignment: .leading, spacing: 16) {
                     promise("lock.shield.fill", "Read-only", "I can't move money or pay anyone. Nobody can through me.")
-                    promise("checkmark.seal.fill", "Your password stays with your bank", "You sign in there. I never see it.")
+                    promise("checkmark.seal.fill", "You approve it in your bank's own app", "I never see your password.")
+                    promise("building.columns.fill", "Regulated open banking (PSD2)",
+                            "Through Enable Banking, a licensed provider. Access expires, and you can disconnect any time.")
                 }
                 .padding(16)
                 .cardBackground()
@@ -60,26 +65,25 @@ private struct ExplainerScreen: View {
             .padding(24)
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 12) {
+            VStack(spacing: 6) {
                 if let error = store.sampleError {
                     Text(error).font(.footnote).foregroundStyle(Theme.warn).multilineTextAlignment(.center)
                 }
-                Button("Add my bank") { Task { await store.beginOnboarding() } }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(store.seedingSample)
-                Button { Task { await store.lookAround() } } label: {
+                Button { Task { await store.beginOnboarding() } } label: {
                     HStack(spacing: 8) {
-                        if store.seedingSample { ProgressView() }
-                        Text(store.seedingSample ? "Setting up sample data…" : "Look around with sample data first")
+                        if store.seedingSample { ProgressView().tint(.white) }
+                        Text("Connect my bank")
                     }
                 }
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
+                .buttonStyle(PrimaryButtonStyle())
                 .disabled(store.seedingSample)
-                Text("Read-only: I can never move money. Disconnect any time. Bank access runs through Enable Banking, a licensed provider.")
-                    .font(.caption)
+                // Deliberately quiet: small, grey, no button shape. Present so nobody is trapped here,
+                // but the eye goes to "Connect my bank".
+                Button("Not now, continue without a bank") { store.finishOnboarding(skipped: true) }
+                    .font(.footnote)
                     .foregroundStyle(Theme.mute)
-                    .multilineTextAlignment(.center)
+                    .frame(minHeight: 44)
+                    .disabled(store.seedingSample)
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 8)
@@ -269,28 +273,26 @@ private struct FinishingScreen: View {
     }
 }
 
-/// "Connected. I'm only looking." The bank, an overall progress bar with the stages Otis goes through,
-/// and the button to the first look, greyed out until it is written.
+/// "Connected. I'm only looking." While Otis works, the findings fill in one by one with real values:
+/// first what the platform counted (transactions, payday, regular payments), then Otis's own judgement
+/// (which of them are subscriptions, his one suggestion). When his story lands the screen moves on by
+/// itself after a beat: no extra tap between the wait and the payoff.
 private struct ConnectedScreen: View {
     @Environment(AppStore.self) private var store
     let source: Source
 
     private var ready: Bool { store.onboarding.firstLook != nil }
-
-    /// The first-look wake ended in an error before writing the story.
-    private var snag: Bool {
-        if !ready, case .finished(let a, _) = store.activity.state { return a.phase == .failed }
-        return false
-    }
+    private var offline: Bool { !ready && store.firstLookPollFailures >= 2 }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                OtisView(mood: ready ? .glad : .thinking, size: 80)
+                OtisView(mood: ready ? .glad : .thinking, size: 72)
                     .padding(.top, 24)
-                Text(ready ? "Done.\nHere's your first look." : "Connected.\nI'm only looking.")
+                Text(ready ? "Here's what\nI found." : "Connected.\nI'm only looking.")
                     .font(Theme.otis(32))
                     .foregroundStyle(Theme.ink)
+                    .contentTransition(.opacity)
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 12) {
                     BankIcon(name: source.name, size: 40)
@@ -299,44 +301,46 @@ private struct ConnectedScreen: View {
                         Text(source.accountsSummary).font(.caption).foregroundStyle(Theme.mute)
                     }
                     Spacer()
-                    Pill(text: "Active", tone: .good)
+                    Pill(text: "Read-only", tone: .good)
                 }
                 .padding(14)
                 .accessibilityElement(children: .combine)
-                .cardBackground(radius: Theme.Radius.inner)
+                .cardBackground()
 
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    FirstLookProgressCard(progress: progress(at: context.date), status: liveStatus)
+                    let progress = progress(at: context.date)
+                    FindingsCard(
+                        progress: progress,
+                        rows: FirstLookFindings.rows(facts: store.firstLookFacts, story: store.onboarding.firstLook, stage: progress.stage),
+                        status: liveStatus,
+                        offline: offline
+                    )
                 }
             }
             .padding(24)
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
-                if snag {
-                    Text("I hit a snag reading your bank. I'll try again in the background.")
-                        .font(.footnote).foregroundStyle(Theme.warn).multilineTextAlignment(.center)
-                } else if store.onboarding.slow && !ready {
+            if store.onboarding.slow && !ready {
+                VStack(spacing: 10) {
                     Text("This is taking longer than usual. I'll keep going in the background.")
                         .font(.footnote).foregroundStyle(Theme.mute).multilineTextAlignment(.center)
+                    Button("Go to Home") { store.finishOnboarding(skipped: true) }
+                        .buttonStyle(PrimaryButtonStyle(filled: false))
                 }
-                Button(ready ? "Show me what you found" : "Your first look is on its way") { store.showFirstLook() }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(!ready)
-                    .opacity(ready ? 1 : 0.45)
-                    .accessibilityHint(ready ? "" : "Available once Otis has finished reading")
-                if (store.onboarding.slow || snag) && !ready {
-                    Button("Go to Home") { store.finishOnboarding(skipped: true) }.buttonStyle(PrimaryButtonStyle(filled: false))
-                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 8)
+                .background(Theme.ground)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 8)
-            .padding(.bottom, 8)
-            .background(Theme.ground)
-            .animation(.snappy, value: ready)
         }
         .groundBackground()
+        .animation(.snappy, value: ready)
         .sensoryFeedback(.success, trigger: ready) { _, now in now }
+        .task(id: ready) {
+            // A beat to see the last row tick, then straight into the story.
+            guard ready else { return }
+            try? await Task.sleep(for: .seconds(1.6))
+            store.showFirstLook()
+        }
     }
 
     private func progress(at now: Date) -> FirstLookProgress {
@@ -356,13 +360,16 @@ private struct ConnectedScreen: View {
     }
 }
 
-/// The overall progress: one bar, the stage list with ticks, and a time estimate.
-private struct FirstLookProgressCard: View {
+/// One bar with a time estimate, then the findings in two groups: counted by the platform, and judged
+/// by Otis. Saying which is which is the point: the counting is plain arithmetic, the judgement is his.
+private struct FindingsCard: View {
     let progress: FirstLookProgress
+    let rows: [FirstLookFinding]
     let status: String?
+    let offline: Bool
 
     var body: some View {
-        Card(fill: Theme.card) {
+        Card {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(progress.ready ? "All done" : progress.stage.label)
@@ -377,41 +384,53 @@ private struct FirstLookProgressCard: View {
                 ProgressView(value: progress.fraction)
                     .tint(Theme.primary)
                     .animation(.easeInOut(duration: 0.8), value: progress.fraction)
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(FirstLookProgress.Stage.allCases, id: \.self) { stage in
-                        row(stage)
-                    }
-                }
-                if let status {
+
+                group("Counted from your transactions", rows.filter { $0.origin == .platform })
+                group("What I make of it", rows.filter { $0.origin == .otis })
+
+                if offline {
+                    Label("Lost the connection. Retrying…", systemImage: "wifi.exclamationmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.warn)
+                } else if let status {
                     Text(status).font(.footnote).foregroundStyle(Theme.mute).lineLimit(1)
                         .contentTransition(.opacity)
                 }
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(progress.ready ? "All done" : "\(progress.stage.label). \(progress.remaining ?? "")")
-        .accessibilityValue(Text(progress.fraction, format: .percent.precision(.fractionLength(0))))
-        .animation(.snappy, value: progress.stage)
+        .accessibilityElement(children: .combine)
+        .animation(.snappy, value: rows)
     }
 
-    @ViewBuilder private func row(_ stage: FirstLookProgress.Stage) -> some View {
-        let current = progress.stage
-        let done = progress.ready || stage.rawValue < current.rawValue
-        let active = !progress.ready && stage == current
-        HStack(spacing: 10) {
+    private func group(_ title: String, _ items: [FirstLookFinding]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(Theme.mute)
+            ForEach(items) { row($0) }
+        }
+    }
+
+    private func row(_ f: FirstLookFinding) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             ZStack {
-                if done {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.primary)
-                } else if active {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: "circle").foregroundStyle(Theme.mute.opacity(0.5))
+                switch f.state {
+                case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.primary)
+                case .working: ProgressView().controlSize(.small)
+                case .waiting: Image(systemName: "circle").foregroundStyle(Theme.mute.opacity(0.5))
                 }
             }
             .frame(width: 20, height: 20)
-            Text(stage.label)
-                .font(.subheadline.weight(active ? .semibold : .regular))
-                .foregroundStyle(done || active ? Theme.ink : Theme.mute)
+            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(f.text)
+                    .font(.subheadline.weight(f.state == .done ? .semibold : .regular))
+                    .foregroundStyle(f.state == .waiting ? Theme.mute : Theme.ink)
+                    .contentTransition(.opacity)
+                if let detail = f.detail {
+                    Text(detail).font(.caption.weight(.semibold)).foregroundStyle(Theme.warn)
+                        .transition(.opacity)
+                }
+            }
         }
+        .id(f.id)
     }
 }

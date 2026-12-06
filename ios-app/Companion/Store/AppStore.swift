@@ -34,9 +34,26 @@ final class AppStore {
     private(set) var sources: LoadState<[Source]> = .idle
     private(set) var questionnaireSaving = false
     private(set) var questionnaireError: String?
-    /// "Look around with sample data first" is loading, or why it failed.
+    /// The demo panel's sample bank is connecting, or why it failed.
     private(set) var seedingSample = false
     private(set) var sampleError: String?
+    /// What the platform has counted so far, for the Connected screen (nil until the first poll answers).
+    private(set) var firstLookFacts: FirstLookFacts?
+    /// Polls for the first look that failed in a row: two or more and the Connected screen says so.
+    private(set) var firstLookPollFailures = 0
+    /// The hidden demo tools (Control-Option-D on a hardware keyboard). Not reachable from any button.
+    var demoPanelOpen = false
+
+    /// The user chose "Not now, continue without a bank": launch opens Home (with a connect card), not
+    /// the bank screen again.
+    private static let bankSkippedKey = "otis.bankSkipped"
+    private var bankSkipped: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.bankSkippedKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.bankSkippedKey) }
+    }
+
+    /// Loaded, and no bank connected: Home shows the connect card instead of empty sections.
+    var hasNoBank: Bool { sources.value?.isEmpty == true }
     private(set) var onboardingProfile: OnboardingProfile?
     private(set) var reconnectingSources: Set<String> = []
     private(set) var sourceReconnectErrors: [String: String] = [:]
@@ -130,7 +147,7 @@ final class AppStore {
             sources.send(.succeeded(list))
             onboardingProfile = profile
             let hasProfile = profile?.name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-            gate.send(.launchDataLoaded(hasProfile: hasProfile, hasSources: !list.isEmpty))
+            gate.send(.launchDataLoaded(hasProfile: hasProfile, hasSources: !list.isEmpty || bankSkipped))
         } catch {
             sources.send(.failed(error.localizedDescription))
             gate.send(.loadFailed(error.localizedDescription))
@@ -150,25 +167,29 @@ final class AppStore {
         }
     }
 
-    /// "Look around with sample data first": seed the backend with disclosed mock data (no bank
-    /// connection needed), then end on the same payoff as a real bank, the first-look story. A failure
-    /// stays on the welcome screen with a reason instead of landing on an empty Home.
+    /// The demo fallback if the live bank connect fails (hidden demo panel): connect the sample bank the
+    /// way a real one connects, so Otis does the same live first look on the same Connected screen. MOCK
+    /// data, labelled in the backend; the presenter says so.
     func lookAround() async {
         guard !seedingSample else { return }
         seedingSample = true
         sampleError = nil
         defer { seedingSample = false }
+        let source: Source
         do {
-            try await api.devSampleData()
+            source = try await api.connectSample()
         } catch {
             sampleError = "I couldn't load the sample data. \(error.localizedDescription)"
             return
         }
-        if let story = try? await api.latestStory(.firstLook), onboarding.send(.sampleStoryArrived(story)) {
-            if let pid = story.proposalId { onboarding.send(.proposalLoaded(await proposal(pid))) }
-            return
-        }
-        finishOnboarding(skipped: true)
+        // From Home with no bank, the reveal opens over the tabs, like adding a bank does.
+        if gate == .ready && !isAddingSource { addSource() }
+        guard onboarding.send(.sampleConnected(source, at: .now)) else { return }
+        bankSkipped = false
+        sources.send(.start)
+        sources.send(.succeeded([source]))
+        activity.send(.requested(label: "Getting to know your bank", at: .now))
+        watchForFirstLook()
     }
 
     /// Present bank onboarding over the current tab so cancelling returns to the same place.
@@ -487,18 +508,30 @@ final class AppStore {
         }
     }
 
-    /// Polls for the first-look story while the Connected screen waits for it.
+    /// Polls while the Connected screen waits: the platform's counts (until they are in) and the story.
+    /// Failures are counted, so a lost connection shows instead of a silent spinner.
     private func watchForFirstLook() {
         firstLookTask?.cancel()
+        firstLookFacts = nil
+        firstLookPollFailures = 0
         firstLookTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self, self.onboarding.waitingForFirstLook else { return }
-                if let story = try? await self.api.latestStory(.firstLook) {
-                    self.onboarding.send(.firstLookArrived(story))
-                    if let pid = story.proposalId { self.onboarding.send(.proposalLoaded(await self.proposal(pid))) }
-                    return
+                do {
+                    if self.firstLookFacts?.ready != true {
+                        self.firstLookFacts = try await self.api.firstLookFacts()
+                    }
+                    if let story = try await self.api.latestStory(.firstLook) {
+                        self.firstLookPollFailures = 0
+                        self.onboarding.send(.firstLookArrived(story))
+                        if let pid = story.proposalId { self.onboarding.send(.proposalLoaded(await self.proposal(pid))) }
+                        return
+                    }
+                    self.firstLookPollFailures = 0
+                } catch {
+                    self.firstLookPollFailures += 1
                 }
-                try? await Task.sleep(for: .seconds(2))
+                try? await Task.sleep(for: .seconds(1.5))
             }
         }
     }
@@ -534,6 +567,8 @@ final class AppStore {
     }
 
     func finishOnboarding(skipped: Bool) {
+        // "Not now, continue without a bank": remember it, so the next launch opens Home, not this screen.
+        if skipped && !isAddingSource && (sources.value ?? []).isEmpty { bankSkipped = true }
         if !onboarding.isDone { onboarding.send(.skip) }
         firstLookTask?.cancel()
         if isAddingSource {
@@ -625,6 +660,7 @@ final class AppStore {
         }
         firstLookTask?.cancel()
         onboarding = OnboardingMachine()
+        bankSkipped = false
         decisions = DecisionBook()
         tracker = InboxTracker()
         chat = ChatMachine()

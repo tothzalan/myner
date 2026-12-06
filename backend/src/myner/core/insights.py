@@ -139,7 +139,7 @@ STOPPED_AFTER_DAYS = 45  # a monthly charge not seen for this long has stopped (
 
 
 class _RecurringRule:
-    __slots__ = ("counterparty", "usual_day", "amount", "last_date", "months", "extras")
+    __slots__ = ("counterparty", "usual_day", "amount", "last_date", "months", "extras", "previous")
 
     def __init__(
         self,
@@ -149,6 +149,7 @@ class _RecurringRule:
         last_date: date,
         months: int = 0,
         extras: list[_TxnRow] | None = None,
+        previous: float | None = None,
     ) -> None:
         self.counterparty = counterparty
         self.usual_day = usual_day
@@ -156,6 +157,7 @@ class _RecurringRule:
         self.last_date = last_date
         self.months = months
         self.extras = extras or []  # other charges from the same payee in a month that already had the usual one
+        self.previous = previous  # the usual charge before the latest one, when the price changed
 
     def stopped(self, today: date) -> bool:
         return (today - self.last_date).days > STOPPED_AFTER_DAYS
@@ -327,10 +329,11 @@ def _detect_recurring_outflows(txns: list[_TxnRow]) -> list[_RecurringRule]:
             continue  # amounts all over the place (a steady price that changed once still counts)
         days = sorted(t.booking_date.day for t in usual)
         usual_day = days[len(days) // 2]
+        changed = len(mags) >= 2 and abs(mags[-1] - mags[-2]) > 0.005
         rules.append(
             _RecurringRule(payee, usual_day, mags[-1], usual[-1].booking_date, len(by_month), sorted(
                 extras, key=lambda t: t.booking_date
-            ))
+            ), mags[-2] if changed else None)
         )
     return sorted(rules, key=lambda r: -r.amount)
 
@@ -784,6 +787,66 @@ def data_brief(conn: sqlite3.Connection, today: date | None = None) -> str:
     spent = -sum(t.amount for t in out)
     lines.append(f"Money out in the last 30 days (not counting moves between own pots): {spent:.2f} {currency}.")
     return "\n".join(lines)
+
+
+def first_look_facts(conn: sqlite3.Connection, today: date | None = None) -> dict[str, Any]:
+    """What the platform can count from the bank data the moment it lands, for the Connected screen to
+    show while Otis works: how much was read, the likely payday and the regular payments. Plain counting,
+    the same heuristics as data_brief; what is a subscription is left to Otis."""
+    today = today or date.today()
+    n_accounts = conn.execute("SELECT count(*) FROM bank_accounts").fetchone()[0]
+    rows = conn.execute(
+        "SELECT booking_date, amount, currency, counterparty, category FROM bank_transactions "
+        "ORDER BY booking_date ASC, id ASC"
+    ).fetchall()
+    txns: list[_TxnRow] = []
+    counts: dict[str, int] = defaultdict(int)
+    for r in rows:
+        try:
+            d = date.fromisoformat(str(r[0])[:10])
+        except ValueError:
+            continue
+        cur = str(r[2] or "EUR").upper()
+        counts[cur] += 1
+        txns.append(_TxnRow(d, float(r[1]), cur, str(r[3] or "Payment").strip() or "Payment", str(r[4] or "").lower()))
+    if not txns:
+        return {"ready": False, "transactions": 0, "accounts": int(n_accounts)}
+    currency = max(counts, key=lambda k: counts[k])
+    main = [t for t in txns if t.currency == currency]
+    found = [r for r in _detect_recurring_outflows(main) if not _is_move(r.counterparty, main)]
+    recurring = [r for r in found if not r.stopped(today)][:12]
+
+    inflows: dict[str, list[_TxnRow]] = defaultdict(list)
+    for t in main:
+        if t.amount > 0:
+            inflows[t.counterparty].append(t)
+    payday: dict[str, Any] | None = None
+    best = None
+    for who, items in inflows.items():
+        months = {(t.booking_date.year, t.booking_date.month) for t in items}
+        if len(months) >= 2:
+            days = sorted(t.booking_date.day for t in items)
+            typical = statistics.median(abs(t.amount) for t in items)
+            if best is None or typical > best[0]:
+                best = (typical, who, days[len(days) // 2])
+    if best:
+        typical, who, day = best
+        payday = {"day": day, "next": _next_on_day(today, day).isoformat(), "from": who, "amount": round(typical, 2)}
+
+    return {
+        "ready": True,
+        "currency": currency,
+        "transactions": len(txns),
+        "accounts": int(n_accounts),
+        "since": txns[0].booking_date.isoformat(),
+        "payday": payday,
+        "recurring": [
+            {"counterparty": r.counterparty, "amount": round(r.amount, 2), "day": r.usual_day,
+             "previous": round(r.previous, 2) if r.previous is not None else None}
+            for r in recurring
+        ],
+        "recurring_total": round(sum(r.amount for r in recurring), 2),
+    }
 
 
 def _is_move(counterparty: str, txns: list[_TxnRow]) -> bool:

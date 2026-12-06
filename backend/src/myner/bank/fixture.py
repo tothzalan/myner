@@ -88,7 +88,11 @@ class FixtureBank:
             while d <= self.today:
                 day = min(r["day"], calendar.monthrange(d.year, d.month)[1])
                 when = d.replace(day=day)
-                if start <= when <= self.today and ((d.year * 12 + d.month) % months == 0):
+                # Optional window in months before this one, so a price change is two entries:
+                # the old price until 1 month ago, the new one since this month (0).
+                ago = (self.today.year * 12 + self.today.month) - (d.year * 12 + d.month)
+                in_window = r.get("until_months_ago", 0) <= ago <= r.get("since_months_ago", 10**6)
+                if start <= when <= self.today and in_window and ((d.year * 12 + d.month) % months == 0):
                     out.append(
                         Transaction(
                             id=_txn_id(user_id, when, r["counterparty"], r["amount"]),

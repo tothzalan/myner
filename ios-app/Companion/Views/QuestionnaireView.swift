@@ -18,31 +18,20 @@ struct QuestionnaireView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                OtisView(mood: .calm, size: 72)
-                    .padding(.top, 24)
-                Text("Let's get to know you.")
-                    .font(Theme.otis(30))
-                    .foregroundStyle(Theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text("A few quick answers will help Otis focus on what matters to you.")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.mute)
+                StepSegments(count: stepCount, current: questionIndex)
+                    .padding(.top, 12)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Question \(questionIndex + 1) of \(stepCount)")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.mute)
-                        Spacer()
-                        Text(isNameStep ? "Your name" : question.title)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.primary)
-                    }
-                    ProgressView(
-                        value: Double(questionIndex + 1),
-                        total: Double(stepCount)
-                    )
-                    .tint(Theme.primary)
+                // Otis introduces himself once; the later steps are just the question, so the
+                // options fit on one screen without scrolling.
+                if isNameStep {
+                    OtisView(mood: .calm, size: 72)
+                    Text("Hi, I'm Otis.")
+                        .font(Theme.otis(30))
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Three quick questions, so I know where to look first.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.mute)
                 }
 
                 Text(isNameStep ? "What should I call you?" : question.prompt)
@@ -77,10 +66,12 @@ struct QuestionnaireView: View {
                         .foregroundStyle(Theme.warn)
                 }
 
-                Text("Your answers are saved to your profile and included in Otis's AI context to tailor his analysis. Connect a bank next to start the financial analysis.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.mute)
-                    .padding(.top, 4)
+                if isNameStep {
+                    Text("I keep your answers in your profile and use them to decide what to show you first.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.mute)
+                        .padding(.top, 4)
+                }
             }
             .padding(24)
         }
@@ -116,7 +107,7 @@ struct QuestionnaireView: View {
 
     private var continueLabel: String {
         if store.questionnaireSaving { return "Saving…" }
-        return questionIndex == stepCount - 1 ? "Connect bank" : "Continue"
+        return "Continue"
     }
 
     private var selectionHint: String {
@@ -158,5 +149,24 @@ struct QuestionnaireView: View {
         .buttonStyle(.plain)
         .disabled(!canSelect)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Three short bars instead of "Question 1 of 6": the length is visible at a glance, and short looks short.
+struct StepSegments: View {
+    let count: Int
+    let current: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<count, id: \.self) { i in
+                Capsule()
+                    .fill(i <= current ? Theme.primary : Theme.ink.opacity(0.1))
+                    .frame(height: 5)
+            }
+        }
+        .animation(.snappy, value: current)
+        .accessibilityElement()
+        .accessibilityLabel("Step \(current + 1) of \(count)")
     }
 }
