@@ -8,27 +8,46 @@ struct AskView: View {
     @Environment(\.dismiss) private var dismiss
     /// Text to start the message with, e.g. "About: Storytel renews Friday".
     var prefill = ""
+    /// Send `prefill` as soon as the chat opens (a card's "Can I pay less for Spotify?"), instead of
+    /// leaving it in the field to edit.
+    var sendNow = false
     @State private var draft = ""
+    @State private var sentPrefill = false
+    @State private var facts: FirstLookFacts?
     @FocusState private var focused: Bool
 
-    private let starters = [
-        "How much do I spend on takeaway?",
-        "Which subscriptions could I drop?",
-        "Am I on track this month?",
-    ]
+    private var recurring: [FirstLookFacts.Recurring] { (store.firstLookFacts ?? facts)?.recurring ?? [] }
+    private var bills: [UpcomingBill] { store.insights.value?.runway.upcomingBills ?? [] }
+
+    /// Starter questions from the user's own regular payments.
+    private var starters: [String] { ChatCopy.starters(recurring: recurring, bills: bills) }
+
+    /// Names of regular payments, to tell which answers are about a subscription.
+    private var known: [String] { (recurring.map(\.counterparty) + bills.map(\.counterparty)) }
+
+    /// The subscription an answer is about, from the question just before it.
+    private func subject(of line: ChatLine) -> String? {
+        let lines = store.chat.history
+        guard let i = lines.firstIndex(of: line) else { return nil }
+        let question = lines[..<i].last(where: \.fromUser)?.text
+        return ChatCopy.subject(question: question, answer: line.text, known: known)
+    }
 
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        OtisMessage(text: "Ask me anything about your money. I'll look into it and get back to you.")
+                        OtisMessage(text: "Ask me anything about your money. I'll answer from your own payments.")
                         ForEach(store.chat.history) { line in
                             Group {
                                 if line.fromUser {
                                     UserBubble(text: line.text)
                                 } else {
-                                    OtisMessage(text: line.text, trace: store.chat.traces[line.id])
+                                    OtisMessage(
+                                        text: line.text, trace: store.chat.traces[line.id],
+                                        subject: subject(of: line), onAsk: { send($0) }
+                                    )
                                 }
                             }
                             .id(line.id)
@@ -46,6 +65,7 @@ struct AskView: View {
                     .animation(.snappy, value: store.chat)
                 }
                 .defaultScrollAnchor(.bottom)
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: store.chat) {
                     withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
@@ -60,18 +80,26 @@ struct AskView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
             .onAppear {
-                if draft.isEmpty && !prefill.isEmpty {
+                guard !prefill.isEmpty, !sentPrefill else { return }
+                sentPrefill = true
+                if sendNow {
+                    send(prefill)
+                } else if draft.isEmpty {
                     draft = prefill
                     focused = true
                 }
             }
-            .task { await store.loadChat() }
+            .task {
+                await store.loadChat()
+                if store.firstLookFacts == nil { facts = try? await store.api.firstLookFacts() }
+            }
         }
     }
 
     private var composer: some View {
         VStack(spacing: 8) {
-            if store.chat.lines.isEmpty {
+            // Whenever nothing is in flight and the field is empty, not only in an empty chat.
+            if !store.chat.isWaiting && draft.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         ForEach(starters, id: \.self) { s in
@@ -126,8 +154,21 @@ private struct OutgoingStatus: View {
                 Spacer()
                 Label("Sending", systemImage: "arrow.up.circle").font(.caption).foregroundStyle(Theme.mute)
             }
-        case .awaitingReply:
-            OtisWorkingRow(run: store.awaitingRun(for: out))
+        case .awaitingReply(_, let since):
+            VStack(alignment: .leading, spacing: 4) {
+                OtisWorkingRow(run: store.awaitingRun(for: out))
+                TimelineView(.periodic(from: since, by: 1)) { ctx in
+                    let wait = ChatCopy.wait(elapsed: ctx.date.timeIntervalSince(since))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(wait.time).monospacedDigit()
+                        if let note = wait.note { Text(note) }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(Theme.mute)
+                    .padding(.leading, 40)
+                    .accessibilityElement(children: .combine)
+                }
+            }
         case .replied:
             EmptyView()
         case .failed(let reason):

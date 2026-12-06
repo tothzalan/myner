@@ -208,3 +208,25 @@ def test_sample_data_works_before_a_real_bank_is_connected(c, client, fake):  # 
     assert bank._pick("carol")[0] is bank.real  # no sample flag: still the real bank
     c.bank.save_session("alice", {"session_id": "s1", "accounts": []})
     assert bank._pick("alice")[0] is bank.real
+
+
+def test_sample_connect_goes_through_the_live_first_look(c, client, fake):  # noqa: F811
+    """The hidden demo menu's sample data connects like a real bank: a mock source, a sync, and a first
+    sync that wakes Otis for the first look, while the facts endpoint fills the Connected screen."""
+    assert client.get("/users/alice/first-look/facts").json()["ready"] is False
+    r = client.post("/dev/users/alice/sample-data/connect")
+    assert r.status_code == 200, r.text
+    src = r.json()
+    assert src["id"] == "src-sample" and src["mock"] is True
+    assert {a.get("currency") for a in src["accounts"]} == {"HUF"}
+
+    drain(c)
+    facts = client.get("/users/alice/first-look/facts").json()
+    assert facts["ready"] is True and facts["currency"] == "HUF" and facts["transactions"] > 50
+    assert facts["payday"]["day"] == 10
+    by_name = {r["counterparty"]: r for r in facts["recurring"]}
+    assert by_name["Netflix"]["amount"] == 4490 and by_name["Netflix"]["previous"] == 3490
+    assert by_name["HBO Max"]["previous"] is None and "Sample Bank" in by_name
+    # The first sync woke Otis; if his run wrote no story, the plain fallback did, so onboarding never waits.
+    story = client.get("/users/alice/stories/latest", params={"kind": "first_look"})
+    assert story.status_code == 200 and story.json()

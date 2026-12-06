@@ -47,6 +47,7 @@ class ToolContext:
     policy: Policy = field(default_factory=Policy)
     notified: list[str] = field(default_factory=list)
     saved_dashboards: list[str] = field(default_factory=list)
+    machine_calls: int = 0  # shell and edit_file calls this run (the first look has a budget: the user is waiting)
 
 
 @dataclass
@@ -106,7 +107,12 @@ class ScheduleArgs(BaseModel):
 
 class SaveDashboardArgs(BaseModel):
     name: str = Field(description="Slug: lowercase letters, digits, dashes")
-    title: str = Field(max_length=100)
+    title: str = Field(max_length=100, description="What the chart shows, e.g. 'Food spending by week'")
+    caption: str | None = Field(
+        None,
+        max_length=160,
+        description="Period and definition in plain words, e.g. 'Food = groceries + takeaway, 28 Nov to 6 Dec'",
+    )
     spec: dict[str, Any] | None = Field(
         None,
         description=(
@@ -153,6 +159,7 @@ MAX_VIEW = 20_000
 
 
 def shell(ctx: ToolContext, a: ShellArgs) -> dict[str, Any]:
+    _first_look_budget(ctx)
     res = ctx.machine.session().run(a.command, timeout_s=a.timeout_s)
     return {
         "exit_code": res.exit_code,
@@ -185,7 +192,26 @@ def _numbered(text: str, view_range: list[int] | None) -> str:
     return out
 
 
+# The first look's budget on the machine: write and run the audit script, a few fixes or checks, then the story
+# must go out. Counted over shell and edit_file together, since a script can be patched through either.
+FIRST_LOOK_MACHINE_CALLS = 8
+
+
+def _first_look_budget(ctx: ToolContext) -> None:
+    if ctx.wake.kind != "event" or ctx.wake.reason != "bank.connected":
+        return
+    ctx.machine_calls += 1
+    if ctx.machine_calls > FIRST_LOOK_MACHINE_CALLS:
+        raise ToolError(
+            "Out of time: the user is waiting on the first look. No more scripts or queries in this run. Save the "
+            "dashboard and the watcher if you haven't, then tell the story from what your script and the data "
+            "brief already show; leave out anything you're unsure of. You can improve the script in a later run."
+        )
+
+
 def edit_file(ctx: ToolContext, a: EditFileArgs) -> dict[str, Any]:
+    if a.command != "view":
+        _first_look_budget(ctx)
     m = ctx.machine.session()
     p = _home_path(a.path, write=a.command != "view")
     if a.command == "view":
@@ -308,6 +334,10 @@ def save_dashboard(ctx: ToolContext, a: SaveDashboardArgs) -> dict[str, Any]:
             or not all(isinstance(p, dict) and "label" in p and isinstance(p.get("value"), (int, float)) for p in pts)
         ):
             raise ToolError("Myner Chart v1 needs a non-empty 'points' list of {'label': str, 'value': number}")
+    # The app titles a chart from its spec: carry the saved title (and caption) in, so it never reads "Chart".
+    spec = {**spec, "title": spec.get("title") or a.title}
+    if a.caption and not spec.get("caption"):
+        spec["caption"] = a.caption
     blob = json.dumps(spec).encode()
     if len(blob) > 1_000_000:
         raise ToolError("spec too large (max 1 MB); aggregate the data first")
@@ -320,6 +350,9 @@ def save_dashboard(ctx: ToolContext, a: SaveDashboardArgs) -> dict[str, Any]:
             "sk": f"dash#{a.name}",
             "name": a.name,
             "title": a.title,
+            "caption": a.caption,
+            # Charts made answering a chat question stay with that answer; "Your money" lists the others.
+            "origin": "chat" if ctx.wake.kind == "chat" else "background",
             "key": key,
             "updated_at": utcnow().isoformat(),
         }
@@ -489,7 +522,9 @@ TOOLS.update(
                 "propose",
                 "Ask the user one thing, as a card they answer with one tap (not in chat). Give the fact, "
                 "because (from their data), the yes-button action, its exact effect, and the transaction ids "
-                "behind it. The platform shows three at a time and queues the rest, and decides whether it may "
+                "behind it. When a price changed or a fee is found, also give was/now/period (and alternative "
+                "for a cheaper option) so the card shows the change and the yearly cost in numbers. "
+                "The platform shows three at a time and queues the rest, and decides whether it may "
                 "notify: never hold a card back because others are waiting.",
                 _pt.ProposeArgs,
                 _pt.propose,

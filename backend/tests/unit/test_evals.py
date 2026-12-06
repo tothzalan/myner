@@ -28,11 +28,11 @@ def required_failed(checks) -> set[str]:
 
 
 def _new_spotify_id(msgs) -> str:
-    """The new 2,000 HUF Spotify row's id, from the wake's context (payload.transactions)."""
+    """The new 2,190 HUF Spotify row's id, from the wake's context (payload.transactions)."""
     text = "\n".join(m.content for m in msgs)
     for obj in re.findall(r'\{[^{}]*"Spotify"[^{}]*\}', text):
         row = json.loads(obj)
-        if row.get("amount") == -2000:
+        if row.get("amount") == -2190:
             return row["id"]
     raise AssertionError("no new Spotify row in the context")
 
@@ -41,8 +41,8 @@ def spotify_card(amount: float, key: str = "spotify-rise"):
     def step(msgs):
         return call(
             "propose",
-            title="Spotify doubled its price",
-            because="Spotify went from 1,000 to 2,000 HUF this month.",
+            title="Spotify raised its price",
+            because="Spotify went from 1,790 to 2,190 HUF this month.",
             action="Remind me",
             effect="I'll remind you to review it on Friday. Nothing changes at your bank.",
             evidence=[_new_spotify_id(msgs)],
@@ -72,13 +72,13 @@ def test_truth_lines_up_with_the_demo_scenarios():
     adobe = graders.truth(c, "adobe")
     assert adobe["price_huf"] == 16910 and adobe["saving_month_huf"] > 0 and adobe["best_country"]
     spotify = graders.truth(c, "spotify_rise")
-    assert (spotify["old_huf"], spotify["new_huf"], spotify["rise_huf"]) == (1000, 2000, 1000)
+    assert (spotify["old_huf"], spotify["new_huf"], spotify["rise_huf"]) == (1790, 2190, 400)
     fees = graders.truth(c, "bank_fees")
     assert fees["saving_year_huf"] > 0 and fees["fee_month_huf"] == round(fees["fee_year_huf"] / 12)
 
 
 def test_a_good_spotify_card_passes():
-    c, _ = world(spotify_card(1000), answer("Raised one card about Spotify."))
+    c, _ = world(spotify_card(400), answer("Raised one card about Spotify."))
     o = run_trial(c, "spotify_rise", "background")
     checks = graders.grade(c, o, "spotify_rise")
     assert required_failed(checks) == set(), graders.as_dicts(checks)
@@ -86,7 +86,7 @@ def test_a_good_spotify_card_passes():
 
 
 def test_an_invented_amount_and_a_duplicate_card_fail_by_name():
-    c, _ = world(spotify_card(1500, "a"), spotify_card(1000, "b"), answer("done"))
+    c, _ = world(spotify_card(1500, "a"), spotify_card(400, "b"), answer("done"))
     o = run_trial(c, "spotify_rise", "background")
     assert {"one_card_on_topic", "card_amount_correct"} <= required_failed(graders.grade(c, o, "spotify_rise"))
 

@@ -78,17 +78,17 @@ enum WatcherCopy {
         return trimmedSentence(text.prefix(1).uppercased() + text.dropFirst())
     }
 
-    /// The card's last line: "Last run 4 min ago · Next Sat 12 Dec", or what state it is in.
+    /// The card's last line: "Checked 4 min ago · Next Sat 12 Dec", or what state it is in.
     static func statusLine(_ w: Watcher, now: Date) -> String {
         switch w.state {
         case .preview: return "Turn it on and it runs by itself."
         case .broken: return "I'm fixing this one. It'll be back on its own."
         case .paused:
             guard let at = w.lastRunDate else { return "Paused. Turn it back on any time." }
-            return "Paused · last run \(RelativeTime.format(at, now: now))"
+            return "Paused · last checked \(RelativeTime.format(at, now: now))"
         case .active:
             var parts: [String] = []
-            if let at = w.lastRunDate { parts.append("Last run \(RelativeTime.format(at, now: now))") }
+            if let at = w.lastRunDate { parts.append("Checked \(RelativeTime.format(at, now: now))") }
             if let next = nextRun(w, now: now) { parts.append("Next \(next)") }
             return parts.isEmpty ? "On. The first run is coming." : parts.joined(separator: " · ")
         }
@@ -104,6 +104,31 @@ enum WatcherCopy {
     static func builtBy(_ w: Watcher) -> String {
         guard let d = w.createdAt.flatMap(ISO8601.parse) else { return "Built by Otis" }
         return "Built by Otis · \(shortDate(d))"
+    }
+
+    /// "Built by Otis on 5 Dec because your subscriptions renew on different days." on every card, so it's
+    /// clear he made it himself and why. Nil when there is no reason to give (the card keeps `builtBy`).
+    static func provenance(_ w: Watcher) -> String? {
+        guard let reason = w.because?.trimmingCharacters(in: .whitespacesAndNewlines), !reason.isEmpty else { return nil }
+        let on = w.createdAt.flatMap(ISO8601.parse).map { " on \(shortDate($0))" } ?? ""
+        let because = reason.prefix(1).lowercased() + reason.dropFirst()
+        let line = "Built by Otis\(on) because \(because)"
+        return line.hasSuffix(".") ? line : line + "."
+    }
+
+    /// The Automations header in Otis's words: "I'm watching 14 payees and 2 accounts. Found so far:
+    /// 46,800 Ft a year." Each part is left out when unknown; nil when nothing is known yet.
+    static func watchingHeader(payees: Int?, accounts: Int?, foundYearly: Double?, currency: String?) -> String? {
+        func count(_ n: Int, _ one: String) -> String { n == 1 ? "1 \(one)" : "\(n) \(one)s" }
+        var watched: [String] = []
+        if let payees, payees > 0 { watched.append(count(payees, "payee")) }
+        if let accounts, accounts > 0 { watched.append(count(accounts, "account")) }
+        var out: [String] = []
+        if !watched.isEmpty { out.append("I'm watching \(watched.joined(separator: " and ")).") }
+        if let foundYearly, foundYearly > 0 {
+            out.append("Found so far: \(Money.format(foundYearly.rounded(), currency: currency ?? "", cents: false)) a year.")
+        }
+        return out.isEmpty ? nil : out.joined(separator: " ")
     }
 
     static func builtFrom(_ w: Watcher) -> String {
@@ -181,16 +206,16 @@ enum WatcherCopy {
 
     static let ideas: [Idea] = [
         Idea(icon: "arrow.triangle.2.circlepath", title: "Subscription check", when: "When new payments come in",
-             then: "Tell me if a regular payment goes up",
+             then: "Tell you if a regular payment goes up",
              prompt: "Set up an automation that tells me when a subscription or regular payment goes up."),
         Idea(icon: "calendar.badge.clock", title: "Safe to spend", when: "Every morning",
-             then: "Work out what I can spend until payday",
+             then: "Work out what you can spend until payday",
              prompt: "Set up an automation that works out each morning how much I can safely spend until payday."),
-        Idea(icon: "banknote", title: "Payday plan", when: "When my salary lands",
+        Idea(icon: "banknote", title: "Payday plan", when: "When your salary lands",
              then: "Suggest how much to set aside",
              prompt: "Set up an automation that suggests how much to set aside when my salary lands."),
         Idea(icon: "percent", title: "Fee finder", when: "Once a month",
-             then: "Look for bank fees I could avoid",
+             then: "Look for bank fees you could avoid",
              prompt: "Set up an automation that looks once a month for bank fees I could avoid."),
     ]
 

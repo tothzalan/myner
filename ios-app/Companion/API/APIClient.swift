@@ -8,11 +8,21 @@ struct APIClient: Sendable {
 
     enum APIError: LocalizedError {
         case http(Int, String)
+        /// What the user reads. The server's raw reply stays in `body`, never on screen.
         var errorDescription: String? {
             switch self {
-            case .http(let code, let body): return "Server said \(code): \(body.prefix(200))"
+            case .http(let code, _):
+                switch code {
+                case 500...: return "Something went wrong on my side. Try again in a moment."
+                case 404: return "I couldn't find that any more."
+                case 409: return "That changed in the meantime. Pull down to refresh."
+                case 429: return "That's a lot at once. Give me a minute."
+                default: return "That didn't go through."
+                }
             }
         }
+
+        var body: String { switch self { case .http(_, let body): body } }
 
         var status: Int { switch self { case .http(let code, _): code } }
     }
@@ -186,6 +196,12 @@ struct APIClient: Sendable {
     /// Seeds disclosed mock data (fixture bank, forecast, proposals, watcher, story) so the app is
     /// explorable before a real bank is connected. Served only when the backend is not in the cloud.
     func devSampleData() async throws { try await sendEmpty("dev/users/\(userId)/sample-data", method: "POST") }
+    /// The hidden demo panel's sample bank, connected like a real one (Otis does a live first look). MOCK.
+    func connectSample() async throws -> Source {
+        try await post("dev/users/\(userId)/sample-data/connect", body: [String: String]())
+    }
+    func firstLookFacts() async throws -> FirstLookFacts { try await get("users/\(userId)/first-look/facts") }
+    func watchingSummary() async throws -> WatchingSummary { try await get("users/\(userId)/watching/summary") }
     func devPriceRise() async throws { try await sendEmpty("dev/users/\(userId)/price-rise", method: "POST") }
     func devRecap() async throws { try await sendEmpty("dev/users/\(userId)/recap", method: "POST") }
     func devRunWatcher(_ id: String) async throws { try await sendEmpty("dev/users/\(userId)/watchers/\(id)/run", method: "POST") }

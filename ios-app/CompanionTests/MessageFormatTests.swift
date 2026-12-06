@@ -100,4 +100,70 @@ private func activity(_ messageId: String?, steps: [WakeActivity.Step], seconds:
         #expect(ActivityCopy.worked(activity(nil, steps: [step("a", .done), step("b", .done)], seconds: 75)) == "Worked 1m 15s · 2 steps")
         #expect(ActivityCopy.worked(activity(nil, steps: [], seconds: 3)) == "Thought for 3s")
     }
+
+    @Test func anAnswerSplitsIntoResultBodyAndSource() {
+        let text = """
+        **Save ~1,400 Ft/mo (16,800 Ft/yr)**
+
+        The Duo plan costs less if you share it.
+
+        _Prices: geopriced.com, 5 Dec · Your charges: bank, read-only_
+        """
+        let parts = AnswerParts.split(text)
+        #expect(parts.result == "Save ~1,400 Ft/mo (16,800 Ft/yr)")
+        #expect(parts.body == "The Duo plan costs less if you share it.")
+        #expect(parts.source == "Prices: geopriced.com, 5 Dec · Your charges: bank, read-only")
+
+        let plain = AnswerParts.split("You spent 40 EUR on takeaway.\nSave some next week.")
+        #expect(plain.result == nil && plain.source == nil)
+        #expect(AnswerParts.resultLine("Save it for later") == nil)  // no number, not a result
+        #expect(AnswerParts.resultLine("## Result: You could save 3 490 HUF a month") == "You could save 3 490 HUF a month")
+
+        // A real answer: the figure opens a long sentence, and a chart marker follows the source line.
+        let live = AnswerParts.split("""
+        Save about **394 Ft/mo (4,723 Ft/yr)** is the most the EU comparison offers.
+
+        The catch: billing abroad.
+
+        Prices: geopriced.com, 5 Dec 2026 · Your charges: bank, read-only
+
+        [[chart:spotify-price-compare]]
+        """)
+        #expect(live.result == "Save about 394 Ft/mo (4,723 Ft/yr)")
+        #expect(live.body.hasPrefix("is the most the EU comparison offers.") && live.body.hasSuffix("[[chart:spotify-price-compare]]"))
+        #expect(live.source == "Prices: geopriced.com, 5 Dec 2026 · Your charges: bank, read-only")
+    }
+
+    @Test func startersComeFromTheUsersOwnPayments() {
+        let recurring = [
+            FirstLookFacts.Recurring(counterparty: "Kovacs Ingatlan", amount: 220_000),
+            FirstLookFacts.Recurring(counterparty: "HBO Max", amount: 2990),
+            FirstLookFacts.Recurring(counterparty: "Netflix", amount: 4490, previous: 3490),
+            FirstLookFacts.Recurring(counterparty: "AllYouCanMove", amount: 14900),
+        ]
+        let s = ChatCopy.starters(recurring: recurring)
+        #expect(s == [
+            "Can I pay less for Netflix?", "Can I pay less for AllYouCanMove?",
+            "What do my subscriptions cost a year?", "Am I on track this month?",
+        ])
+        #expect(ChatCopy.starters(recurring: []) == ["Which subscriptions could I drop?", "Am I on track this month?"])
+    }
+
+    @Test func followUpsKnowWhichSubscriptionAnAnswerIsAbout() {
+        #expect(ChatCopy.subject(question: "Can I pay less for Spotify?", answer: "", known: []) == "Spotify")
+        #expect(ChatCopy.subject(question: "Why so much?", answer: "Your Netflix went up.", known: ["HBO Max", "Netflix"]) == "Netflix")
+        #expect(ChatCopy.subject(question: "Am I on track?", answer: "Yes, you're fine.", known: ["Netflix"]) == nil)
+        let early = ChatCopy.wait(elapsed: 3)
+        #expect(early.time == "3 s" && early.note == nil)
+        #expect(ChatCopy.wait(elapsed: 9).note == "Usually 10–30 s. You can close this, I'll notify you.")
+    }
+
+    @Test func oneOffChatChartsStayOutOfYourMoney() throws {
+        let data = Data(#"[{"name": "a", "title": "Food", "updated_at": "", "origin": "chat", "caption": "28 Nov–6 Dec"}, {"name": "b", "title": "Runway", "updated_at": ""}]"#.utf8)
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        let list = try d.decode([DashboardInfo].self, from: data)
+        #expect(list.filter(\.listedInMoney).map(\.name) == ["b"])
+        #expect(list[0].caption == "28 Nov–6 Dec")
+    }
 }

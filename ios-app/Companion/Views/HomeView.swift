@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Home: Otis's line, the one number, what needs you (at most three), the weekly recap banner,
-/// Otis's live work while he works, and an "Ask Otis anything" bar.
+/// Home: Otis himself is the entry point. His face shows his state, his line says the newest finding,
+/// and you reply right under where he spoke. Then the newest finding as the hero (or "Your money" when
+/// nothing needs you), the rest as compact rows, and the weekly recap banner.
 struct HomeView: View {
     @Environment(AppStore.self) private var store
     @State private var detail: Proposal?
@@ -11,81 +12,194 @@ struct HomeView: View {
     struct AskRequest: Identifiable {
         let id = UUID()
         let prefill: String
+        var sendNow = false
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    OtisHeadline()
-                    GlanceCard()
-                    if let recap = store.recap, !recap.seen {
-                        RecapBanner(story: recap) { recapOpen = recap }
+                    if store.hasNoBank {
+                        NoBankCard()
+                    } else {
+                        OtisRow(ask: { text, now in asking = AskRequest(prefill: text, sendNow: now) })
+                        ActivitySlot()
+                        NeedsYouSection(
+                            open: open,
+                            ask: { asking = AskRequest(prefill: $0, sendNow: true) }
+                        )
+                        if let recap = store.recap, !recap.seen {
+                            RecapBanner(story: recap) { recapOpen = recap }
+                        }
                     }
-                    ActivitySlot()
-                    NeedsYouSection(open: { detail = $0 })
                     if case .offline(let reason) = store.connection {
-                        RetryNote(text: "I can't reach the server right now.", detail: reason) { await store.refresh() }
-                            .padding(16)
-                            .background(RoundedRectangle(cornerRadius: 16).fill(Theme.card))
+                        Card { RetryNote(text: "I can't reach the server right now.", detail: reason) { await store.refresh() } }
                     }
                 }
                 .padding(16)
                 .padding(.bottom, 24)
             }
             .groundBackground()
-            .navigationTitle(greeting)
-            .toolbar {
-                #if DEBUG
-                ToolbarItem(placement: .topBarLeading) { DemoMenu() }
-                #endif
-                ToolbarItem(placement: .topBarTrailing) { ConnectionPill() }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .refreshable {
                 await store.refresh()
                 await store.loadRecap()
             }
-            .safeAreaInset(edge: .bottom) { AskBar { asking = AskRequest(prefill: "") } }
-            .overlay(alignment: .bottom) { ToastOverlay().padding(.bottom, 72) }
+            .overlay(alignment: .bottom) { ToastOverlay().padding(.bottom, 16) }
             .animation(.snappy, value: store.activity)
-            .animation(.snappy, value: store.needsYou)
+            .animation(.spring(response: 0.45, dampingFraction: 0.72), value: store.needsYou)
+            // A new card arriving is felt, not only seen.
+            .sensoryFeedback(trigger: store.needsYou.map(\.id)) { old, new in
+                Set(new).subtracting(old).isEmpty || old.isEmpty ? nil : .success
+            }
             .task(id: store.lastFinishedRun) { await store.loadRecap() }
+            .task(id: store.proposalToOpen) { await openFromNotification() }
+            // The demo tools present from the root, which can't happen over one of Home's own sheets.
+            .onChange(of: store.demoPanelOpen) { _, open in
+                if open { asking = nil; detail = nil; recapOpen = nil }
+            }
             .sheet(item: $detail) { p in
                 ProposalDetailSheet(proposal: p) { prefill in
                     // Let the detail sheet close before the chat opens.
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(450))
-                        asking = AskRequest(prefill: prefill)
+                        asking = AskRequest(prefill: prefill, sendNow: true)
                     }
                 }
                 .presentationDragIndicator(.visible)
             }
-            .sheet(item: $asking) { req in AskView(prefill: req.prefill) }
+            // Asking is a detour from the glance: a half-height sheet, Home stays visible behind it.
+            .sheet(item: $asking) { req in
+                AskView(prefill: req.prefill, sendNow: req.sendNow)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
             .fullScreenCover(item: $recapOpen) { story in RecapStoryView(story: story) }
         }
     }
 
-    private var greeting: String {
-        let h = Calendar.current.component(.hour, from: .now)
-        let part = h < 12 ? "Morning" : h < 18 ? "Afternoon" : "Evening"
-        return "\(part), \(store.displayName)"
+    private func open(_ p: Proposal) {
+        store.markOpened(p.id)
+        detail = p
+    }
+
+    /// A tapped notification lands on its card, not just the app.
+    private func openFromNotification() async {
+        guard let id = store.proposalToOpen else { return }
+        store.proposalToOpen = nil
+        if let p = await store.proposal(id) { open(p) }
     }
 }
 
-/// Otis's own line (glance.headline) with his mood.
-private struct OtisHeadline: View {
+/// Otis's face (his state), his line (the newest finding, or what he's doing), a reply field right under
+/// it, and two or three questions built from the user's own data.
+private struct OtisRow: View {
+    @Environment(AppStore.self) private var store
+    let ask: (_ text: String, _ sendNow: Bool) -> Void
+
+    var body: some View {
+        let loading: Bool = {
+            switch store.glance { case .idle, .loading(previous: nil): true; default: false }
+        }()
+        VStack(alignment: .leading, spacing: 10) {
+            OtisSays(mood: mood, avatar: 52, text: loading ? "Let me look…" : text)
+                .redacted(reason: loading ? .placeholder : [])
+                .contentTransition(.opacity)
+                .animation(.snappy, value: text)
+                // The presenter's touch way into the hidden demo tools (no button on screen).
+                .onLongPressGesture(minimumDuration: 1.5) { store.demoPanelOpen = true }
+            VStack(alignment: .leading, spacing: 8) {
+                Button { ask("", false) } label: {
+                    HStack {
+                        Text("Reply to Otis…").foregroundStyle(Theme.mute)
+                        Spacer()
+                        Image(systemName: "arrow.up.circle.fill").font(.title3).foregroundStyle(Theme.primary.opacity(0.5))
+                    }
+                    .padding(.leading, 14)
+                    .padding(.trailing, 6)
+                    .frame(minHeight: 40)
+                    .background(Capsule().fill(Theme.card))
+                    .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.08), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Reply to Otis")
+                .accessibilityHint("Opens the chat")
+                if !loading {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(HomeCopy.suggestions(cards: store.needsYou, glance: store.glance.value), id: \.self) { s in
+                                Button { ask(s, true) } label: {
+                                    Text(s)
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(Theme.primary)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .background(Capsule().fill(Theme.primarySoft))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityHint("Asks Otis")
+                            }
+                        }
+                    }
+                    .scrollClipDisabled()
+                }
+            }
+            .padding(.leading, 62)
+        }
+    }
+
+    private var mood: OtisView.Mood {
+        HomeCopy.mood(
+            glance: store.glance.value.map { OtisView.Mood($0.mood) },
+            busy: store.activity.isBusy,
+            waiting: store.needsYou.count,
+            paused: store.isPaused
+        )
+    }
+
+    private var text: String {
+        let working: String? = switch store.activity.state {
+        case .queued(let label, _): label
+        case .working(let a): ActivityCopy.status(a)
+        default: nil
+        }
+        let headline: String? = store.glance.value?.headline
+            ?? (store.glance.error != nil && store.needsYou.isEmpty ? ProposalList.calm : nil)
+        return HomeCopy.bubble(
+            greeting: HomeCopy.greeting(hour: Calendar.current.component(.hour, from: .now), name: store.displayName),
+            working: working,
+            top: store.needsYou.first,
+            paused: store.isPaused,
+            headline: headline
+        )
+    }
+}
+
+/// Home for someone who chose "Not now, continue without a bank": one honest card instead of empty
+/// sections, saying what Otis would find and offering the one step that unlocks it.
+private struct NoBankCard: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
-        switch store.glance {
-        case .idle, .loading(previous: nil):
-            OtisSays(mood: .thinking, avatar: 52, text: "Let me look…").redacted(reason: .placeholder)
-        case .failed(_, previous: nil):
-            OtisSays(mood: .calm, avatar: 52, text: store.needsYou.isEmpty ? ProposalList.calm : "A few things need you.")
-        default:
-            if let g = store.glance.value {
-                OtisSays(mood: OtisView.Mood(g.mood), avatar: 52, text: g.headline)
+        Card {
+            HStack(alignment: .top, spacing: 14) {
+                OtisView(mood: .calm, size: 56)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("I can't see anything yet.")
+                        .font(Theme.otis(20))
+                        .foregroundStyle(Theme.ink)
+                    Text("Connect your bank and in about 30 seconds I'll find your payday, your regular payments and your subscriptions.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.mute)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            Button("Connect my bank") { store.addSource() }
+                .buttonStyle(PrimaryButtonStyle())
+                .padding(.top, 4)
+            Label("Read-only. I can't move money.", systemImage: "lock.shield.fill")
+                .font(.caption)
+                .foregroundStyle(Theme.mute)
         }
     }
 }
@@ -130,7 +244,8 @@ private struct GlanceCard: View {
                             }
                         }
                         if let runway {
-                            if let line = MoneyCopy.takeaway(runway) {
+                            if !runway.upcomingBills.isEmpty || (runway.projection.last?.balance ?? 0) < 0,
+                               let line = MoneyCopy.takeaway(runway) {
                                 Text(line)
                                     .font(.subheadline)
                                     .foregroundStyle(Theme.ink)
@@ -155,7 +270,7 @@ private struct GlanceCard: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityHint("Opens your money charts")
             }
-        } else if let error = store.glance.error {
+        } else if let error = store.glance.error, !store.isOffline {
             Card {
                 RetryNote(text: "I couldn't fetch today's number.", detail: error) { await store.loadGlance() }
             }
@@ -163,48 +278,80 @@ private struct GlanceCard: View {
     }
 }
 
-/// "Your call": up to three cards, or a calm Otis (unless Otis's headline already says all is calm).
+/// "Needs you": the newest finding as the hero, the rest as compact rows, the notification budget in one
+/// line, and "Your money" shrunk to a strip. With nothing waiting, "Your money" is the full card again.
 private struct NeedsYouSection: View {
     @Environment(AppStore.self) private var store
     let open: (Proposal) -> Void
-
-    /// What `OtisHeadline` is showing, or nil while it loads.
-    private var headline: String? {
-        if let g = store.glance.value { return g.headline }
-        if case .failed = store.glance { return store.needsYou.isEmpty ? ProposalList.calm : nil }
-        return nil
-    }
+    let ask: (String) -> Void
 
     var body: some View {
         let list = store.needsYou
         switch store.proposals {
         case .idle, .loading(previous: nil):
+            GlanceCard()
             HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, 24)
         case .failed(let error, previous: nil):
-            Card { RetryNote(text: "I couldn't fetch what needs you.", detail: error) { await store.loadProposals() } }
-        default:
-            if list.isEmpty {
-                if !store.activity.isBusy && !store.isPaused && ProposalList.showsCalmCard(headline: headline) {
-                    Card(fill: Theme.peach) {
-                        HStack(spacing: 12) {
-                            OtisView(mood: .calm, size: 64)
-                            Text(ProposalList.calm)
-                                .font(Theme.otis(18))
-                                .foregroundStyle(Theme.ink)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionLabel(text: ProposalList.header(count: list.count))
-                        .accessibilityAddTraits(.isHeader)
-                    ForEach(list) { p in
-                        ProposalCard(proposal: p) { open(p) }
-                            .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
-                    }
-                }
+            GlanceCard()
+            if !store.isOffline {
+                Card { RetryNote(text: "I couldn't fetch what needs you.", detail: error) { await store.loadProposals() } }
             }
+        default:
+            if let hero = list.first {
+                VStack(alignment: .leading, spacing: 10) {
+                    SectionLabel(text: ProposalList.header)
+                    ProposalCard(proposal: hero, open: { open(hero) }, ask: ask)
+                        .transition(arrival)
+                    ForEach(list.dropFirst()) { p in
+                        ProposalRow(proposal: p) { open(p) }
+                            .transition(arrival)
+                    }
+                    Text(HomeCopy.guardrail(queued: store.queuedCount))
+                        .font(.caption)
+                        .foregroundStyle(Theme.mute)
+                        .padding(.horizontal, 4)
+                }
+                GlanceStrip()
+            } else {
+                GlanceCard()
+            }
+        }
+    }
+
+    /// A new card springs in from the top; an answered one slides away.
+    private var arrival: AnyTransition {
+        .asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity))
+    }
+}
+
+/// "Your money" as one line while a finding is the hero: "about 340 000 Ft until payday · ≈ 85 000 Ft a day ›".
+private struct GlanceStrip: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        if let g = store.glance.value, let line = HomeCopy.strip(g) {
+            NavigationLink {
+                MoneyOverviewView()
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "wallet.bifold").foregroundStyle(Theme.primary)
+                    Text(line)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .privacySensitive()
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.mute)
+                }
+                .padding(14)
+                .cardBackground()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Safe to spend: \(line)")
+            .accessibilityHint("Opens your money charts")
+        } else {
+            GlanceCard()
         }
     }
 }
@@ -220,7 +367,7 @@ private struct RecapBanner: View {
                     .font(.title3)
                     .foregroundStyle(.white)
                     .frame(width: 40, height: 40)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.amber))
+                    .background(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).fill(Theme.amber))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Your week").font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
                     Text(story.title).font(.subheadline).foregroundStyle(Theme.mute).lineLimit(1)
@@ -229,34 +376,11 @@ private struct RecapBanner: View {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.mute)
             }
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Theme.sand))
+            .cardBackground(Theme.sand)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Your week, \(story.title)")
         .accessibilityHint("Opens the weekly recap")
-    }
-}
-
-/// The bar at the bottom of Home that opens the chat.
-private struct AskBar: View {
-    let open: () -> Void
-
-    var body: some View {
-        Button(action: open) {
-            HStack {
-                Text("Ask Otis anything").foregroundStyle(Theme.mute)
-                Spacer()
-                Image(systemName: "arrow.up.circle.fill").font(.title2).foregroundStyle(Theme.primary)
-            }
-            .padding(.leading, 16)
-            .padding(.trailing, 8)
-            .frame(minHeight: 48)
-            .background(Capsule().fill(Theme.card).shadow(color: Theme.ink.opacity(0.08), radius: 8, y: 2))
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .accessibilityLabel("Ask Otis anything")
     }
 }
 
@@ -277,62 +401,5 @@ private struct ToastOverlay: View {
             }
         }
         .animation(.snappy, value: store.decisions.toast)
-    }
-}
-
-/// Dev triggers that drive the real backend pipeline. Debug builds only.
-private struct DemoMenu: View {
-    @Environment(AppStore.self) private var store
-    @State private var confirmReset = false
-
-    var body: some View {
-        Menu {
-            Section("Wake Otis") {
-                trigger("Payday lands", icon: "eurosign.circle") { _ = try await $0.devSalary(amount: 3240) }
-                trigger("Price rise", icon: "arrow.up.right.circle") { try await $0.devPriceRise() }
-                trigger("Sync bank", icon: "arrow.triangle.2.circlepath") { _ = try await $0.syncBank() }
-                trigger("Run scheduled check-ins", icon: "clock") { _ = try await $0.devFireSchedules() }
-                trigger("Run recap", icon: "sparkles") { try await $0.devRecap() }
-            }
-            Section {
-                Button("Start over", systemImage: "arrow.counterclockwise", role: .destructive) { confirmReset = true }
-            }
-        } label: {
-            if store.action.isRunning {
-                ProgressView()
-            } else {
-                Label("Demo", systemImage: "wand.and.stars")
-            }
-        }
-        .disabled(store.action.isRunning)
-        .accessibilityLabel("Demo triggers")
-        .confirmationDialog("Start over?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Forget everything and start over", role: .destructive) { Task { await store.startOver() } }
-        } message: {
-            Text("Otis forgets this user on the local backend: memory, watchers, proposals and the bank connection.")
-        }
-        .alert(
-            failedTitle,
-            isPresented: Binding(get: { failedTitle != "" }, set: { if !$0 { store.dismissActionError() } })
-        ) {
-            Button("OK") { store.dismissActionError() }
-        } message: {
-            if case .failed(_, let reason) = store.action { Text(reason) }
-        }
-    }
-
-    private var failedTitle: String {
-        if case .failed(let label, _) = store.action { return "\(label) didn't work" }
-        return ""
-    }
-
-    private func trigger(_ title: String, icon: String, _ call: @escaping @Sendable (APIClient) async throws -> Void) -> some View {
-        Button(title, systemImage: icon) {
-            Task {
-                await store.run(title, call)
-                await store.loadRecap()
-            }
-        }
-        .disabled(store.activity.isBusy)
     }
 }

@@ -154,9 +154,10 @@ def test_spotify_doubles_and_bank_fees_name_the_bank(c, client):
     spotify = client.post("/dev/users/alice/admin/scenarios/spotify_rise").json()["added"]
     cur = spotify[0]["currency"]
     by_date = sorted(spotify, key=lambda t: t["booking_date"])
-    old, new = -demo.money(demo.SPOTIFY_OLD_EUR, cur), -demo.money(demo.SPOTIFY_NEW_EUR, cur)
-    assert [t["amount"] for t in by_date] == [old, old, old, new] and new == 2 * old
-    assert demo.money(demo.SPOTIFY_OLD_EUR, "HUF") == 1000 and demo.money(demo.SPOTIFY_NEW_EUR, "HUF") == 2000
+    before, now = demo.spotify_prices(c)
+    old, new = -demo._from_huf(before, cur), -demo._from_huf(now, cur)
+    assert [t["amount"] for t in by_date] == [old, old, old, new] and abs(new) > abs(old)
+    assert (before, now) == (1790, 2190)  # Spotify Premium HU in the GeoPriced snapshot, and a realistic rise
 
     fees = client.post("/dev/users/alice/admin/scenarios/bank_fees").json()["added"]
     pkg = demo.bank_package(c, "alice")

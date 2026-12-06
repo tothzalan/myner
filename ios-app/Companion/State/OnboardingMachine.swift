@@ -78,6 +78,9 @@ struct OnboardingMachine: Equatable, Sendable {
         case callbackSucceeded(Source, at: Date)
         case callbackFailed(String)
         case firstLookArrived(Story)
+        /// The hidden demo panel connected the sample bank: the same Connected screen and live first look
+        /// as a real bank, from the explainer or the picker.
+        case sampleConnected(Source, at: Date)
         case proposalLoaded(Proposal?)
         case tick(Date)
         case showStory
@@ -87,8 +90,9 @@ struct OnboardingMachine: Equatable, Sendable {
         case skip
     }
 
-    /// After this long without a first look, the Connected screen offers to go on without it.
-    static let firstLookPatience: TimeInterval = 90
+    /// After this long without a first look, the Connected screen offers to go on without it. A first look
+    /// usually takes about 30 seconds.
+    static let firstLookPatience: TimeInterval = 45
 
     private(set) var step: Step = .explainer
     private(set) var banks: LoadState<[Bank]> = .idle
@@ -179,6 +183,10 @@ struct OnboardingMachine: Equatable, Sendable {
 
         case (.connected, .firstLookArrived(let story)), (.done, .firstLookArrived(let story)):
             firstLook = story
+        case (.explainer, .sampleConnected(let source, let at)), (.picker, .sampleConnected(let source, let at)):
+            slow = false
+            note = nil
+            step = .connected(source, since: at)
         case (_, .proposalLoaded(let p)):
             proposal = p
         case (.connected(_, let since), .tick(let now)):

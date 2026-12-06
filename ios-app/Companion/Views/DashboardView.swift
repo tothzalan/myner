@@ -94,7 +94,7 @@ struct OtisChartView: View {
                         .foregroundStyle(Theme.mute)
                         .privacySensitive()
                 } else if let note = selected.annotation {
-                    Chip(text: note, fg: Theme.amberText, bg: Theme.peach)
+                    Pill(text: note, tone: .attention)
                 }
                 Spacer(minLength: 0)
             }
@@ -312,14 +312,20 @@ struct OtisChartView: View {
 
 /// A chart on its own screen, with summary figures below.
 struct DashboardView: View {
+    @Environment(AppStore.self) private var store
     let name: String
-    let title: String
+    /// The saved title; nil looks it up (a chart opened from chat), so the screen is never just "Chart".
+    var title: String?
+    @State private var info: DashboardInfo?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Card {
                     DashboardChart(name: name, compact: false)
+                    if let caption = info?.caption, !caption.isEmpty {
+                        Text(caption).font(.caption).foregroundStyle(Theme.mute)
+                    }
                 }
                 OtisSays(
                     mood: .calm,
@@ -330,7 +336,10 @@ struct DashboardView: View {
             .padding(16)
         }
         .groundBackground()
-        .navigationTitle(title)
+        .navigationTitle(title ?? info?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: name) {
+            info = (try? await store.api.dashboards())?.first { $0.name == name }
+        }
     }
 }

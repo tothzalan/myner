@@ -432,6 +432,14 @@ def test_onboarding_profile_is_saved_once_and_validated(c, client):
     assert client.put("/users/alice/onboarding-profile", json=invalid).status_code == 422
 
 
+def test_onboarding_profile_needs_only_the_three_questions_the_app_asks(c, client):
+    """The app asks name, goals and what matters; age, situation and habits are optional now."""
+    short = {"name": "Dani", "financial_goals": ["Travel more"], "app_values": ["Track subscriptions"]}
+    saved = client.put("/users/bob/onboarding-profile", json=short)
+    assert saved.status_code == 200
+    assert saved.json()["age_group"] is None and saved.json()["app_values"] == ["Track subscriptions"]
+
+
 def test_finishing_onboarding_wakes_otis_to_remember_the_answers(c, client):
     profile = {
         "name": "Alice",

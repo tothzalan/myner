@@ -129,7 +129,8 @@ def test_api_chat_roundtrip(c):
         assert chat_act["kind"] == "chat" and chat_act["phase"] == "done"
         assert chat_act["message_id"] == r.json()["message_id"]
         assert [(s["label"], s["status"]) for s in chat_act["steps"]] == [
-            ("Looking back at what we talked about", "done")
+            ("Looking back at what we talked about", "done"),
+            ("Checking the numbers", "done"),
         ]
         sync_act = next(a for a in acts if a["kind"] == "bank_sync")
         assert sync_act["phase"] == "done" and sync_act["steps"][0]["label"] == "Checking your bank"

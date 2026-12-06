@@ -176,7 +176,7 @@ struct MoneyOverviewView: View {
 
     private func loadDashboards() async {
         if let list = try? await store.api.dashboards() {
-            dashboards = list
+            dashboards = list.filter(\.listedInMoney)
         }
     }
 }
@@ -234,7 +234,7 @@ private struct RunwayCard: View {
         Card {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("Balance runway")
+                    Text("Balance until payday")
                         .font(Theme.otis(19))
                         .foregroundStyle(Theme.ink)
                     Spacer()
@@ -252,7 +252,7 @@ private struct RunwayCard: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Theme.mute)
                         if let ev = item.event, ev != "Today" {
-                            Chip(text: ev, fg: Theme.amberText, bg: Theme.peach)
+                            Pill(text: ev, tone: .attention)
                         }
                     }
                 } else {
@@ -547,7 +547,7 @@ private struct PaceCard: View {
     @AxisContentBuilder private var paceXAxis: some AxisContent {
         let n = pace.points.count
         let stride = max(1, n / 4)
-        let days = Array(Swift.stride(from: 1, through: max(1, n), by: stride))
+        let days = Array(Swift.stride(from: 1, through: max(1, n), by: stride)).filter { n < 8 || $0 <= n - stride / 2 }
         AxisMarks(values: days) { val in
             if let d = val.as(Int.self), let pt = pace.points.first(where: { $0.day == d }) {
                 AxisValueLabel {
@@ -612,7 +612,7 @@ private struct CategoryBreakdownCard: View {
                         }
                         if breakdown.everydayTotal > 0 {
                             RoundedRectangle(cornerRadius: 6)
-                                .fill(Theme.amber)
+                                .fill(Theme.primary.opacity(0.35))
                                 .frame(maxWidth: .infinity)
                         }
                     }
@@ -629,7 +629,7 @@ private struct CategoryBreakdownCard: View {
                     }
                     Spacer()
                     HStack(spacing: 5) {
-                        Circle().fill(Theme.amber).frame(width: 8, height: 8)
+                        Circle().fill(Theme.primary.opacity(0.35)).frame(width: 8, height: 8)
                         Text("Everyday \(Money.format(breakdown.everydayTotal, currency: currency, cents: false))")
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(Theme.ink)
@@ -676,8 +676,8 @@ private struct CategoryRow: View {
                         Text(slice.label)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Theme.ink)
-                        if let delta = slice.delta, abs(delta) >= 5 {
-                            let sign = delta > 0 ? "+" : "-"
+                        if slice.kind != .fixed, let delta = slice.delta, abs(delta) >= 5 {
+                            let sign = delta > 0 ? "+" : "\u{2212}"
                             Text("\(sign)\(Money.format(abs(delta), currency: currency, cents: false)) vs usual")
                                 .font(.caption2.monospacedDigit().weight(.semibold))
                                 .foregroundStyle(delta > 0 ? Theme.amberText : Theme.primary)
@@ -698,7 +698,7 @@ private struct CategoryRow: View {
                         ZStack(alignment: .leading) {
                             Capsule().fill(Theme.ground)
                             Capsule()
-                                .fill(slice.kind == .fixed ? Theme.primary : Theme.amber)
+                                .fill(slice.kind == .fixed ? Theme.primary : Theme.primary.opacity(0.35))
                                 .frame(width: geo.size.width * ratio)
                         }
                     }
@@ -730,7 +730,7 @@ private struct CategoryRow: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.ground))
+                .background(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).fill(Theme.ground))
             }
         }
     }
@@ -743,7 +743,7 @@ private struct SavedDashboardsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionLabel(text: "Charts Otis made")
+            SectionLabel(text: "Charts I made")
             ForEach(dashboards) { d in
                 Card {
                     HStack {

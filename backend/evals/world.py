@@ -21,6 +21,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from myner.config import BACKEND_DIR, Settings, load_dotenv
 from myner.container import Container, build
 from myner.core import demo, trace
+from myner.core import insights as money_insights
 from myner.core.market_data import resolve_market_data_dir
 from myner.core.product import OnboardingProfileIn, OnboardingProfileStore
 from myner.core.proposals import ProposalStore
@@ -37,6 +38,14 @@ PROFILE = OnboardingProfileIn(
     spending_habits="I track my spending occasionally",
     financial_goals=["Build an emergency fund"],
     app_values=["Find ways to save money", "Track subscriptions"],
+)
+# The demo account: anonymised from a real Revolut export, shared with consent (evals/anonymise.py,
+# evals/fixtures/demo.json). MOCK. The goal agreed for the demo: keep track of subscriptions and regular payments.
+DEMO_USER = "demo"
+DEMO_PROFILE = OnboardingProfileIn(
+    name="Demo",
+    financial_goals=["Build an emergency fund"],
+    app_values=["Track subscriptions", "Find ways to save money"],
 )
 # Settings a run may override (`--set key=value`): anything that changes how the agent runs, never where
 # the bank data comes from.
@@ -124,6 +133,8 @@ class Outcome:
     reply: str = ""  # the chat answer, if the trigger was a chat
     scenario_rows: list[dict[str, Any]] = field(default_factory=list)
     error: str = ""
+    # first_look only: what the app's live reveal showed (GET /first-look/facts), to compare the story with.
+    facts: dict[str, Any] = field(default_factory=dict)
 
     def tool_events(self) -> list[dict[str, Any]]:
         return [e for t in self.traces for e in t.get("events", []) if e.get("type") == "tool"]
@@ -186,4 +197,49 @@ def run_trial(c: Container, scenario: str, trigger: str, message: str = "") -> O
         reply=reply,
         scenario_rows=added,
         error=error,
+    )
+
+
+def _user_traces(c: Container, user: str) -> list[dict[str, Any]]:
+    out = []
+    for key in c.blobs.list(f"users/{user}/traces/"):
+        if t := trace.load(c.blobs, user, key.rsplit("/", 1)[-1].removesuffix(".json")):
+            out.append(t)
+    return sorted(out, key=lambda t: t.get("started_at", ""))
+
+
+def run_first_look(
+    models: list[NamedModel] | None, overrides: dict[str, str] | None = None
+) -> tuple[Container, Outcome]:
+    """Sign-up on the demo account, live: the profile is saved, the bank's first sync lands, and the model under
+    test writes the first look (then the forecast run), exactly as after a real bank connect."""
+    c = build(settings(overrides, live=models is None))
+    OnboardingProfileStore(c.state).put(DEMO_USER, DEMO_PROFILE)
+    c.models = models
+    c.queue.send(WakeMessage(user_id=DEMO_USER, kind="bank_sync", reason="manual sync"))
+    t0, error = time.monotonic(), ""
+    try:
+        wakes = drain(c)
+    except Exception as e:  # reported as a failed trial
+        wakes, error = [], f"{type(e).__name__}: {e}"
+    seconds = time.monotonic() - t0
+    co = c.agent_dbs.checkout(DEMO_USER)
+    try:
+        conn = co.connect()
+        try:
+            facts = money_insights.first_look_facts(conn)
+        finally:
+            conn.close()
+    finally:
+        c.agent_dbs.release(co)
+    return c, Outcome(
+        scenario="demo_account",
+        trigger="first_look",
+        seconds=round(seconds, 1),
+        wakes=[{"kind": m.kind, "reason": m.reason, "status": o.status, "detail": o.detail} for m, o in wakes],
+        traces=_user_traces(c, DEMO_USER),
+        proposals=[p.model_dump(mode="json") for p in ProposalStore(c.state).all(DEMO_USER)],
+        inbox=[n.model_dump(mode="json") for n in c.inbox.list(DEMO_USER)],
+        error=error,
+        facts=facts,
     )

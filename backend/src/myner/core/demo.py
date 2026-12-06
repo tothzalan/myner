@@ -28,7 +28,7 @@ SCALE = {"EUR": 1.0, "USD": 1.1, "GBP": 0.85, "CHF": 0.95, "HUF": 400.0, "CZK": 
 # In the order to demo them: tested end to end, strongest payoff first.
 SCENARIOS = {
     "adobe": "Expensive Adobe subscription: Creative Cloud at its Hungarian price, charged monthly for three months",
-    "spotify_rise": "Spotify price rise: three months at 1,000 HUF, then this month's charge is 2,000 HUF",
+    "spotify_rise": "Spotify price rise: three months at 1,790 HUF, then this month's charge is today's 2,190 HUF",
     "bank_fees": "Bank fees: three months of a real Hungarian account package that costs more than most",
     "price_rise": "Price rise: the latest charge of your priciest steady subscription is higher than before",
     "impulse_spree": "Impulse spree: late-night takeaway and shopping over the last few nights",
@@ -40,8 +40,10 @@ SCENARIOS = {
 # (core/market_data.py: GeoPriced subscriptions, MNB account packages), so a comparison lines up with the
 # demo charge. These fallbacks are used only if that data is missing. MOCK.
 ADOBE_FALLBACK_HUF = 16910
-# Spotify going from 1,000 to 2,000 HUF a month (in euros at SCALE, so a HUF account gets exactly that). MOCK.
-SPOTIFY_OLD_EUR, SPOTIFY_NEW_EUR = 2.5, 5.0
+# Spotify Premium's real Hungarian price today (GeoPriced snapshot: 2,190 Ft) and a realistic earlier price,
+# so the hero scene's rise is one a juror recognises rather than a made-up doubling. The earlier price and
+# the injected charges are MOCK; the new price is the scraped one.
+SPOTIFY_OLD_HUF, SPOTIFY_NEW_HUF = 1790, 2190
 AGE_FROM_GROUP = {"18-24": 21, "25-34": 30, "35-44": 40, "45-54": 50, "55+": 60}
 # Which package in the user's MNB profile the demo bank charges for: the 20th cheapest, the dearest of the
 # top 20 MNB lists. A real package that costs a bit more than most, so a cheaper one is worth showing.
@@ -136,12 +138,12 @@ def build_scenario(c: Container, user_id: str, name: str) -> list[Transaction]:
             for d in (60, 30, 0)
         ]
     if name == "spotify_rise":
-        plan = [(90, SPOTIFY_OLD_EUR), (60, SPOTIFY_OLD_EUR), (30, SPOTIFY_OLD_EUR), (0, SPOTIFY_NEW_EUR)]
+        old, new = spotify_prices(c)
+        plan = [(90, old), (60, old), (30, old), (0, new)]
+        what = "Spotify Premium"
         return [
-            _txn(
-                account, cur, today - timedelta(days=d), -money(eur, cur), "Spotify", "Spotify Premium", "subscription"
-            )
-            for d, eur in plan
+            _txn(account, cur, today - timedelta(days=d), -_from_huf(huf, cur), "Spotify", what, "subscription")
+            for d, huf in plan
         ]
     if name == "bank_fees":
         pkg = bank_package(c, user_id)
@@ -167,6 +169,19 @@ def adobe_hungary_huf(c: Container) -> float:
         return market_data._parse_huf_local(hu.get("local_price")) or ADOBE_FALLBACK_HUF
     except (FileNotFoundError, KeyError, StopIteration):
         return ADOBE_FALLBACK_HUF
+
+
+def spotify_prices(c: Container) -> tuple[int, int]:
+    """(before, now) for the Spotify scene in HUF: now is Spotify Premium's Hungarian price in the GeoPriced
+    snapshot, before is the same minus the gap between SPOTIFY_OLD_HUF and SPOTIFY_NEW_HUF."""
+    try:
+        items = market_data.store_for(c.settings).subscriptions()["items"]
+        spotify = next(i for i in items if i["slug"] == "spotify")
+        hu = next(r for r in spotify["prices"] if r.get("country_code") == "HU")
+        new = market_data._parse_huf_local(hu.get("local_price")) or SPOTIFY_NEW_HUF
+    except (FileNotFoundError, KeyError, StopIteration):
+        new = SPOTIFY_NEW_HUF
+    return round(new) - (SPOTIFY_NEW_HUF - SPOTIFY_OLD_HUF), round(new)
 
 
 def _bank_short_name(name: str) -> str:

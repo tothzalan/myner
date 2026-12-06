@@ -102,6 +102,20 @@ struct Proposal: Codable, Hashable, Sendable, Identifiable {
     var currency: String? = nil
     /// A new automation's first result, e.g. "Safe to spend: 412,000 HUF until 10 Dec".
     var preview: String? = nil
+    /// A change Otis found: the charge before and after, per `period` ("month", "year", "once").
+    var was: Double? = nil
+    var now: Double? = nil
+    var period: String? = nil
+    /// What it means over a year, signed: +6,000 means it costs that much more a year.
+    var yearlyImpact: Double? = nil
+    /// "Charged yesterday": why this card is here today.
+    var whyNow: String? = nil
+    /// The last few charges, oldest first, for the card's mini chart.
+    var history: [Double]? = nil
+    /// What the same costs elsewhere per period (the cheapest bank package, say).
+    var alternative: Double? = nil
+    /// Who charged it, from the payments behind the card.
+    var payee: String? = nil
     let createdAt: String
     let expiresAt: String?
     var decidedAt: String?
@@ -170,6 +184,40 @@ struct Story: Codable, Hashable, Sendable, Identifiable {
     /// First look only: facts Otis will build on, shown so the user can correct one.
     var noticed: [StoryLine]? = nil
     var seen: Bool
+    /// The fallback first look, counted without Otis (his run hit a limit or the model was down).
+    var plain: Bool? = nil
+}
+
+/// `GET /users/{id}/watching/summary` (newer servers): what Otis keeps an eye on and what he has found,
+/// for the Automations header. Every field is optional; older servers 404 and the app counts locally.
+struct WatchingSummary: Decodable, Equatable, Sendable {
+    var payees: Int? = nil
+    var accounts: Int? = nil
+    var foundYearly: Double? = nil
+    var currency: String? = nil
+}
+
+/// What the platform has counted from the bank data so far, shown on the Connected screen while Otis
+/// works. Plain counting; which payments are subscriptions is Otis's call and comes with his story.
+struct FirstLookFacts: Decodable, Equatable, Sendable {
+    struct Payday: Decodable, Equatable, Sendable {
+        let day: Int
+        let next: String
+    }
+
+    struct Recurring: Decodable, Equatable, Sendable {
+        let counterparty: String
+        let amount: Double
+        var previous: Double? = nil
+    }
+
+    let ready: Bool
+    let transactions: Int
+    let accounts: Int
+    var currency: String? = nil
+    var payday: Payday? = nil
+    var recurring: [Recurring]? = nil
+    var recurringTotal: Double? = nil
 }
 
 // MARK: Sources and banks
@@ -260,9 +308,10 @@ struct Source: Codable, Hashable, Sendable, Identifiable {
 
 struct OnboardingProfile: Decodable, Equatable, Sendable {
     let name: String?
-    let ageGroup: String
-    let currentSituation: String
-    let spendingHabits: String
+    /// Older profiles have these; onboarding now asks only name, goals and what matters.
+    var ageGroup: String? = nil
+    var currentSituation: String? = nil
+    var spendingHabits: String? = nil
     let financialGoals: [String]
     let appValues: [String]
     var completedAt: String? = nil
@@ -270,9 +319,10 @@ struct OnboardingProfile: Decodable, Equatable, Sendable {
 
 struct OnboardingProfileRequest: Encodable, Equatable, Sendable {
     let name: String
-    let ageGroup: String
-    let currentSituation: String
-    let spendingHabits: String
+    /// Not asked any more (nil is left out of the JSON); the bank data says how someone spends.
+    var ageGroup: String? = nil
+    var currentSituation: String? = nil
+    var spendingHabits: String? = nil
     let financialGoals: [String]
     let appValues: [String]
 
@@ -381,7 +431,7 @@ enum InsightPeriod: String, Codable, CaseIterable, Sendable, Identifiable {
 
     var label: String {
         switch self {
-        case .cycle: "This cycle"
+        case .cycle: "Since payday"
         case .thirtyDays: "30 days"
         case .ninetyDays: "3 months"
         }

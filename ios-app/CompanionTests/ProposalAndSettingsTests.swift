@@ -13,7 +13,7 @@ import Testing
         ]
         let visible = ProposalList.visible(list)
         #expect(visible.map(\.id) == ["now", "new-soon", "old-soon"])
-        #expect(ProposalList.header(count: visible.count) == "Your call")
+        #expect(ProposalList.header == "Needs you")
     }
 
     @Test func hiddenOnesMakeRoomButNeverQueuedOnes() {
@@ -32,7 +32,7 @@ import Testing
         #expect(book.hidden == ["p1"] && book.isSending("p1"))
         book.send(.succeeded(p, .approve))
         #expect(!book.isSending("p1") && book.hidden == ["p1"])
-        #expect(book.toast?.text == "Done. I'll take it from here." && book.toast?.failed == false)
+        #expect(book.toast?.text == "On it. I'll show you what I find." && book.toast?.failed == false)
     }
 
     @Test func doubleTapIsIgnored() {
@@ -215,6 +215,7 @@ import Testing
         #expect("I found four subscriptions".lowercasedFirst == "I found four subscriptions")
         #expect("ING charged a fee".lowercasedFirst == "ING charged a fee")
         #expect("Netflix went up".lowercasedFirst == "Netflix went up")
+        #expect("A few charges".lowercasedFirst == "a few charges")
         #expect("".lowercasedFirst == "")
     }
 }
@@ -228,7 +229,7 @@ import Testing
 
     @Test func theMoneyLineUsesTheCardsOwnCurrency() {
         let huf = Fixtures.proposal("a", extra: #""amount": 6900, "currency": "HUF", "#)
-        #expect(CardCopy.moneyLine(huf, fallbackCurrency: "EUR") == "6,900 HUF")
+        #expect(CardCopy.moneyLine(huf, fallbackCurrency: "EUR") == "6\u{00A0}900\u{00A0}Ft")
         // Older cards without a currency take the user's main one; with neither, no line rather than a guess.
         let old = Fixtures.proposal("b", extra: #""amount": 12.5, "#)
         #expect(CardCopy.moneyLine(old, fallbackCurrency: "EUR") == "€13")
@@ -251,5 +252,71 @@ import Testing
         #expect(!ProposalList.showsCalmCard(headline: " All calm. Nothing needs you. "))
         #expect(ProposalList.showsCalmCard(headline: "Payday in 5 days"))
         #expect(ProposalList.showsCalmCard(headline: nil))
+    }
+}
+
+private func card(_ title: String, _ fields: String) -> Proposal {
+    try! Fixtures.decode(Proposal.self, """
+    {"id": "c", "kind": "action", "title": "\(title)", "because": "it changed", "action": "See cheaper plans",
+     "effect": "I'll compare.", "confidence": "high", "urgency": "soon", "status": "open",
+     "created_at": "2026-12-05T09:00:00+00:00", \(fields)}
+    """)
+}
+
+private func priceRise(title: String = "Spotify went up") -> Proposal {
+    card(title, """
+    "currency": "HUF", "was": 1990, "now": 2490, "period": "month", "yearly_impact": 6000,
+    "why_now": "Charged yesterday", "history": [1990, 1990, 1990, 2490]
+    """)
+}
+
+@Suite struct HeroCardCopyTests {
+    @Test func aPriceChangeReadsAsWasNowAndAYear() {
+        let p = priceRise()
+        #expect(p.whyNow == "Charged yesterday" && p.history == [1990, 1990, 1990, 2490])
+        #expect(CardCopy.change(p, fallbackCurrency: nil) == "1\u{00A0}990\u{00A0}Ft → 2\u{00A0}490\u{00A0}Ft a month")
+        #expect(CardCopy.yearly(p, fallbackCurrency: nil) == "+6\u{00A0}000\u{00A0}Ft a year if nothing changes")
+        #expect(CardCopy.promise(p) == "Nothing changes until you say so.")
+        #expect(CardCopy.question(p) == "Can I pay less for Spotify?")
+        // A plain card keeps its old shape.
+        let plain = Fixtures.proposal("x")
+        #expect(CardCopy.change(plain, fallbackCurrency: "EUR") == nil && CardCopy.yearly(plain, fallbackCurrency: "EUR") == nil)
+        #expect(CardCopy.question(plain) == "Tell me more about this: Storytel renews Friday")
+    }
+
+    @Test func aSavingOnOfferIsNotAWarning() {
+        let fee = card("You pay more in bank fees than you need to", """
+        "currency": "HUF", "now": 2900, "alternative": 0, "period": "month", "yearly_impact": 34800
+        """)
+        #expect(CardCopy.yearly(fee, fallbackCurrency: nil) == "About 34\u{00A0}800\u{00A0}Ft a year")
+        #expect(CardCopy.change(fee, fallbackCurrency: nil) == "2\u{00A0}900\u{00A0}Ft a month · from 0\u{00A0}Ft elsewhere")
+        #expect(CardCopy.payee(fee) == nil)
+    }
+}
+
+@Suite struct HomeCopyTests {
+    @Test func otisFaceIsTheStatusLight() {
+        #expect(HomeCopy.mood(glance: .sleeping, busy: true, waiting: 2, paused: false) == .thinking)
+        #expect(HomeCopy.mood(glance: .sleeping, busy: false, waiting: 2, paused: false) == .glad)
+        #expect(HomeCopy.mood(glance: .sleeping, busy: false, waiting: 0, paused: false) == .calm)
+        #expect(HomeCopy.mood(glance: .calm, busy: false, waiting: 0, paused: true) == .sleeping)
+    }
+
+    @Test func theBubbleStatesTheFindingNotACount() {
+        let g = HomeCopy.greeting(hour: 9, name: "Dani")
+        #expect(g == "Morning, Dani.")
+        #expect(HomeCopy.bubble(greeting: g, working: nil, top: priceRise(), paused: false, headline: "2 things need you")
+            == "Morning, Dani. Spotify went up.")
+        #expect(HomeCopy.bubble(greeting: g, working: "Checking your subscriptions…", top: priceRise(), paused: false, headline: nil)
+            == "Checking your subscriptions…")
+        #expect(HomeCopy.bubble(greeting: g, working: nil, top: nil, paused: false, headline: "Payday in 5 days")
+            == "Morning, Dani. Payday in 5 days.")
+    }
+
+    @Test func suggestionsComeFromTheUsersOwnCards() {
+        let s = HomeCopy.suggestions(cards: [priceRise()], glance: nil)
+        #expect(s.first == "Can I pay less for Spotify?" && s.count == 3)
+        #expect(HomeCopy.guardrail(queued: 0) == "I interrupt you at most once a day.")
+        #expect(HomeCopy.guardrail(queued: 3).hasSuffix("3 more are waiting for your weekly recap."))
     }
 }

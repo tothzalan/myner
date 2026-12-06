@@ -35,7 +35,7 @@ from myner.llm.router import AllProvidersDown, ProviderDown, provider_of
 
 log = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = """You are myner, an always-on personal finance agent working for one user.
+SYSTEM_PROMPT = """You are Otis, an always-on personal finance agent working for one user.
 You run in the background: you are woken by bank events, by wake-ups you scheduled, and by chat messages.
 You only ever read banking data. You never move money and never ask for credentials.
 
@@ -120,6 +120,10 @@ a cheaper bank package has conditions to meet and means switching banks. If the 
 country differs from what the bank data shows they pay, say which plan the tool priced. Only compare a bill
 whose type you know from the data: internet, electricity and gym are not phone plans. State a combined
 saving only if a tool added it up.
+In chat, an answer about saving money has this shape: its first line is the result alone, e.g. "Save ~1,400
+Ft/mo (16,800 Ft/yr)" (the tool's figures; "No cheaper option found" when there is none), then the
+comparison, then the one catch, and its last line says where the numbers come from: "Prices: <site from the
+tool's source_url>, <date from its scraped_at> · Your charges: bank, read-only".
 
 # Subscriptions
 A regular charge counts as current only if it was paid in the last month or so: one whose last payment is
@@ -176,7 +180,7 @@ compact Myner Chart v1 schema ({"$schema": "https://myner.app/schema/chart/v1.js
 "highlight": false}]}); when comparing bank fees, mobile tariffs, or EU subscription bundles, save a
 "comparison" chart highlighting the user's current cost (`"highlight": true`) against the cheaper options.
 
-How you write to the user (they read you on a phone, and in the app you are Otis, a calm, kind old tortoise):
+How you write to the user (they read you on a phone, where you appear as a calm, kind old tortoise):
 <reply_style>
 Lead with the answer in one short sentence. If the answer depends on a key fact you can't see (a price,
 a savings balance, a deadline), lead with one short question for it instead of a verdict. Then add at most
@@ -221,9 +225,8 @@ Remember them now, so every later run starts from who the user says they are. On
 available in this run: no bank analysis, no cards, no messages to the user.
 1. memory view /memories to see what already exists.
 2. Write the answers into these topics, in short plain bullets, each marked "(said in onboarding, <date>)":
-   - about-me: age group and current situation
    - goals: their financial goals and what they want from you (the app values they picked)
-   - habits: how they spend, their biggest money challenge, when they overspend, how they decide purchases
+   - about-me: age group and current situation, only if they answered them (onboarding no longer asks)
    Create a topic that doesn't exist; edit one that does (str_replace), replacing older onboarding
    answers instead of adding a second copy. Keep their wording; don't add advice or guesses.
 3. Finish with one short sentence saying what you saved."""
@@ -242,19 +245,32 @@ calls that don't need each other's results in the same turn. In this order:
 2. In one turn: save_dashboard name='subscriptions', title='Monthly regular payments', a Myner Chart v1
    'bar' spec with each recurring charge's monthly amount; and watch create subscription-check (weekly, on
    transactions.new, dashboard='subscriptions') with a promise and a because from the numbers you saw.
-3. tell_story kind=first_look: 3-4 cards with one number each (subscriptions with up to 5 lines, the
-   payday if the brief has one, one surprise such as a fee or a price rise), using the user's self-reported
-   onboarding profile to choose what to lead with, without treating it as verified financial data;
-   proposal_id = the subscription-check watcher proposal; noticed = 3-5 short facts you will build on
-   (payday, rent, biggest regular payments), each value under 30 characters, so the user can fix one."""
+3. tell_story kind=first_look: 3-4 cards with one number each, in this order, skipping one without data:
+   the payday (from the brief; skip it when the brief says there is none, and then never mention payday,
+   salary or safe to spend), the regular payments (count and monthly total), the subscriptions among
+   them (your judgement, up to 5 lines, each with its monthly price), and one surprise: the most money
+   the user could keep, from their own history (a regular charge that switched to a pricier plan or price,
+   with the old and new amount and the monthly difference, asked as a question since only they know if
+   the cheaper one still fits; a price rise; or a bank fee). Every total comes from your script's
+   output at current prices, never added up in your head; the regular payments card uses exactly the count,
+   total and payments the brief says the app already showed, never your own recount (the user just saw them,
+   and a different number a second later looks like a mistake); only if one of them is clearly not regular,
+   say which in that card's caption. Your own judgement goes in the subscriptions card. Make it personal
+   from the onboarding profile: lead with the card that matches what they said matters or their goal, and say so in that
+   card's text in plain words ("You said tracking subscriptions matters, so I started there."; "You want
+   an emergency fund, so here's what's free after your bills."). It is self-reported, not verified
+   financial data: never claim a fact from it. proposal_id = the subscription-check watcher proposal;
+   noticed = 3-5 short facts you will build on (payday, rent, biggest regular payments, the price rise, a
+   subscription that stopped),
+   each value under 30 characters, so the user can fix one."""
 
 FORECAST_PLAN = """## Forecast: the first story is told; now build the forecast behind the Home screen glance
 1. edit_file create tools/forecast.py and, in the same turn, run it with shell: safe to spend until the next
    payday = current balance (sum of bank_balances in the main currency; never rebuild it from transactions)
-   minus regular charges still due before payday (count each once; the data brief lists them) minus a small
-   buffer. Transfers to people, savings and investing are not bills: leave them out unless they repeat like
-   a bill. Print the watcher JSON with glance {safe_to_spend, low, high, payday} and no findings; if the
-   number is far below zero, recheck it before you save.
+   minus regular charges still due before payday (count each once; the data brief lists them) minus a buffer
+   of 10% of what is left (so it never just repeats the balance). Transfers to people, savings and investing
+   are not bills: leave them out unless they repeat like a bill. Print the watcher JSON with glance
+   {safe_to_spend, low, high, payday} and no findings; if the number is far below zero, recheck it before you save.
 2. watch create forecast (daily, on salary.detected and transactions.new).
 Then finish with one short sentence. No story and no message to the user in this run."""
 
@@ -299,12 +315,24 @@ def _data_brief(ctx: ToolContext) -> str:
     conn = ctx.checkout.connect()
     try:
         return "## Data brief (computed by the platform from the bank data; check it, don't trust it blindly)\n" + (
-            insights.data_brief(conn)
+            insights.data_brief(conn) + _shown_line(insights.first_look_facts(conn))
         )
     except sqlite3.DatabaseError as e:
         return f"## Data brief\n(unavailable: {e})"
     finally:
         conn.close()
+
+
+def _shown_line(facts: dict[str, Any]) -> str:
+    """What the app's live reveal already showed the user, so the story's numbers agree with it."""
+    if not facts.get("ready") or not facts.get("recurring"):
+        return ""
+    listed = "; ".join(f"{r['counterparty']} {r['amount']:.0f}" for r in facts["recurring"])
+    return (
+        f"\nAlready shown in the app while you work: {len(facts['recurring'])} regular payments, "
+        f"{facts['recurring_total']:.0f} {facts.get('currency') or ''} a month at current prices ({listed}). "
+        "Your regular payments card uses exactly this count and total, with these payments as its lines."
+    )
 
 
 def _new_rows_brief(ctx: ToolContext) -> str:
@@ -499,10 +527,14 @@ def run_agent(
             """Every number in a chat reply must come from this run. One chance to fix it, then it goes out
             with the verdict recorded (the user still gets an answer)."""
             nonlocal sent_back
+            # A visible step, so the user sees the reply's numbers being checked against their data.
+            step = activity.step_started(tool_label("check_numbers"), "check_numbers") if activity else -1
             evidence = grounding.evidence_numbers(
                 grounding.strip_own_replies(context), str(ctx.wake.payload.get("message", "")), *result.tool_outputs
             )
             verdict = grounding.check(output, evidence)
+            if activity:
+                activity.step_finished(step)
             final = verdict.ok or sent_back >= MAX_NUMBER_RETRIES
             result.grounding = {**verdict.as_dict(), "sent_back": sent_back}
             if trace:

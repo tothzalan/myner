@@ -9,7 +9,8 @@
 
 A scenario passes a trial when every required check passes; it passes the run (pass^k) only if it passes
 every trial. Results go to evals/results/<time>-<tag>/: report.json (everything, traces included, to debug
-a failure) and summary.md. The data is the synthetic eval user, so results are safe to keep and share.
+a failure) and summary.md. The data is the synthetic eval user or the anonymised demo account, so results are
+safe to keep and share.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from typing import Any
 
 from evals import graders
 from evals.scenarios import BY_NAME, SCENARIOS, Scenario
-from evals.world import new_world, run_trial, settings
+from evals.world import new_world, run_first_look, run_trial, settings
 
 CARD_FIELDS = ("title", "because", "action", "effect", "amount", "evidence")
 RESULTS = Path(__file__).resolve().parent / "results"
@@ -36,9 +37,13 @@ RESULTS = Path(__file__).resolve().parent / "results"
 
 def trial(s: Scenario, i: int, overrides: dict[str, str], models: Any = None) -> dict[str, Any]:
     t0 = time.monotonic()
-    c = new_world(models, overrides)
-    o = run_trial(c, s.use_case, s.trigger, s.message)
-    checks = graders.grade(c, o, s.use_case)
+    if s.trigger == "first_look":
+        c, o = run_first_look(models, overrides)
+        checks = graders.grade_first_look(o)
+    else:
+        c = new_world(models, overrides)
+        o = run_trial(c, s.use_case, s.trigger, s.message)
+        checks = graders.grade(c, o, s.use_case)
     usage: Counter[str] = Counter()
     for t in o.traces:
         for k, v in ((t.get("result") or {}).get("usage") or {}).items():

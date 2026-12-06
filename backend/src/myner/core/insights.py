@@ -139,7 +139,9 @@ STOPPED_AFTER_DAYS = 45  # a monthly charge not seen for this long has stopped (
 
 
 class _RecurringRule:
-    __slots__ = ("counterparty", "usual_day", "amount", "last_date", "months", "extras")
+    __slots__ = (
+        "counterparty", "usual_day", "amount", "last_date", "months", "extras", "previous", "earlier", "earlier_until"
+    )
 
     def __init__(
         self,
@@ -149,6 +151,7 @@ class _RecurringRule:
         last_date: date,
         months: int = 0,
         extras: list[_TxnRow] | None = None,
+        previous: float | None = None,
     ) -> None:
         self.counterparty = counterparty
         self.usual_day = usual_day
@@ -156,6 +159,9 @@ class _RecurringRule:
         self.last_date = last_date
         self.months = months
         self.extras = extras or []  # other charges from the same payee in a month that already had the usual one
+        self.previous = previous  # the usual charge before the latest one, when the price changed
+        self.earlier: float | None = None  # an older steady amount, when the price stepped earlier in the window
+        self.earlier_until: date | None = None
 
     def stopped(self, today: date) -> bool:
         return (today - self.last_date).days > STOPPED_AFTER_DAYS
@@ -308,8 +314,11 @@ def _detect_recurring_outflows(txns: list[_TxnRow]) -> list[_RecurringRule]:
             by_month[(t.booking_date.year, t.booking_date.month)].append(t)
         if len(by_month) < 2:
             continue
-        # Monthly-ish: roughly one charge per month, not 3x/week grocery shops.
-        if len(items) > len(by_month) * 1.4 and items[-1].category not in FIXED_CATEGORIES:
+        # Monthly-ish: roughly one charge per month, not 3x/week grocery shops. Small extras to the same payee
+        # (a few hundred next to a monthly rent) don't make it a shop: count the charges of the usual size.
+        middle = statistics.median(abs(i.amount) for i in items)
+        sizable = [t for t in items if abs(t.amount) >= 0.5 * middle]
+        if len(sizable) > len(by_month) * 1.4 and items[-1].category not in FIXED_CATEGORIES:
             continue
         singles = [abs(m[0].amount) for m in by_month.values() if len(m) == 1]
         typical = statistics.median(singles or [abs(t.amount) for t in items])
@@ -323,15 +332,27 @@ def _detect_recurring_outflows(txns: list[_TxnRow]) -> list[_RecurringRule]:
         avg_mag = sum(mags) / len(mags)
         spread = max(mags) - min(mags)
         is_fixed_cat = any(t.category in FIXED_CATEGORIES for t in items)
-        if not is_fixed_cat and spread > max(5.0, avg_mag * 0.2) and len(set(mags[:-1])) > 1:
-            continue  # amounts all over the place (a steady price that changed once still counts)
+        if not is_fixed_cat:
+            # Without a bill or subscription category, it takes three months to call it regular: two different
+            # amounts from a shop or a friend are a coincidence, not a price change.
+            if len(mags) < 3:
+                continue
+            steady = spread <= max(5.0, avg_mag * 0.2)
+            changed_once = len(set(mags[:-1])) == 1  # a steady price that changed once
+            steady_now = max(mags[-3:]) - min(mags[-3:]) <= max(5.0, mags[-1] * 0.02)  # e.g. a switch to a new plan
+            if not (steady or changed_once or steady_now):
+                continue  # amounts all over the place
         days = sorted(t.booking_date.day for t in usual)
         usual_day = days[len(days) // 2]
-        rules.append(
-            _RecurringRule(payee, usual_day, mags[-1], usual[-1].booking_date, len(by_month), sorted(
-                extras, key=lambda t: t.booking_date
-            ))
-        )
+        changed = len(mags) >= 2 and abs(mags[-1] - mags[-2]) > 0.005
+        rule = _RecurringRule(payee, usual_day, mags[-1], usual[-1].booking_date, len(by_month), sorted(
+            extras, key=lambda t: t.booking_date
+        ), mags[-2] if changed else None)
+        # The amount before the current one, if it differed by more than 20% (a switch of plan, not a rounding).
+        older = [t for t in usual if abs(abs(t.amount) - mags[-1]) > mags[-1] * 0.2]
+        if older and not changed:
+            rule.earlier, rule.earlier_until = abs(older[-1].amount), older[-1].booking_date
+        rules.append(rule)
     return sorted(rules, key=lambda r: -r.amount)
 
 
@@ -746,6 +767,8 @@ def data_brief(conn: sqlite3.Connection, today: date | None = None) -> str:
         )
         for r in recurring:
             line = f"- {r.counterparty}: {r.amount:.2f}, day {r.usual_day}, {r.last_date}, {r.months} months"
+            if r.earlier is not None:
+                line += f"; was {r.earlier:.2f} until {r.earlier_until} (a different price or plan before)"
             if r.extras:
                 extra = ", ".join(f"{abs(t.amount):.2f} on {t.booking_date}" for t in r.extras[-3:])
                 line += f"; plus separate one-off charge(s): {extra} (not a price change)"
@@ -760,22 +783,18 @@ def data_brief(conn: sqlite3.Connection, today: date | None = None) -> str:
             + "."
         )
 
-    inflows: dict[str, list[_TxnRow]] = defaultdict(list)
-    for t in main:
-        if t.amount > 0:
-            inflows[t.counterparty].append(t)
-    regular = []
-    for who, items in inflows.items():
-        months = {(t.booking_date.year, t.booking_date.month) for t in items}
-        if len(months) >= 2:
-            days = sorted(t.booking_date.day for t in items)
-            regular.append((statistics.median(abs(t.amount) for t in items), who, days[len(days) // 2], len(months)))
-    regular.sort(reverse=True)
+    regular = _regular_inflows(main)
     if regular:
         lines.append("Regular inflows (counterparty: typical amount, usual day, months seen):")
         lines += [f"- {who}: {amt:.2f}, day {day}, {n} months" for amt, who, day, n in regular[:3]]
         amt, who, day, _ = regular[0]
         lines.append(f"Likely payday: day {day} ({who}); next {_next_on_day(today, day).isoformat()}.")
+    elif any(t.amount > 0 and t.category in MOVE_CATEGORIES for t in main):
+        lines.append(
+            "Likely payday: none. Money arrives here only as top-ups or moves from the user's own accounts (and "
+            "small transfers from people), so this is not where their salary lands: don't name a payday, a salary "
+            "or a safe-to-spend amount."
+        )
     else:
         lines.append("Likely payday: no regular monthly inflow found.")
 
@@ -784,6 +803,75 @@ def data_brief(conn: sqlite3.Connection, today: date | None = None) -> str:
     spent = -sum(t.amount for t in out)
     lines.append(f"Money out in the last 30 days (not counting moves between own pots): {spent:.2f} {currency}.")
     return "\n".join(lines)
+
+
+def first_look_facts(conn: sqlite3.Connection, today: date | None = None) -> dict[str, Any]:
+    """What the platform can count from the bank data the moment it lands, for the Connected screen to
+    show while Otis works: how much was read, the likely payday and the regular payments. Plain counting,
+    the same heuristics as data_brief; what is a subscription is left to Otis."""
+    today = today or date.today()
+    n_accounts = conn.execute("SELECT count(*) FROM bank_accounts").fetchone()[0]
+    rows = conn.execute(
+        "SELECT booking_date, amount, currency, counterparty, category FROM bank_transactions "
+        "ORDER BY booking_date ASC, id ASC"
+    ).fetchall()
+    txns: list[_TxnRow] = []
+    counts: dict[str, int] = defaultdict(int)
+    for r in rows:
+        try:
+            d = date.fromisoformat(str(r[0])[:10])
+        except ValueError:
+            continue
+        cur = str(r[2] or "EUR").upper()
+        counts[cur] += 1
+        txns.append(_TxnRow(d, float(r[1]), cur, str(r[3] or "Payment").strip() or "Payment", str(r[4] or "").lower()))
+    if not txns:
+        return {"ready": False, "transactions": 0, "accounts": int(n_accounts)}
+    currency = max(counts, key=lambda k: counts[k])
+    main = [t for t in txns if t.currency == currency]
+    found = [r for r in _detect_recurring_outflows(main) if not _is_move(r.counterparty, main)]
+    recurring = [r for r in found if not r.stopped(today)][:8]  # a story card holds 8 lines
+
+    payday: dict[str, Any] | None = None
+    if regular := _regular_inflows(main):
+        typical, who, day, _ = regular[0]
+        payday = {"day": day, "next": _next_on_day(today, day).isoformat(), "from": who, "amount": round(typical, 2)}
+
+    return {
+        "ready": True,
+        "currency": currency,
+        "transactions": len(txns),
+        "accounts": int(n_accounts),
+        "since": txns[0].booking_date.isoformat(),
+        "payday": payday,
+        "recurring": [
+            {"counterparty": r.counterparty, "amount": round(r.amount, 2), "day": r.usual_day,
+             "previous": round(r.previous, 2) if r.previous is not None else None}
+            for r in recurring
+        ],
+        "recurring_total": round(sum(r.amount for r in recurring), 2),
+    }
+
+
+def _regular_inflows(main: list[_TxnRow]) -> list[tuple[float, str, int, int]]:
+    """Inflows that could be pay, biggest first: (typical amount, counterparty, usual day, months seen). Top-ups
+    and moves between the user's own pots are not pay, and neither is a payee whose money is small next to what
+    goes out (friends paying back a share)."""
+    out_moves = [t for t in main if t.amount < 0 and t.category not in MOVE_CATEGORIES]
+    months_seen = {(t.booking_date.year, t.booking_date.month) for t in main} or {(0, 0)}
+    monthly_out = -sum(t.amount for t in out_moves) / len(months_seen)
+    inflows: dict[str, list[_TxnRow]] = defaultdict(list)
+    for t in main:
+        if t.amount > 0 and t.category not in MOVE_CATEGORIES:
+            inflows[t.counterparty].append(t)
+    regular = []
+    for who, items in inflows.items():
+        months = {(t.booking_date.year, t.booking_date.month) for t in items}
+        typical = statistics.median(abs(t.amount) for t in items)
+        if len(months) >= 2 and typical >= 0.25 * monthly_out:
+            days = sorted(t.booking_date.day for t in items)
+            regular.append((typical, who, days[len(days) // 2], len(months)))
+    return sorted(regular, reverse=True)
 
 
 def _is_move(counterparty: str, txns: list[_TxnRow]) -> bool:

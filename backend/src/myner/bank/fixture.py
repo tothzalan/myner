@@ -88,7 +88,11 @@ class FixtureBank:
             while d <= self.today:
                 day = min(r["day"], calendar.monthrange(d.year, d.month)[1])
                 when = d.replace(day=day)
-                if start <= when <= self.today and ((d.year * 12 + d.month) % months == 0):
+                # Optional window in months before this one, so a price change is two entries:
+                # the old price until 1 month ago, the new one since this month (0).
+                ago = (self.today.year * 12 + self.today.month) - (d.year * 12 + d.month)
+                in_window = r.get("until_months_ago", 0) <= ago <= r.get("since_months_ago", 10**6)
+                if start <= when <= self.today and in_window and ((d.year * 12 + d.month) % months == 0):
                     out.append(
                         Transaction(
                             id=_txn_id(user_id, when, r["counterparty"], r["amount"]),
@@ -123,4 +127,21 @@ class FixtureBank:
                         )
                     )
                 day += timedelta(days=1)
+
+        # An exact list (the anonymised demo account): each row `days_ago` before today, so it never goes stale.
+        for i, t in enumerate(spec.get("transactions", [])):
+            when = self.today - timedelta(days=t["days_ago"])
+            account = t.get("account", default_account)
+            out.append(
+                Transaction(
+                    id=_txn_id(user_id, when, t["counterparty"], t["amount"], i),
+                    account_id=account,
+                    booking_date=when,
+                    amount=t["amount"],
+                    currency=currency.get(account, "EUR"),
+                    counterparty=t["counterparty"],
+                    description=t.get("description", ""),
+                    category=t.get("category"),
+                )
+            )
         return out

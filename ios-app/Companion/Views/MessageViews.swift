@@ -18,22 +18,97 @@ struct OtisTurn<Content: View>: View {
     }
 }
 
-/// One answer from Otis: the toned-down markdown, with what he did folded above it.
+/// One answer from Otis: what he did folded above it, a result block when the answer opens with one,
+/// the toned-down markdown, a source footer, and (for an answer about a subscription) follow-up chips
+/// that ask Otis to set up a reminder or a price watch.
 struct OtisMessage: View {
     let text: String
     var trace: WakeActivity?
+    /// The subscription this answer is about, for the follow-up chips.
+    var subject: String?
+    /// Sends a chat message; nil leaves out the chips and the chart's "Keep this updated".
+    var onAsk: ((String) -> Void)?
+
+    @State private var requested: [String] = []
+    @State private var showingAutomations = false
 
     var body: some View {
+        let parts = AnswerParts.split(text)
         OtisTurn {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 8) {
                 if let trace { WorkedRow(run: trace) }
-                MessageBody(text: text)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Otis: \(MessageFormat.plain(text))")
+                if let result = parts.result {
+                    Text(MessageFormat.inline(result))
+                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .foregroundStyle(Theme.primary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: Theme.Radius.inner, style: .continuous).fill(Theme.primary.opacity(0.1)))
+                        .accessibilityLabel("Result: \(result)")
+                }
+                if !parts.body.isEmpty {
+                    MessageBody(text: parts.body, onAsk: onAsk)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Otis: \(MessageFormat.plain(parts.body))")
+                }
+                if let source = parts.source {
+                    Label(source, systemImage: "checkmark.seal")
+                        .font(.caption)
+                        .foregroundStyle(Theme.mute)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let subject, let onAsk {
+                    followUps(subject, onAsk)
+                }
             }
         }
         .contextMenu {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = MessageFormat.plain(text) }
+        }
+        .sheet(isPresented: $showingAutomations) { WatchingView() }
+    }
+
+    @ViewBuilder private func followUps(_ name: String, _ ask: @escaping (String) -> Void) -> some View {
+        let chips = [
+            ("Remind me before it renews", "bell", ChatCopy.remindPrompt(name)),
+            ("Watch this price", "eye", ChatCopy.watchPrompt(name)),
+        ].filter { !requested.contains($0.0) }
+        if !chips.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(chips, id: \.0) { chip in
+                        Button {
+                            requested.append(chip.0)
+                            ask(chip.2)
+                        } label: {
+                            Label(chip.0, systemImage: chip.1)
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(Capsule().fill(Theme.card))
+                                .overlay(Capsule().strokeBorder(Theme.primary.opacity(0.3)))
+                        }
+                        .foregroundStyle(Theme.primary)
+                        .accessibilityHint("Asks Otis to set this up for \(name)")
+                    }
+                }
+            }
+        }
+        if !requested.isEmpty {
+            Button {
+                showingAutomations = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.positive)
+                    Text("Asked Otis to set this up").foregroundStyle(Theme.ink)
+                    Text("· View").foregroundStyle(Theme.primary).fontWeight(.semibold)
+                }
+                .font(.footnote)
+                .frame(minHeight: 32)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens your automations")
         }
     }
 }
@@ -42,6 +117,8 @@ struct OtisMessage: View {
 /// plain code. Body size, generous line spacing, amounts in bold green.
 struct MessageBody: View {
     let text: String
+    /// Sends a chat message (the chart's "Keep this updated"); nil leaves it out.
+    var onAsk: ((String) -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -72,21 +149,53 @@ struct MessageBody: View {
             }
             .background(RoundedRectangle(cornerRadius: 8).fill(Theme.ink.opacity(0.05)))
         case .chart(let name):
-            VStack(alignment: .leading, spacing: 8) {
-                DashboardChart(name: name, compact: true)
+            ChatChart(name: name, onAsk: onAsk)
+        }
+    }
+}
+
+/// A chart Otis drew in chat: the chart, "Open full screen" under its saved title, and "Keep this
+/// updated", which asks Otis to rerun it on a schedule (he sets that up; nothing is promised here).
+private struct ChatChart: View {
+    @Environment(AppStore.self) private var store
+    let name: String
+    var onAsk: ((String) -> Void)?
+    @State private var info: DashboardInfo?
+    @State private var asked = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            DashboardChart(name: name, compact: true)
+            if let caption = info?.caption, !caption.isEmpty {
+                Text(caption).font(.caption).foregroundStyle(Theme.mute)
+            }
+            HStack(spacing: 14) {
                 NavigationLink {
-                    DashboardView(name: name, title: "Chart")
+                    DashboardView(name: name, title: info?.title)
                 } label: {
                     HStack(spacing: 4) {
                         Text("Open full screen")
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
                     }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.primary)
+                }
+                if let onAsk {
+                    Button {
+                        asked = true
+                        onAsk(ChatCopy.keepUpdatedPrompt(info?.title))
+                    } label: {
+                        Label(asked ? "Asked Otis to keep it updated" : "Keep this updated",
+                              systemImage: asked ? "checkmark.circle.fill" : "arrow.triangle.2.circlepath")
+                    }
+                    .disabled(asked)
                 }
             }
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Theme.primary)
+        }
+        .padding(14)
+        .cardBackground(radius: Theme.Radius.inner)
+        .task(id: name) {
+            info = (try? await store.api.dashboards())?.first { $0.name == name }
         }
     }
 }

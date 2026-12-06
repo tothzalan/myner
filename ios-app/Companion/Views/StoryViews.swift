@@ -73,9 +73,17 @@ struct StoryPager: View {
             }
             .accessibilityHidden(true)
             HStack {
-                Text("\(story.title) · \(min(index + 1, pageCount)) of \(pageCount)")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.mute)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(story.title) · \(min(index + 1, pageCount)) of \(pageCount)")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.mute)
+                    // The fallback first look (Otis's run didn't finish): say it is plain counting.
+                    if story.plain == true {
+                        Text("Counted straight from your transactions.")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.mute)
+                    }
+                }
                 Spacer()
                 Button {
                     onClose()
@@ -120,7 +128,7 @@ private struct NoticedPage: View {
                 }
             }
             .padding(.horizontal, 16)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
+            .cardBackground()
         }
     }
 }
@@ -146,7 +154,7 @@ struct StoryCardView: View {
             }
             if let lines = card.lines, !lines.isEmpty {
                 VStack(spacing: 0) {
-                    ForEach(Array(lines.prefix(6).enumerated()), id: \.offset) { i, line in
+                    ForEach(Array(lines.prefix(8).enumerated()), id: \.offset) { i, line in
                         HStack {
                             Text(line.label).foregroundStyle(Theme.ink)
                             Spacer()
@@ -158,7 +166,7 @@ struct StoryCardView: View {
                         if i < min(lines.count, 6) - 1 { Divider().padding(.leading, 14) }
                     }
                 }
-                .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+                .cardBackground(radius: Theme.Radius.inner)
             }
         }
         .accessibilityElement(children: .contain)

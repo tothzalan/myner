@@ -1,6 +1,7 @@
 import Foundation
 
-/// Money as Otis writes it: "€212", "€2,840", "€12.99", "-€4.90". Pure, shared by the app and the widget.
+/// Money as Otis writes it: "€212", "€2,840", "€12.99", "−€4.90", "412 000 Ft". Pure, shared by the app
+/// and the widget. Forints have no minor unit and use space grouping, as Hungarians write them.
 enum Money {
     static func symbol(_ currency: String) -> String? {
         switch currency.uppercased() {
@@ -12,21 +13,26 @@ enum Money {
     }
 
     /// `cents: nil` shows cents only when the amount has them.
+    /// Currencies written without a minor unit.
+    static let wholeOnly: Set<String> = ["HUF", "JPY", "KRW", "ISK"]
+
     static func format(_ amount: Double, currency: String, cents: Bool? = nil) -> String {
-        let showCents = cents ?? (abs(amount).rounded() != abs(amount))
+        let code = currency.uppercased()
+        let showCents = !wholeOnly.contains(code) && (cents ?? (abs(amount).rounded() != abs(amount)))
         let f = NumberFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.numberStyle = .decimal
         f.usesGroupingSeparator = true
-        f.groupingSeparator = ","
+        f.groupingSeparator = code == "HUF" ? "\u{00A0}" : ","
         f.decimalSeparator = "."
         f.minimumFractionDigits = showCents ? 2 : 0
         f.maximumFractionDigits = showCents ? 2 : 0
         f.roundingMode = .halfUp
         let digits = f.string(from: NSNumber(value: abs(amount))) ?? String(abs(amount))
-        let sign = amount < 0 ? "-" : ""
-        if let s = symbol(currency) { return "\(sign)\(s)\(digits)" }
-        return "\(sign)\(digits) \(currency.uppercased())"
+        let sign = amount < 0 && digits.contains(where: { $0 != "0" && $0.isNumber }) ? "\u{2212}" : ""
+        if code == "HUF" { return "\(sign)\(digits)\u{00A0}Ft" }
+        if let s = symbol(code) { return "\(sign)\(s)\(digits)" }
+        return "\(sign)\(digits) \(code)"
     }
 }
 

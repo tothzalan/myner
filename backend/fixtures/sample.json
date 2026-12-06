@@ -1,0 +1,27 @@
+{
+  "user_id": "sample",
+  "display_name": "Sample profile (MOCK)",
+  "seed": 23,
+  "months": 4,
+  "accounts": [
+    {"id": "sample-current", "name": "Current account", "iban": "HU93116000060000000012345676", "currency": "HUF", "opening_balance": 180000.0}
+  ],
+  "recurring": [
+    {"counterparty": "Acme Software Kft", "amount": 680000.0, "day": 10, "category": "salary", "description": "Salary"},
+    {"counterparty": "Kovacs Ingatlan Kft", "amount": -220000.0, "day": 1, "category": "rent", "description": "Rent"},
+    {"counterparty": "MVM Energia", "amount": -14500.0, "day": 12, "category": "utilities", "description": "Electricity"},
+    {"counterparty": "Telekom", "amount": -11990.0, "day": 18, "category": "utilities", "description": "Internet and mobile"},
+    {"counterparty": "Netflix", "amount": -3490.0, "day": 3, "category": "subscription", "description": "Card payment", "until_months_ago": 1},
+    {"counterparty": "Netflix", "amount": -4490.0, "day": 3, "category": "subscription", "description": "Card payment", "since_months_ago": 0},
+    {"counterparty": "HBO Max", "amount": -2990.0, "day": 14, "category": "subscription", "description": "Card payment"},
+    {"counterparty": "Apple iCloud+", "amount": -1290.0, "day": 7, "category": "subscription", "description": "Card payment"},
+    {"counterparty": "AllYouCanMove", "amount": -14900.0, "day": 2, "category": "subscription", "description": "Sport pass"},
+    {"counterparty": "Sample Bank", "amount": -3280.0, "day": 28, "category": "bank_fee", "description": "Account package and card fee"}
+  ],
+  "spending": [
+    {"counterparties": ["Lidl", "Spar", "Tesco", "Aldi"], "amount": [-28000.0, -3500.0], "per_week": 3, "category": "groceries"},
+    {"counterparties": ["Wolt", "Foodora"], "amount": [-9000.0, -2800.0], "per_week": 2, "category": "takeaway"},
+    {"counterparties": ["BKK", "Bolt"], "amount": [-6000.0, -450.0], "per_week": 2, "category": "transport"},
+    {"counterparties": ["eMAG", "Decathlon", "Zara"], "amount": [-45000.0, -4000.0], "per_week": 0.6, "category": "shopping"}
+  ]
+}

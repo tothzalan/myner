@@ -16,6 +16,9 @@ from myner.models import Account, Transaction
 from myner.ports import BankSource, StateStore
 
 SAMPLE_FLAG_SK = "sample-data"  # state item at pk user#{id}: the user asked for sample data
+# The profile a sample user reads (fixtures/sample.json): a Hungarian account shaped so the first look has
+# something clear to find (payday, regular bills, subscriptions, a price rise, a bank fee). MOCK.
+SAMPLE_PROFILE = "sample"
 
 
 def wants_sample(state: StateStore, user_id: str) -> bool:
@@ -43,6 +46,8 @@ class SampleOrRealBank:
         if self._connected(user_id) or not self.wants(user_id):
             return self.real, user_id
         users = self.fixture.users()
+        if SAMPLE_PROFILE in users:
+            return self.fixture, SAMPLE_PROFILE
         return self.fixture, user_id if user_id in users else users[0]  # any user gets a sample profile
 
     def accounts(self, user_id: str) -> list[Account]:
