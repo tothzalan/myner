@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The presenter's hidden tools: nothing on screen opens them. Control-Option-D on a hardware keyboard
-/// (the Mac's keyboard in the Simulator) brings up the panel from any screen, onboarding included.
+/// (the Mac's keyboard in the Simulator), the link otisdemo://tools (`xcrun simctl openurl booted otisdemo://tools`,
+/// which needs no keyboard focus), or a 1.5 s press on Otis on Home bring up the panel from any screen.
 /// They drive the real backend pipeline; the sample bank is the fallback if the live bank connect fails.
 extension View {
     /// `active: false` where a cover is up over this view (the cover's own screen hosts the tools then),
@@ -12,6 +13,9 @@ extension View {
 private struct DemoToolsModifier: ViewModifier {
     @Environment(AppStore.self) private var store
     let active: Bool
+    /// Follows `store.demoPanelOpen` a beat later, so a sheet the screen had open (chat, a card) can close
+    /// first: SwiftUI can't present this one over another.
+    @State private var shown = false
 
     func body(content: Content) -> some View {
         content
@@ -24,9 +28,14 @@ private struct DemoToolsModifier: ViewModifier {
                         .allowsHitTesting(false)
                 }
             }
+            .task(id: active && store.demoPanelOpen) {
+                guard active && store.demoPanelOpen else { shown = false; return }
+                try? await Task.sleep(for: .milliseconds(450))
+                shown = true
+            }
             .sheet(isPresented: Binding(
-                get: { active && store.demoPanelOpen },
-                set: { if !$0 { store.demoPanelOpen = false } }
+                get: { shown },
+                set: { if !$0 { shown = false; store.demoPanelOpen = false } }
             )) {
                 DemoPanel().presentationDetents([.medium, .large])
             }

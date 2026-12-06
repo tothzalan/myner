@@ -54,6 +54,10 @@ struct HomeView: View {
             }
             .task(id: store.lastFinishedRun) { await store.loadRecap() }
             .task(id: store.proposalToOpen) { await openFromNotification() }
+            // The demo tools present from the root, which can't happen over one of Home's own sheets.
+            .onChange(of: store.demoPanelOpen) { _, open in
+                if open { asking = nil; detail = nil; recapOpen = nil }
+            }
             .sheet(item: $detail) { p in
                 ProposalDetailSheet(proposal: p) { prefill in
                     // Let the detail sheet close before the chat opens.
@@ -102,6 +106,8 @@ private struct OtisRow: View {
                 .redacted(reason: loading ? .placeholder : [])
                 .contentTransition(.opacity)
                 .animation(.snappy, value: text)
+                // The presenter's touch way into the hidden demo tools (no button on screen).
+                .onLongPressGesture(minimumDuration: 1.5) { store.demoPanelOpen = true }
             VStack(alignment: .leading, spacing: 8) {
                 Button { ask("", false) } label: {
                     HStack {

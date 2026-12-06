@@ -31,7 +31,7 @@ struct OnboardingView: View {
             }
         }
         .animation(.snappy, value: m.step)
-        .demoTools()
+        .demoTools(active: store.isAddingSource)  // in the add-a-bank cover; the root hosts them otherwise
     }
 }
 
