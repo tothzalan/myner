@@ -328,13 +328,20 @@ def test_glance_is_range_checked_and_goes_stale(c):
     assert gs.forecast("alice") is None
 
 
+def test_public_base_url_overrides_the_request_url(c, client):
+    c.settings.public_base_url = "https://otis.example/"
+    start = client.post("/users/alice/sources/connect", json={"bank": "ing"}).json()
+    assert start["auth_url"].startswith("https://otis.example/mock-bank/consent?session=")
+
+
 def test_connect_flow_with_the_mock_bank(c, client):
     with_llm(c, ScriptedModel(steps=[answer("Hello!")]))
     assert client.get("/users/alice/sources").json() == []
     banks = client.get("/banks?country=NL").json()
     assert banks[0]["id"] == "ing" and banks[0]["popular"]
     start = client.post("/users/alice/sources/connect", json={"bank": "ing"}).json()
-    assert start["auth_url"].startswith("http://127.0.0.1:8000/mock-bank/consent?session=")
+    # The consent link uses the URL the app reached us at (behind API Gateway: the execute-api URL).
+    assert start["auth_url"].startswith("http://testserver/mock-bank/consent?session=")
     sid = start["session_id"]
     assert client.post("/users/alice/sources/callback", json={"session_id": sid}).status_code == 409
     page = client.get(f"/mock-bank/consent?session={sid}")

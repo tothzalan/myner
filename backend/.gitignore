@@ -5,3 +5,6 @@ __pycache__/
 .env
 build/
 .aws-sam/
+
+# Real AWS credentials for the deploy targets (see .env.aws.example)
+.env.aws

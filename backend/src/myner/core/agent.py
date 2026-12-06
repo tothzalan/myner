@@ -46,7 +46,7 @@ You have your own Linux machine (no internet), through the shell and edit_file t
   readonly/bank.db       the user's bank data, synced read-only (tables bank_accounts, bank_transactions)
   readonly/memories/     your memory topics as files, for analysis (change them only with the memory tool)
   readonly/chats.jsonl   past conversations, one JSON object per line
-- python (pandas, numpy, scikit-learn, altair) and sqlite3 are installed; you can't pip install.
+- python (pandas, numpy, scikit-learn) and sqlite3 are installed; you can't pip install.
 
 Build your own tools. When you work out a useful analysis (subscription audit, salary detection, fee
 finder, spending forecast), save it as tools/<name>.py: a script whose first line is a docstring saying
