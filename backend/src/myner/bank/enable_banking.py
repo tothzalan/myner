@@ -7,7 +7,9 @@ never hardcoded in source files.
 from __future__ import annotations
 
 import json
+import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -19,6 +21,11 @@ import httpx
 from myner.bank.parser import Rules, load_rules, parse_transactions
 from myner.models import Account, Transaction
 from myner.ports import BlobStore
+
+log = logging.getLogger(__name__)
+# Accounts read from the bank at once. Revolut lists one account per currency (8-10 is common), and each
+# request takes seconds, so one after another made the first sync wait 35-60 s.
+MAX_PARALLEL = 8
 
 
 def _session_key(user_id: str) -> str:
@@ -120,14 +127,18 @@ class EnableBankingClient:
         return resp.json()
 
     def get_balances(self, account_uid: str) -> dict[str, Any]:
+        started = time.monotonic()
         resp = self._http.get(f"/accounts/{account_uid}/balances", headers=self._headers())
+        log.info("bank balances %s: %s in %.2fs", account_uid[:8], resp.status_code, time.monotonic() - started)
         resp.raise_for_status()
         return resp.json()
 
     def get_transactions(self, account_uid: str, date_from: date) -> list[dict[str, Any]]:
         txs: list[dict[str, Any]] = []
         continuation_key: str | None = None
+        started, pages = time.monotonic(), 0
         while True:
+            pages += 1
             params: dict[str, str] = {"date_from": date_from.isoformat()}
             if continuation_key:
                 params["continuation_key"] = continuation_key
@@ -138,6 +149,8 @@ class EnableBankingClient:
             continuation_key = page.get("continuation_key")
             if not continuation_key:
                 break
+        took = time.monotonic() - started
+        log.info("bank transactions %s: %d in %d page(s), %.2fs", account_uid[:8], len(txs), pages, took)
         return txs
 
 
@@ -209,11 +222,15 @@ class EnableBankingSource:
         return ""
 
     def accounts(self, user_id: str) -> list[Account]:
-        out: list[Account] = []
-        for a in self.listed_accounts(user_id):
-            balance, as_of = self._balance(a.id)
-            out.append(a.model_copy(update={"balance": balance, "balance_date": as_of}))
-        return out
+        listed = self.listed_accounts(user_id)
+        if not listed:
+            return []
+        with ThreadPoolExecutor(max_workers=min(MAX_PARALLEL, len(listed))) as pool:
+            balances = list(pool.map(lambda a: self._balance(a.id), listed))
+        return [
+            a.model_copy(update={"balance": balance, "balance_date": as_of})
+            for a, (balance, as_of) in zip(listed, balances, strict=True)
+        ]
 
     def listed_accounts(self, user_id: str) -> list[Account]:
         """The accounts the consent covers, from the saved session alone: no call to the bank, so

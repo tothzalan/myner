@@ -84,6 +84,11 @@ class DemoOverlay:
             out.append(a)
         return out
 
+    def listed_accounts(self, user_id: str) -> list[Account] | None:
+        """The accounts without their balances, when the bank can say so without a request (see BankBroker)."""
+        listed = getattr(self.inner, "listed_accounts", None)
+        return listed(user_id) if listed else None
+
     def transactions(self, user_id: str, account_id: str, since: date) -> list[Transaction]:
         data = self.load(user_id)
         out = []
