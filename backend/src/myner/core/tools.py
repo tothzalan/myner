@@ -47,6 +47,7 @@ class ToolContext:
     policy: Policy = field(default_factory=Policy)
     notified: list[str] = field(default_factory=list)
     saved_dashboards: list[str] = field(default_factory=list)
+    machine_calls: int = 0  # shell and edit_file calls this run (the first look has a budget: the user is waiting)
 
 
 @dataclass
@@ -158,6 +159,7 @@ MAX_VIEW = 20_000
 
 
 def shell(ctx: ToolContext, a: ShellArgs) -> dict[str, Any]:
+    _first_look_budget(ctx)
     res = ctx.machine.session().run(a.command, timeout_s=a.timeout_s)
     return {
         "exit_code": res.exit_code,
@@ -190,7 +192,26 @@ def _numbered(text: str, view_range: list[int] | None) -> str:
     return out
 
 
+# The first look's budget on the machine: write and run the audit script, a few fixes or checks, then the story
+# must go out. Counted over shell and edit_file together, since a script can be patched through either.
+FIRST_LOOK_MACHINE_CALLS = 8
+
+
+def _first_look_budget(ctx: ToolContext) -> None:
+    if ctx.wake.kind != "event" or ctx.wake.reason != "bank.connected":
+        return
+    ctx.machine_calls += 1
+    if ctx.machine_calls > FIRST_LOOK_MACHINE_CALLS:
+        raise ToolError(
+            "Out of time: the user is waiting on the first look. No more scripts or queries in this run. Save the "
+            "dashboard and the watcher if you haven't, then tell the story from what your script and the data "
+            "brief already show; leave out anything you're unsure of. You can improve the script in a later run."
+        )
+
+
 def edit_file(ctx: ToolContext, a: EditFileArgs) -> dict[str, Any]:
+    if a.command != "view":
+        _first_look_budget(ctx)
     m = ctx.machine.session()
     p = _home_path(a.path, write=a.command != "view")
     if a.command == "view":

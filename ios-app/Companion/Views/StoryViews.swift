@@ -154,7 +154,7 @@ struct StoryCardView: View {
             }
             if let lines = card.lines, !lines.isEmpty {
                 VStack(spacing: 0) {
-                    ForEach(Array(lines.prefix(6).enumerated()), id: \.offset) { i, line in
+                    ForEach(Array(lines.prefix(8).enumerated()), id: \.offset) { i, line in
                         HStack {
                             Text(line.label).foregroundStyle(Theme.ink)
                             Spacer()

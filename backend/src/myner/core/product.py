@@ -291,7 +291,7 @@ class StoryCard(BaseModel):
     headline: Annotated[str, _clipped(90)] = Field(max_length=90)
     number: Annotated[str | None, _clipped(24)] = Field(None, max_length=24)
     caption: Annotated[str | None, _clipped(160)] = Field(None, max_length=160)
-    lines: Annotated[list[StoryLine], _at_most(6)] = Field(default_factory=list, max_length=6)
+    lines: Annotated[list[StoryLine], _at_most(8)] = Field(default_factory=list, max_length=8)
     evidence: Annotated[list[str], _at_most(40)] = Field(default_factory=list, max_length=40)
 
 

@@ -376,7 +376,7 @@ class StoryArgs(BaseModel):
     cards: list[StoryCard] = Field(
         description=(
             "2-4 cards, one number each: {headline, number, caption, lines:[{label, value}], evidence}. "
-            "Limits: headline at most 90 characters, number 24, caption 160, up to 6 lines with label 60 and "
+            "Limits: headline at most 90 characters, number 24, caption 160, up to 8 lines with label 60 and "
             "value 30; longer text is cut off, so keep within them. "
             "Every figure on a card must come from your script's output and agree with the others "
             "(counts in the caption add up to the lines)."

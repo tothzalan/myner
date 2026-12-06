@@ -1,0 +1,3 @@
+# Real bank exports (shared with consent) stay on this machine; only anonymised fixtures are committed.
+*
+!.gitignore

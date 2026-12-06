@@ -127,4 +127,21 @@ class FixtureBank:
                         )
                     )
                 day += timedelta(days=1)
+
+        # An exact list (the anonymised demo account): each row `days_ago` before today, so it never goes stale.
+        for i, t in enumerate(spec.get("transactions", [])):
+            when = self.today - timedelta(days=t["days_ago"])
+            account = t.get("account", default_account)
+            out.append(
+                Transaction(
+                    id=_txn_id(user_id, when, t["counterparty"], t["amount"], i),
+                    account_id=account,
+                    booking_date=when,
+                    amount=t["amount"],
+                    currency=currency.get(account, "EUR"),
+                    counterparty=t["counterparty"],
+                    description=t.get("description", ""),
+                    category=t.get("category"),
+                )
+            )
         return out

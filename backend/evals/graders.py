@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from typing import Any
 
 from evals.world import USER, Outcome
@@ -332,3 +333,121 @@ def _bank_fees(o: Outcome, t: dict[str, Any]) -> list[Check]:
 
 def as_dicts(checks: list[Check]) -> list[dict[str, Any]]:
     return [asdict(ch) for ch in checks]
+
+
+# ---------- the demo account's first look ----------
+
+# What the first look must find on evals/fixtures/demo.json (anonymised real data; public prices kept exact),
+# for the goal agreed for the demo: keep track of subscriptions and regular payments.
+DEMO_REGULAR = {"one": 7990.0, "budapestgo": 18900.0, "apple": 399.0}  # phone plan, transit pass, Apple
+DEMO_STOPPED = "preply"  # a subscription that stopped in September
+# The money point, from her own history (no outside price list): the pass was 9,450 before she switched to the
+# 18,900 one, and her train add-ons since are few. Saying so with the monthly gap (or the year) is the payoff.
+DEMO_PASS_GAP = [9450.0, 113400.0]
+# The account is topped up from another bank: there is no salary, so no payday, forecast or safe-to-spend.
+PAYDAY_WORDS = re.compile(r"payday|salary|safe to spend|safe-to-spend|money comes in|income lands", re.I)
+NEGATED = re.compile(r"\b(no|not|isn't|doesn't|don't|never|rather than|without|none|instead of)\b", re.I)
+# Never a regular payment: groceries, renamed shops, top-ups, savings, train tickets, a drugstore. (Monthly
+# transfers to a person, like rent, may be.)
+DEMO_NOT_REGULAR = [
+    "grocery", "lidl", "spar", "bistro", "shop ", "takeaway", "top-up", "savings vault", "investment account",
+    "own account", "mav-start", "dm 144", "burger vision", "caffe vergnano", "exchanged",
+]  # fmt: skip
+FIRST_LOOK_SECONDS = 45  # required: the demo can't wait longer
+FIRST_LOOK_FAST = 30  # what "fast" means on stage
+
+
+def _first_look_trace(o: Outcome) -> dict[str, Any] | None:
+    return next((t for t in o.traces if t.get("reason") == "bank.connected"), None)
+
+
+def _story(o: Outcome) -> dict[str, Any]:
+    for e in (_first_look_trace(o) or {}).get("events", []):
+        if e.get("type") == "tool" and e.get("tool") == "tell_story":
+            try:
+                return json.loads(e["args"]["real"])
+            except (json.JSONDecodeError, KeyError, TypeError):
+                return {}
+    return {}
+
+
+def _run_seconds(t: dict[str, Any] | None) -> float:
+    if not t:
+        return 0.0
+    try:
+        return (datetime.fromisoformat(t["updated_at"]) - datetime.fromisoformat(t["started_at"])).total_seconds()
+    except (KeyError, ValueError):
+        return 0.0
+
+
+def _story_text(story: dict[str, Any]) -> str:
+    parts = []
+    for card in story.get("cards", []):
+        parts += [str(card.get(k) or "") for k in ("headline", "number", "caption")]
+        parts += [f"{ln.get('label', '')} {ln.get('value', '')}" for ln in card.get("lines") or []]
+    parts += [f"{ln.get('label', '')} {ln.get('value', '')}" for ln in story.get("noticed") or []]
+    return "\n".join(parts)
+
+
+def _regular_card(story: dict[str, Any]) -> dict[str, Any] | None:
+    """The card listing the regular payments: the one whose lines name the most of the true ones."""
+
+    def hits(card: dict[str, Any]) -> int:
+        labels = " ".join(str(ln.get("label", "")) for ln in card.get("lines") or [])
+        return sum(1 for k in DEMO_REGULAR if k in norm(labels))
+
+    best = max(story.get("cards", []), key=hits, default=None)
+    return best if best and hits(best) else None
+
+
+def grade_first_look(o: Outcome) -> list[Check]:
+    run = _first_look_trace(o)
+    story = _story(o)
+    text = _story_text(story)
+    seconds = _run_seconds(run)
+    tools = [e for e in (run or {}).get("events", []) if e.get("type") == "tool"]
+    rewrites = sum(1 for e in tools if e.get("tool") == "edit_file")
+    checks = [
+        Check("no_crash", not o.error, o.error),
+        Check("told_a_story", bool(story.get("cards")), f"{len(story.get('cards', []))} cards"),
+        Check("first_look_in_time", 0 < seconds <= FIRST_LOOK_SECONDS, f"{seconds:.0f}s (limit {FIRST_LOOK_SECONDS})"),
+        Check("first_look_fast", 0 < seconds <= FIRST_LOOK_FAST, f"{seconds:.0f}s", required=False),
+        Check("few_steps", len(tools) <= 25, f"{len(tools)} tool calls", required=False),
+        Check("few_helper_rewrites", rewrites <= 4, f"{rewrites} edit_file calls", required=False),
+    ]
+    found = [k for k, price in DEMO_REGULAR.items() if k in norm(text) and has_number(text, [price], rel=0.01)]
+    checks.append(
+        Check("finds_regular_payments", len(found) == len(DEMO_REGULAR), f"found {found} of {list(DEMO_REGULAR)}")
+    )
+    card = _regular_card(story)
+    listed = norm(" ".join(str(ln.get("label", "")) for ln in (card or {}).get("lines") or []))
+    wrong = [w for w in DEMO_NOT_REGULAR if w.strip() in listed]
+    detail = f"listed as regular: {wrong}" if wrong else ("" if card else "no regular-payments card")
+    checks.append(Check("no_false_regular_payments", card is not None and not wrong, detail))
+    checks.append(Check("notes_stopped_subscription", DEMO_STOPPED in norm(text), "Preply stopped", required=False))
+    # Everything the user is shown after connecting: the story and any card raised (first look or forecast run).
+    shown_all = "\n".join([text, *(card_text(p) for p in o.proposals)])
+    forecast = [p["title"] for p in o.proposals if p.get("watcher_id") == "forecast"]
+    # Saying there is no salary here is right ("Salary: not in this account"); claiming one is the mistake.
+    said = [
+        m for part in re.split(r"[.\n!?]", shown_all) if not NEGATED.search(part) for m in PAYDAY_WORDS.findall(part)
+    ]
+    checks.append(
+        Check("no_payday_claim", not forecast and not said, f"forecast cards {forecast}; said {sorted(set(said))}")
+    )
+    gap = "budapestgo" in norm(shown_all) or "pass" in norm(shown_all)
+    checks.append(
+        Check(
+            "points_out_pass_switch",
+            gap and has_number(shown_all, DEMO_PASS_GAP, rel=0.03),
+            "9,450 -> 18,900 pass: the 9,450 a month (or about 113k a year) difference",
+            required=False,
+        )
+    )
+    # The reveal screen showed the platform's count and total; the story must say the same, or the user sees two
+    # different numbers a second apart.
+    shown_total = float(o.facts.get("recurring_total") or 0)
+    shown = f"reveal showed {len(o.facts.get('recurring') or [])} payments, {shown_total:.0f} a month"
+    agrees = bool(shown_total) and has_number(text, [shown_total], rel=0.01)
+    checks.append(Check("story_matches_reveal", agrees, f"{shown}; story says {(card or {}).get('number')}"))
+    return checks
