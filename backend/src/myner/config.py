@@ -94,7 +94,9 @@ class Settings(BaseModel):
     enable_banking_rules_path: Path | None = None
 
     # API
-    public_base_url: str = "http://127.0.0.1:8000"  # where the app can reach the API (mock bank consent links)
+    # Where the app can reach the API (mock bank consent links, Enable Banking's return_url).
+    # None: taken from the incoming request, which is right behind API Gateway and on localhost alike.
+    public_base_url: str | None = None
 
     @classmethod
     def from_env(cls, *, dotenv: bool = True) -> Settings:
@@ -143,5 +145,5 @@ class Settings(BaseModel):
             ),
             enable_banking_consent_days=int(_env("ENABLE_BANKING_CONSENT_DAYS", "85") or "85"),
             enable_banking_rules_path=Path(rules_path) if rules_path else None,
-            public_base_url=_env("MYNER_PUBLIC_BASE_URL", "http://127.0.0.1:8000"),
+            public_base_url=_env("MYNER_PUBLIC_BASE_URL"),
         )

@@ -225,11 +225,27 @@ in the same bucket.
 
 ## Deploy (real AWS)
 
+Credentials live in `backend/.env.aws` (git-ignored), apart from `.env`, so no local target can reach the
+real account by mistake. The AWS and SAM CLIs run through `uvx`; `sam build` needs Docker.
+
 ```bash
-make deploy ALERT_EMAIL=you@example.com   # SAM stack: no VPC/NAT, ~$2/month, budget alerts at $10/$25/$50
-make set-key
-make nuke                                  # delete the stack
+make aws-env      # create .env.aws: add keys (or AWS_PROFILE), AWS_REGION, ALERT_EMAIL
+make aws-check    # which account and region it points at
+make deploy       # SAM stack: no VPC/NAT, ~$2/month, budget alerts at $10/$25/$50; prints the API URL
+make set-key      # DEEPSEEK_API_KEY from .env into the stack's secret
+make seed-cloud   # fixture users alice + bob
+make cloud-chat MSG="hi"   # a chat wake through SQS and the worker Lambda; cloud-logs to watch it
+make nuke         # delete the stack
 ```
+
+- **API URL**: the stack's `ApiUrl` output (`make cloud-url`). Point the iOS app at it (`MYNER_SERVER`).
+  Consent links and Enable Banking's `return_url` are built from the URL each request came in on, so
+  no domain is needed; set the `PublicBaseUrl` parameter only to override it.
+- **Real bank in the cloud** is opt-in: set `CLOUD_ENABLE_BANKING_APP_ID` in `.env.aws`, deploy, then
+  `make set-bank-key`. The registered redirect stays `https://localhost:8000/callback`: the app's web view
+  catches it, so it never has to resolve.
+- **Worker concurrency** is capped at 5 by the SQS event source (`MaximumConcurrency`), not by reserved
+  concurrency, which new accounts with a limit of 10 can't give.
 
 The AgentCore Code Interpreter adapter follows the botocore API shapes but has not yet run against real
 AWS. Check it once after the first deploy.

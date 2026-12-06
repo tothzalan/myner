@@ -103,7 +103,7 @@ def build_bank(settings: Settings, blobs: BlobStore, secrets: SecretStore) -> Ba
             pem = settings.enable_banking_pem_path.read_text(encoding="utf-8")
         if not pem:
             pem = secrets.get(settings.enable_banking_secret)
-        if pem:
+        if pem and not pem.startswith("placeholder"):  # the cloud secret before `make set-bank-key`
             cfg = EnableBankingConfig(
                 app_id=settings.enable_banking_app_id,
                 private_key_pem=pem,
@@ -168,4 +168,10 @@ def build(settings: Settings) -> Container:
 @cache
 def get_container() -> Container:
     """One container per process (memory adapters must be shared by the API and the in-process worker)."""
-    return build(Settings.from_env())
+    settings = Settings.from_env()
+    if settings.env == "cloud":
+        # Lambda's root logger stops at WARNING: keep the wake and API logs in CloudWatch.
+        import logging
+
+        logging.getLogger("myner").setLevel(logging.INFO)
+    return build(settings)

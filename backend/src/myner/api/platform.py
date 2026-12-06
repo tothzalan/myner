@@ -9,7 +9,7 @@ from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, field_validator
 
@@ -319,12 +319,12 @@ def list_sources(user_id: str, c: Container = Depends(container)) -> list[dict]:
 
 
 @router.post("/users/{user_id}/sources/connect")
-def connect(user_id: str, body: ConnectIn, c: Container = Depends(container)) -> dict:
+def connect(user_id: str, body: ConnectIn, request: Request, c: Container = Depends(container)) -> dict:
     try:
         if bank_connect.bank_info(c, body.bank) is None:
             raise HTTPException(422, "unknown bank")
         sid = SourceStore(c.state).start_session(user_id, body.bank)
-        return {"session_id": sid, **bank_connect.start(c, user_id, body.bank, sid)}
+        return {"session_id": sid, **bank_connect.start(c, user_id, body.bank, sid, str(request.base_url))}
     except bank_connect.ConnectError as e:
         raise HTTPException(502, str(e)) from e
 

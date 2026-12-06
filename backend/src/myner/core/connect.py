@@ -86,9 +86,11 @@ def slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "bank"
 
 
-def start(c: Container, user_id: str, bank: str, session_id: str) -> dict[str, Any]:
-    """The consent URL for this connect session, plus what the app needs to catch the redirect."""
-    base = c.settings.public_base_url.rstrip("/")
+def start(c: Container, user_id: str, bank: str, session_id: str, request_base: str | None = None) -> dict[str, Any]:
+    """The consent URL for this connect session, plus what the app needs to catch the redirect.
+
+    `request_base` is the base URL the app used to reach us; MYNER_PUBLIC_BASE_URL overrides it."""
+    base = (c.settings.public_base_url or request_base or "http://127.0.0.1:8000").rstrip("/")
     eb = enable_banking(c)
     if eb is None:
         return {"auth_url": f"{base}/mock-bank/consent?session={session_id}"}

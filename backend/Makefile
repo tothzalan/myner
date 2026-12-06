@@ -10,7 +10,8 @@ LOCAL := source scripts/emulator_env.sh &&
 SETTING = uv run python -c "from myner.config import Settings; print(Settings.from_env().$(1) or '')"
 
 .PHONY: help setup images up down seed connect api worker dev test test-int lint fmt \
-        salary sync fire chat memory tools inbox llm-check env deploy set-key nuke eval eval-smoke
+        salary sync fire chat memory tools inbox llm-check env deploy set-key nuke eval eval-smoke \
+        aws-env aws-check set-bank-key seed-cloud cloud-url cloud-chat cloud-fire cloud-logs
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -88,20 +89,58 @@ tools: ## list the tools USER_ID's agent saved on its machine (tools/*.py in its
 inbox: ## print USER_ID's inbox from the running API
 	curl -s http://127.0.0.1:8000/users/$(USER_ID)/inbox | python3 -m json.tool
 
-# ---- real AWS (needs credentials and the SAM CLI) ----
+# ---- real AWS (credentials in backend/.env.aws: cp .env.aws.example .env.aws) ----
+# The AWS and SAM CLIs run through uvx: nothing to install globally. `sam build` needs Docker.
+
+AWS_ENV := set -a && source .env.aws && set +a && \
+  for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_PROFILE; do [ -n "$${!v:-}" ] || unset $$v; done && \
+  unset AWS_ENDPOINT_URL AWS_CA_BUNDLE AWS_SHARED_CREDENTIALS_FILE AWS_CONFIG_FILE && \
+  export AWS_DEFAULT_REGION=$${AWS_REGION:-us-east-1} STACK=$${STACK:-myner} &&
+CLOUD := source scripts/cloud_env.sh &&
+AWS_CLI := uvx -q --from awscli aws
+SAM := SAM_CLI_TELEMETRY=0 uvx -q --from aws-sam-cli sam
+
+aws-env: ## create backend/.env.aws from .env.aws.example (never overwrites)
+	@[ -f .env.aws ] && echo ".env.aws exists" || (cp .env.aws.example .env.aws && echo "created .env.aws: add AWS credentials")
+
+aws-check: ## show which AWS account and region .env.aws points at
+	@$(AWS_ENV) $(AWS_CLI) sts get-caller-identity --output table && echo "region: $$AWS_DEFAULT_REGION, stack: $$STACK"
 
 build/lambda: $(shell find src fixtures -type f) pyproject.toml uv.lock
 	rm -rf build/lambda && mkdir -p build/lambda
-	uv export --no-dev --no-hashes --no-emit-project -q > build/lambda/requirements.txt
+	uv export --no-dev --no-hashes --no-emit-project --extra banking -q > build/lambda/requirements.txt
 	cp -R src/myner fixtures build/lambda/
 
-deploy: build/lambda ## build and deploy the SAM stack (make deploy ALERT_EMAIL=you@example.com)
-	sam build --use-container --template template.yaml
-	sam deploy --stack-name $(STACK) --resolve-s3 --capabilities CAPABILITY_IAM \
-	  --parameter-overrides AlertEmail=$(ALERT_EMAIL)
+deploy: build/lambda ## build and deploy the SAM stack (settings in .env.aws)
+	$(AWS_ENV) [ -n "$$ALERT_EMAIL" ] || { echo "set ALERT_EMAIL in .env.aws"; exit 1; } && \
+	$(SAM) build --use-container --template template.yaml && \
+	$(SAM) deploy --stack-name $$STACK --region $$AWS_DEFAULT_REGION --resolve-s3 --capabilities CAPABILITY_IAM \
+	  --no-confirm-changeset --no-fail-on-empty-changeset \
+	  --parameter-overrides AlertEmail=$$ALERT_EMAIL EnableBankingAppId=$${CLOUD_ENABLE_BANKING_APP_ID:-} && \
+	$(AWS_CLI) cloudformation describe-stacks --stack-name $$STACK --query "Stacks[0].Outputs" --output table
 
 set-key: ## copy DEEPSEEK_API_KEY from .env into the deployed secret
-	aws secretsmanager put-secret-value --secret-id $(STACK)/llm/deepseek --secret-string "$$($(call SETTING,deepseek_api_key))"
+	@key="$$($(call SETTING,deepseek_api_key))"; [ -n "$$key" ] || { echo "no DEEPSEEK_API_KEY in .env"; exit 1; }; \
+	$(AWS_ENV) $(AWS_CLI) secretsmanager put-secret-value --secret-id $$STACK/llm/deepseek --secret-string "$$key" --query Name
+
+set-bank-key: ## copy the Enable Banking private key (ENABLE_BANKING_PEM_PATH in .env) into the deployed secret
+	@pem="$$($(call SETTING,enable_banking_pem_path))"; [ -f "$$pem" ] || { echo "ENABLE_BANKING_PEM_PATH in .env is not a file"; exit 1; }; \
+	$(AWS_ENV) $(AWS_CLI) secretsmanager put-secret-value --secret-id $$STACK/bank/enable-banking-pem --secret-string "file://$$pem" --query Name
+
+seed-cloud: ## load fixture users (alice, bob) into the deployed stack
+	$(CLOUD) uv run --extra banking python scripts/seed.py
+
+cloud-url: ## print the deployed API URL
+	@$(CLOUD) echo $$MYNER_API_URL
+
+cloud-chat: ## make cloud-chat MSG="..." : chat as USER_ID through the deployed stack
+	$(CLOUD) uv run --extra banking python -m myner.devclock chat $(USER_ID) "$(MSG)"
+
+cloud-fire: ## fire every pending scheduled wake-up in the deployed stack now
+	$(CLOUD) uv run --extra banking python -m myner.devclock fire
+
+cloud-logs: ## tail the worker's logs (FN=ApiFunction for the API)
+	$(AWS_ENV) $(SAM) logs --stack-name $$STACK --name $${FN:-WorkerFunction} --tail
 
 nuke: ## delete the whole stack (empties nothing: delete bucket versions first if it fails)
-	sam delete --stack-name $(STACK)
+	$(AWS_ENV) $(SAM) delete --stack-name $$STACK --region $$AWS_DEFAULT_REGION --no-prompts

@@ -8,6 +8,21 @@ Parameters:
   AlertEmail:
     Type: String
     Description: Where AWS Budgets sends the $10 / $25 / $50 alerts
+  EnableBankingAppId:
+    Type: String
+    Default: ""
+    Description: Enable Banking app id. Empty = fixture bank. Put the app's private key in with `make set-bank-key`.
+  EnableBankingCountry:
+    Type: String
+    Default: HU
+  EnableBankingRedirectUrl:
+    Type: String
+    Default: https://localhost:8000/callback
+    Description: The redirect registered on the Enable Banking app. The iOS web view catches it, so it never has to resolve.
+  PublicBaseUrl:
+    Type: String
+    Default: ""
+    Description: Base URL the app reaches the API at. Empty = taken from each request (the API Gateway URL).
 
 Globals:
   Function:
@@ -26,6 +41,11 @@ Globals:
         MYNER_SCHEDULER_ROLE: !GetAtt SchedulerRole.Arn
         MYNER_FIXTURES_DIR: /var/task/fixtures
         DEEPSEEK_SECRET: !Ref DeepSeekKey
+        ENABLE_BANKING_SECRET: !Ref EnableBankingKey
+        ENABLE_BANKING_APP_ID: !Ref EnableBankingAppId
+        ENABLE_BANKING_COUNTRY: !Ref EnableBankingCountry
+        ENABLE_BANKING_REDIRECT_URL: !Ref EnableBankingRedirectUrl
+        MYNER_PUBLIC_BASE_URL: !Ref PublicBaseUrl
 
 Resources:
   UserData:
@@ -148,6 +168,13 @@ Resources:
       Description: DeepSeek API key. Set it after deploy with `make set-key`.
       SecretString: placeholder-set-with-make-set-key
 
+  EnableBankingKey:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub ${AWS::StackName}/bank/enable-banking-pem
+      Description: Enable Banking app private key (PEM). Set it after deploy with `make set-bank-key`.
+      SecretString: placeholder-set-with-make-set-bank-key
+
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -160,6 +187,18 @@ Resources:
         - KMSDecryptPolicy: { KeyId: !Ref MemoryKey }
         - DynamoDBCrudPolicy: { TableName: !Ref State }
         - SQSSendMessagePolicy: { QueueName: !GetAtt WakeQueue.QueueName }
+        - EventBridgePutEventsPolicy: { EventBusName: !Ref Events }
+        # The DeepSeek key for the admin page's provider list; the bank key to build the bank client.
+        - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref DeepSeekKey }
+        - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref EnableBankingKey }
+        # Bank connect, settings, reset and sample data book or cancel recap/watcher schedules.
+        - Statement:
+            - Effect: Allow
+              Action: [scheduler:CreateSchedule, scheduler:DeleteSchedule]
+              Resource: !Sub arn:aws:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/*
+            - Effect: Allow
+              Action: iam:PassRole
+              Resource: !GetAtt SchedulerRole.Arn
       Events:
         Http:
           Type: HttpApi
@@ -170,7 +209,6 @@ Resources:
     Properties:
       Handler: myner.worker.lambda_handler
       Timeout: 400
-      ReservedConcurrentExecutions: 5 # caps LLM + sandbox spend
       Policies:
         - S3CrudPolicy: { BucketName: !Ref UserData }
         - S3CrudPolicy: { BucketName: !Ref MemoryData }
@@ -180,6 +218,7 @@ Resources:
         - SQSSendMessagePolicy: { QueueName: !GetAtt WakeQueue.QueueName }
         - EventBridgePutEventsPolicy: { EventBusName: !Ref Events }
         - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref DeepSeekKey }
+        - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref EnableBankingKey }
         - Statement:
             - Effect: Allow
               Action: [scheduler:CreateSchedule, scheduler:DeleteSchedule]
@@ -200,6 +239,9 @@ Resources:
             Queue: !GetAtt WakeQueue.Arn
             BatchSize: 1
             FunctionResponseTypes: [ReportBatchItemFailures]
+            # Caps LLM + sandbox spend at 5 wakes at once. Unlike ReservedConcurrentExecutions this needs
+            # no reserved capacity, which new accounts (limit 10) can't give.
+            ScalingConfig: { MaximumConcurrency: 5 }
 
   HttpApi:
     Type: AWS::Serverless::HttpApi
@@ -227,5 +269,17 @@ Outputs:
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
   DeepSeekSecret:
     Value: !Ref DeepSeekKey
+  EnableBankingSecret:
+    Value: !Ref EnableBankingKey
+  MemoryBucket:
+    Value: !Ref MemoryData
+  Table:
+    Value: !Ref State
+  WakeQueueName:
+    Value: !GetAtt WakeQueue.QueueName
+  EventBusName:
+    Value: !Ref Events
+  SchedulerRoleArn:
+    Value: !GetAtt SchedulerRole.Arn
   Bucket:
     Value: !Ref UserData
