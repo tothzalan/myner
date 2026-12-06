@@ -86,9 +86,11 @@ def build_models(s: Settings, secrets: SecretStore) -> list[NamedModel]:
     if deepseek_key and not deepseek_key.startswith("placeholder"):
         provider = DeepSeekProvider(openai_client=client(s.deepseek_base_url, deepseek_key, s.llm_timeout_s))
         models.append(NamedModel("deepseek", OpenAIChatModel(s.deepseek_model, provider=provider)))
-    if s.fallback_base_url and s.fallback_model and s.fallback_api_key:
-        provider = OpenAIProvider(openai_client=client(s.fallback_base_url, s.fallback_api_key, s.llm_timeout_s))
-        models.append(NamedModel("fallback", OpenAIChatModel(s.fallback_model, provider=provider)))
+    if s.fallback_base_url and s.fallback_model:
+        fallback_key = s.fallback_api_key or secrets.get(s.fallback_secret)
+        if fallback_key and not fallback_key.startswith("placeholder"):
+            provider = OpenAIProvider(openai_client=client(s.fallback_base_url, fallback_key, s.llm_timeout_s))
+            models.append(NamedModel("fallback", OpenAIChatModel(s.fallback_model, provider=provider)))
     if s.env != "cloud" and s.ollama_base_url and s.ollama_model:
         provider = OpenAIProvider(openai_client=client(s.ollama_base_url, "ollama", s.llm_timeout_s * 3))
         models.append(NamedModel("ollama", OpenAIChatModel(s.ollama_model, provider=provider)))

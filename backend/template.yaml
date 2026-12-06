@@ -17,6 +17,14 @@ Parameters:
     Type: String
     Default: https://localhost:8000/callback
     Description: The redirect registered on the Enable Banking app. The iOS web view catches it, so it never has to resolve.
+  FallbackBaseUrl:
+    Type: String
+    Default: ""
+    Description: OpenAI-compatible endpoint used when DeepSeek fails (e.g. Gemini's). Empty = no fallback. Key via `make set-key`.
+  FallbackModel:
+    Type: String
+    Default: ""
+    Description: The fallback provider's model, e.g. gemini-2.5-flash.
   PublicBaseUrl:
     Type: String
     Default: ""
@@ -39,6 +47,9 @@ Globals:
         MYNER_SCHEDULER_ROLE: !GetAtt SchedulerRole.Arn
         MYNER_FIXTURES_DIR: /var/task/fixtures
         DEEPSEEK_SECRET: !Ref DeepSeekKey
+        FALLBACK_BASE_URL: !Ref FallbackBaseUrl
+        FALLBACK_MODEL: !Ref FallbackModel
+        FALLBACK_SECRET: !Ref FallbackKey
         ENABLE_BANKING_SECRET: !Ref EnableBankingKey
         ENABLE_BANKING_APP_ID: !Ref EnableBankingAppId
         ENABLE_BANKING_COUNTRY: !Ref EnableBankingCountry
@@ -166,6 +177,13 @@ Resources:
       Description: DeepSeek API key. Set it after deploy with `make set-key`.
       SecretString: placeholder-set-with-make-set-key
 
+  FallbackKey:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub ${AWS::StackName}/llm/fallback
+      Description: The fallback LLM provider's API key. Set it after deploy with `make set-key`.
+      SecretString: placeholder-set-with-make-set-key
+
   EnableBankingKey:
     Type: AWS::SecretsManager::Secret
     Properties:
@@ -197,6 +215,7 @@ Resources:
         - EventBridgePutEventsPolicy: { EventBusName: !Ref Events }
         # The DeepSeek key for the admin page's provider list; the bank key to build the bank client.
         - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref DeepSeekKey }
+        - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref FallbackKey }
         - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref EnableBankingKey }
         # Bank connect, settings, reset and sample data book or cancel recap/watcher schedules.
         - Statement:
@@ -234,6 +253,7 @@ Resources:
               Resource: !GetAtt WakeQueue.Arn
         - EventBridgePutEventsPolicy: { EventBusName: !Ref Events }
         - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref DeepSeekKey }
+        - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref FallbackKey }
         - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref EnableBankingKey }
         - Statement:
             - Effect: Allow
@@ -269,6 +289,8 @@ Outputs:
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
   DeepSeekSecret:
     Value: !Ref DeepSeekKey
+  FallbackSecret:
+    Value: !Ref FallbackKey
   EnableBankingSecret:
     Value: !Ref EnableBankingKey
   MemoryBucket:

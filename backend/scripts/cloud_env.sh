@@ -18,6 +18,8 @@ export MYNER_BUCKET="$(_out Bucket)" MYNER_MEMORY_BUCKET="$(_out MemoryBucket)" 
 export MYNER_WAKE_QUEUE="$(_out WakeQueueName)" MYNER_EVENT_BUS="$(_out EventBusName)"
 export MYNER_SCHEDULER_ROLE="$(_out SchedulerRoleArn)" DEEPSEEK_SECRET="$(_out DeepSeekSecret)"
 export ENABLE_BANKING_SECRET="$(_out EnableBankingSecret)" MYNER_API_URL="$(_out ApiUrl)"
+export FALLBACK_SECRET="$(_out FallbackSecret)"
+export FALLBACK_BASE_URL="${CLOUD_FALLBACK_BASE_URL:-}" FALLBACK_MODEL="${CLOUD_FALLBACK_MODEL:-}"
 # The cloud bank is whatever the stack was deployed with, not the local .env's Enable Banking app.
 export ENABLE_BANKING_APP_ID="${CLOUD_ENABLE_BANKING_APP_ID:-}" ENABLE_BANKING_PEM_PATH="" ENABLE_BANKING_PEM=""
-export DEEPSEEK_API_KEY=""  # read from the stack's secret, as the Lambdas do
+export DEEPSEEK_API_KEY="" FALLBACK_API_KEY=""  # read from the stack's secrets, as the Lambdas do
