@@ -116,7 +116,7 @@ deploy: build/lambda ## build and deploy the SAM stack (settings in .env.aws)
 	$(SAM) build --use-container --template template.yaml && \
 	$(SAM) deploy --stack-name $$STACK --region $$AWS_DEFAULT_REGION --resolve-s3 --capabilities CAPABILITY_IAM \
 	  --no-confirm-changeset --no-fail-on-empty-changeset \
-	  --parameter-overrides EnableBankingRedirectUrl=https://localhost:8000/callback \
+	  --parameter-overrides EnableBankingRedirectUrl=$${CLOUD_ENABLE_BANKING_REDIRECT_URL:-https://localhost:8000/callback} \
 	    $${CLOUD_ENABLE_BANKING_APP_ID:+EnableBankingAppId=$$CLOUD_ENABLE_BANKING_APP_ID} && \
 	$(AWS_CLI) cloudformation describe-stacks --stack-name $$STACK --query "Stacks[0].Outputs" --output table && \
 	{ [ -z "$$ALERT_EMAIL" ] || $(MAKE) --no-print-directory budget; }
