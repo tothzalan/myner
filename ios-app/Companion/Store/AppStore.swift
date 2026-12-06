@@ -89,6 +89,21 @@ final class AppStore {
     /// What Home shows under "Needs you": at most three, minus the ones being answered.
     var needsYou: [Proposal] { ProposalList.visible(proposals.value ?? [], hiding: decisions.hidden) }
 
+    /// Cards waiting behind the three on Home, for the weekly recap.
+    var queuedCount: Int { (proposals.value ?? []).filter { $0.status == .queued }.count }
+
+    /// Cards the user has opened: the rest wear a "New" pill, and the Home tab counts them.
+    private static let openedKey = "otis.openedProposals"
+    private(set) var openedProposals: Set<String> = Set(UserDefaults.standard.stringArray(forKey: AppStore.openedKey) ?? [])
+    var unseenCount: Int { needsYou.filter { !openedProposals.contains($0.id) }.count }
+    func markOpened(_ id: String) {
+        guard openedProposals.insert(id).inserted else { return }
+        UserDefaults.standard.set(Array(openedProposals), forKey: Self.openedKey)
+    }
+
+    /// A tapped notification about a card: Home opens that card.
+    var proposalToOpen: String?
+
     /// The newest run that has ended: screens that show Otis's work reload when it changes.
     var lastFinishedRun: String {
         recentActivity.first { !$0.phase.isActive }?.wakeId ?? userId
@@ -113,6 +128,10 @@ final class AppStore {
             }
             notifier.onDecision = { [weak self] proposalId, itemId, decision in
                 Task { await self?.decideFromNotification(proposalId, itemId: itemId, decision) }
+            }
+            notifier.onOpenProposal = { [weak self] proposalId, itemId in
+                self?.proposalToOpen = proposalId
+                Task { await self?.feedback(itemId, .opened) }
             }
             // No notification prompt at launch: it is asked when the user keeps their first watcher
             // (see askForNotificationsIfNeeded), the moment a notification starts to mean something.

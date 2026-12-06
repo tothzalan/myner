@@ -40,7 +40,7 @@ SCENARIOS = [
         "spotify_rise",
         "background",
         smoke=True,
-        note="Spotify 1,000 -> 2,000 HUF this month: exactly one card, right amounts, cites the new charge.",
+        note="Spotify 1,790 -> 2,190 HUF this month: exactly one card, right amounts, cites the new charge.",
     ),
     Scenario(
         "spotify_chat",

@@ -106,7 +106,12 @@ class ScheduleArgs(BaseModel):
 
 class SaveDashboardArgs(BaseModel):
     name: str = Field(description="Slug: lowercase letters, digits, dashes")
-    title: str = Field(max_length=100)
+    title: str = Field(max_length=100, description="What the chart shows, e.g. 'Food spending by week'")
+    caption: str | None = Field(
+        None,
+        max_length=160,
+        description="Period and definition in plain words, e.g. 'Food = groceries + takeaway, 28 Nov to 6 Dec'",
+    )
     spec: dict[str, Any] | None = Field(
         None,
         description=(
@@ -308,6 +313,10 @@ def save_dashboard(ctx: ToolContext, a: SaveDashboardArgs) -> dict[str, Any]:
             or not all(isinstance(p, dict) and "label" in p and isinstance(p.get("value"), (int, float)) for p in pts)
         ):
             raise ToolError("Myner Chart v1 needs a non-empty 'points' list of {'label': str, 'value': number}")
+    # The app titles a chart from its spec: carry the saved title (and caption) in, so it never reads "Chart".
+    spec = {**spec, "title": spec.get("title") or a.title}
+    if a.caption and not spec.get("caption"):
+        spec["caption"] = a.caption
     blob = json.dumps(spec).encode()
     if len(blob) > 1_000_000:
         raise ToolError("spec too large (max 1 MB); aggregate the data first")
@@ -320,6 +329,9 @@ def save_dashboard(ctx: ToolContext, a: SaveDashboardArgs) -> dict[str, Any]:
             "sk": f"dash#{a.name}",
             "name": a.name,
             "title": a.title,
+            "caption": a.caption,
+            # Charts made answering a chat question stay with that answer; "Your money" lists the others.
+            "origin": "chat" if ctx.wake.kind == "chat" else "background",
             "key": key,
             "updated_at": utcnow().isoformat(),
         }
@@ -489,7 +501,9 @@ TOOLS.update(
                 "propose",
                 "Ask the user one thing, as a card they answer with one tap (not in chat). Give the fact, "
                 "because (from their data), the yes-button action, its exact effect, and the transaction ids "
-                "behind it. The platform shows three at a time and queues the rest, and decides whether it may "
+                "behind it. When a price changed or a fee is found, also give was/now/period (and alternative "
+                "for a cheaper option) so the card shows the change and the yearly cost in numbers. "
+                "The platform shows three at a time and queues the rest, and decides whether it may "
                 "notify: never hold a card back because others are waiting.",
                 _pt.ProposeArgs,
                 _pt.propose,

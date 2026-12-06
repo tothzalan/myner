@@ -11,6 +11,8 @@ struct WatchingView: View {
     @State private var asking: AskRequest?
     @State private var toggling: Set<String> = []
     @State private var toggleError: String?
+    @State private var summary: WatchingSummary?
+    @State private var facts: FirstLookFacts?
 
     struct AskRequest: Identifiable {
         let id = UUID()
@@ -28,6 +30,13 @@ struct WatchingView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     OtisSays(mood: .calm, avatar: 48, text: intro)
+                    if let header {
+                        Text(header)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 4)
+                            .privacySensitive()
+                    }
                     if let status = statusLine {
                         Text(status).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.primary)
                             .padding(.horizontal, 4)
@@ -97,6 +106,19 @@ struct WatchingView: View {
         }
     }
 
+    /// "I'm watching 14 payees and 2 accounts. Found so far: 46,800 Ft a year." From the server's summary
+    /// when it has one, else counted from what the app already has (no money figure then).
+    private var header: String? {
+        let accounts = (store.sources.value ?? []).reduce(0) { $0 + $1.accounts.count }
+        let payees = (store.firstLookFacts ?? facts)?.recurring?.count
+        return WatcherCopy.watchingHeader(
+            payees: summary?.payees ?? payees,
+            accounts: summary?.accounts ?? (accounts > 0 ? accounts : nil),
+            foundYearly: summary?.foundYearly,
+            currency: summary?.currency ?? store.glance.value?.currency
+        )
+    }
+
     private var intro: String {
         if load.value == nil { return load.error == nil ? "Let me find your automations…" : "These are the automations I set up for you." }
         if watchers.isEmpty { return "No automations yet. Pick an idea below, or tell me what you want checked, and I'll set it up." }
@@ -144,6 +166,9 @@ struct WatchingView: View {
         async let p: Void = store.loadProposals()
         do { load.send(.succeeded(try await store.api.watchers())) } catch { load.send(.failed(error.localizedDescription)) }
         _ = await (r, p)
+        // Both are optional extras for the header: an older server without them just shows less.
+        summary = try? await store.api.watchingSummary()
+        if summary?.payees == nil, store.firstLookFacts == nil { facts = try? await store.api.firstLookFacts() }
     }
 
     /// The card's switch: on (active) or paused. The list updates from the server's answer.
@@ -205,9 +230,16 @@ private struct AutomationCard<Detail: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .privacySensitive()
                     WhenThen(watcher: watcher)
+                    if let made = WatcherCopy.provenance(watcher) {
+                        Text(made)
+                            .font(.caption)
+                            .foregroundStyle(Theme.mute)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     TimelineView(.periodic(from: .now, by: 30)) { ctx in
                         Text(watcher.state == .preview
-                            ? WatcherCopy.builtBy(watcher)
+                            ? (WatcherCopy.provenance(watcher) == nil ? WatcherCopy.builtBy(watcher) : WatcherCopy.statusLine(watcher, now: ctx.date))
                             : WatcherCopy.statusLine(watcher, now: ctx.date))
                             .font(.caption)
                             .foregroundStyle(watcher.state == .broken ? Theme.amberText : Theme.mute)

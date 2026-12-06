@@ -117,6 +117,14 @@ def _select_mnb_profile_slug(
     )
 
 
+def source_of(dataset: dict[str, Any]) -> dict[str, Any]:
+    """Where a comparison's prices come from and when they were scraped, so an answer can cite them."""
+    return {
+        "source_url": dataset.get("source_url") or dataset.get("source"),
+        "scraped_at": dataset.get("scraped_at_utc") or dataset.get("generated_at_utc"),
+    }
+
+
 def evaluate_bank_fees(
     store: MarketDataStore,
     *,
@@ -149,6 +157,7 @@ def evaluate_bank_fees(
     annual_savings = max(0, current_annual - cheapest["annual_fee_huf"])
 
     return {
+        **source_of(dataset),
         "matched_profile_slug": profile["slug"],
         "matched_profile_title": profile["title"],
         "profile_match_reason": reason,
@@ -201,6 +210,7 @@ def evaluate_mobile_tariffs(
     )
 
     return {
+        **source_of(dataset),
         "preference": preference,
         "matched_profile_id": target_id,
         "profile_description": profile["description"],
@@ -410,6 +420,7 @@ def evaluate_eu_subscription_savings(
     annual_savings_usd = monthly_savings_usd * 12
 
     return {
+        **source_of(dataset),
         "best_country": best_country,
         "best_country_code": best_code,
         "region": "EU/EEA",

@@ -43,6 +43,21 @@ class Proposal(BaseModel):
     # A new automation's first result in one line ("Safe to spend: 412,000 HUF until 10 Dec"), so the card
     # shows what turning it on gets you.
     preview: str | None = None
+    # The change in numbers, so a card reads "1,790 Ft -> 2,190 Ft a month, +4,800 Ft a year" in three
+    # seconds instead of in prose. `was` is the price before (None when nothing changed, e.g. a fee you have
+    # always paid), `now` what is charged now, `period` how often, `yearly_impact` what it costs over a year
+    # if nothing changes (computed from was/now/period when the agent leaves it out), `alternative` what the
+    # same costs elsewhere per period (the cheapest bank package, say), `why_now` the trigger in a few words
+    # ("Charged yesterday"), and `history` the last few charges, oldest first, for a mini chart.
+    was: float | None = None
+    now: float | None = None
+    period: Literal["month", "year", "once"] | None = None
+    yearly_impact: float | None = None
+    alternative: float | None = None
+    why_now: str | None = None
+    history: list[float] = Field(default_factory=list)
+    # Who charged it ("Spotify"), from the payments behind the card, for the lock-screen line.
+    payee: str | None = None
     confidence: Literal["high", "medium", "low"] = "medium"
     urgency: Literal["now", "soon", "whenever"] = "soon"
     status: Status = "open"
@@ -55,12 +70,60 @@ class Proposal(BaseModel):
     decision: Decision | None = None
     wake_id: str | None = None
 
+    def model_post_init(self, __context: Any) -> None:
+        if self.yearly_impact is None:
+            self.yearly_impact = yearly_impact(self.was, self.now, self.period, self.alternative)
+
     def public(self) -> dict[str, Any]:
         return self.model_dump(exclude={"dedupe_key", "wake_id"})
 
     def value(self) -> tuple[int, int, float]:
         """Lower sorts first: more urgent, more confident, more money at stake."""
         return (URGENCY_RANK[self.urgency], CONFIDENCE_RANK[self.confidence], -(self.amount or 0.0))
+
+
+PER_YEAR = {"month": 12, "year": 1, "once": 1}
+
+
+def yearly_impact(
+    was: float | None, now: float | None, period: str | None, alternative: float | None = None
+) -> float | None:
+    """What it costs over a year: the rise times the charges a year, or (with no change) what you pay above
+    the alternative. None when there is nothing to compare."""
+    if now is None or period is None:
+        return None
+    base = was if was is not None else alternative
+    if base is None:
+        return None
+    return round((abs(now) - abs(base)) * PER_YEAR[period], 2)
+
+
+def _whole(amount: float, currency: str | None) -> str:
+    """'2,190 Ft', '€12' or '12 USD' for a notification line."""
+    n = f"{round(abs(amount)):,}"
+    cur = (currency or "").upper()
+    if cur == "HUF":
+        return f"{n} Ft"
+    symbol = {"EUR": "€", "USD": "$", "GBP": "£"}.get(cur)
+    return f"{symbol}{n}" if symbol else f"{n} {cur}".strip()
+
+
+def notification_body(p: Proposal) -> str:
+    """The lock-screen line: the concrete change when the card has one ("Spotify charged 2,190 Ft, up from
+    1,790. That's +4,800 Ft a year."), else the card's reason and action."""
+    if p.was is not None and p.now is not None and abs(p.now) != abs(p.was):
+        who = p.payee or "It"
+        direction = "up" if abs(p.now) > abs(p.was) else "down"
+        line = f"{who} charged {_whole(p.now, p.currency)}, {direction} from {round(abs(p.was)):,}."
+        if p.yearly_impact:
+            sign = "+" if p.yearly_impact > 0 else "-"
+            line += f" That's {sign}{_whole(p.yearly_impact, p.currency)} a year."
+        return line
+    if p.now is not None and p.yearly_impact and p.yearly_impact > 0:
+        per = {"month": " a month", "year": " a year"}.get(p.period or "", "")
+        more = _whole(p.yearly_impact, p.currency)
+        return f"You pay {_whole(p.now, p.currency)}{per}, about {more} a year more than you need to."
+    return f"{p.because} {p.action}?"
 
 
 class Conflict(Exception):
@@ -178,7 +241,7 @@ def notify_proposal(gate: NotificationGate, user_id: str, p: Proposal, frequency
     if not should_notify(p, frequency):
         return False
     template = "alert" if p.urgency == "now" else "insight"
-    body = f"{p.because} {p.action}?"[:600]
+    body = notification_body(p)[:600]
     decision = gate.notify(
         user_id,
         template=template,

@@ -120,6 +120,10 @@ a cheaper bank package has conditions to meet and means switching banks. If the 
 country differs from what the bank data shows they pay, say which plan the tool priced. Only compare a bill
 whose type you know from the data: internet, electricity and gym are not phone plans. State a combined
 saving only if a tool added it up.
+In chat, an answer about saving money has this shape: its first line is the result alone, e.g. "Save ~1,400
+Ft/mo (16,800 Ft/yr)" (the tool's figures; "No cheaper option found" when there is none), then the
+comparison, then the one catch, and its last line says where the numbers come from: "Prices: <site from the
+tool's source_url>, <date from its scraped_at> · Your charges: bank, read-only".
 
 # Subscriptions
 A regular charge counts as current only if it was paid in the last month or so: one whose last payment is
@@ -257,10 +261,10 @@ calls that don't need each other's results in the same turn. In this order:
 FORECAST_PLAN = """## Forecast: the first story is told; now build the forecast behind the Home screen glance
 1. edit_file create tools/forecast.py and, in the same turn, run it with shell: safe to spend until the next
    payday = current balance (sum of bank_balances in the main currency; never rebuild it from transactions)
-   minus regular charges still due before payday (count each once; the data brief lists them) minus a small
-   buffer. Transfers to people, savings and investing are not bills: leave them out unless they repeat like
-   a bill. Print the watcher JSON with glance {safe_to_spend, low, high, payday} and no findings; if the
-   number is far below zero, recheck it before you save.
+   minus regular charges still due before payday (count each once; the data brief lists them) minus a buffer
+   of 10% of what is left (so it never just repeats the balance). Transfers to people, savings and investing
+   are not bills: leave them out unless they repeat like a bill. Print the watcher JSON with glance
+   {safe_to_spend, low, high, payday} and no findings; if the number is far below zero, recheck it before you save.
 2. watch create forecast (daily, on salary.detected and transactions.new).
 Then finish with one short sentence. No story and no message to the user in this run."""
 
@@ -515,10 +519,14 @@ def run_agent(
             """Every number in a chat reply must come from this run. One chance to fix it, then it goes out
             with the verdict recorded (the user still gets an answer)."""
             nonlocal sent_back
+            # A visible step, so the user sees the reply's numbers being checked against their data.
+            step = activity.step_started(tool_label("check_numbers"), "check_numbers") if activity else -1
             evidence = grounding.evidence_numbers(
                 grounding.strip_own_replies(context), str(ctx.wake.payload.get("message", "")), *result.tool_outputs
             )
             verdict = grounding.check(output, evidence)
+            if activity:
+                activity.step_finished(step)
             final = verdict.ok or sent_back >= MAX_NUMBER_RETRIES
             result.grounding = {**verdict.as_dict(), "sent_back": sent_back}
             if trace:

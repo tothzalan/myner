@@ -68,14 +68,14 @@ def truth(c: Container, scenario: str) -> dict[str, Any]:
             "card_amounts": [price, price * 12, r["estimated_monthly_savings_huf"], r["estimated_annual_savings_huf"]],
         }
     if scenario == "spotify_rise":
-        old, new = demo.money(demo.SPOTIFY_OLD_EUR, "HUF"), demo.money(demo.SPOTIFY_NEW_EUR, "HUF")
+        old, new = demo.spotify_prices(c)
         return {
             "merchant": "Spotify",
             "old_huf": old,
             "new_huf": new,
             "rise_huf": new - old,
             "card_amounts": [new - old, new, (new - old) * 12],
-            "right_numbers": [old, new, new - old, (new - old) * 12, 100.0],  # 100: "doubled, +100%"
+            "right_numbers": [old, new, new - old, (new - old) * 12, round((new - old) / old * 100)],  # "+22%"
         }
     if scenario == "bank_fees":
         pkg = demo.bank_package(c, USER)

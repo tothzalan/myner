@@ -210,6 +210,26 @@ class ProposeArgs(BaseModel):
     )
     evidence: list[str] = Field(default_factory=list, description="bank_transactions.id values behind the numbers")
     amount: float | None = Field(None, description="Money at stake, if any (in the currency of the payments)")
+    was: float | None = Field(
+        None, description="When a price changed: what it cost before, per period (positive), from your script"
+    )
+    now: float | None = Field(
+        None, description="When a price changed or a fee is found: what it costs now, per period (positive)"
+    )
+    period: Literal["month", "year", "once"] | None = Field(
+        None, description="How often was/now are charged; give it whenever you give now"
+    )
+    yearly_impact: float | None = Field(
+        None,
+        description="What it costs over a year if nothing changes; leave it out and the platform computes it "
+        "from was/now/period (or now/alternative)",
+    )
+    alternative: float | None = Field(
+        None, description="What the same costs elsewhere per period, e.g. the cheapest bank package from the tool"
+    )
+    why_now: str | None = Field(
+        None, description="The trigger in a few words, e.g. 'Charged yesterday' or 'Renews Friday'", max_length=40
+    )
     confidence: Literal["high", "medium", "low"] = "medium"
     urgency: Literal["now", "soon", "whenever"] = Field(
         "soon", description="now: money leaves or falls short within 48 h; soon: this week; whenever"
@@ -265,6 +285,37 @@ def _currency(ctx: ToolContext, ids: list[str]) -> str | None:
         conn.close()
 
 
+def _charges(ctx: ToolContext, ids: list[str], title: str = "") -> dict[str, Any]:
+    """From the payments behind a card: who it is about and that payee's last four charges (positive, oldest
+    first) for the card's mini chart. A card often cites other payees for context, so the payee is the one
+    its title names, else the one cited most; charges from anyone else stay out of the chart."""
+    if not ids:
+        return {}
+    conn = ctx.checkout.connect()
+    try:
+        marks = ",".join("?" for _ in ids)
+        rows = conn.execute(
+            f"SELECT amount, counterparty FROM bank_transactions WHERE id IN ({marks}) AND amount < 0 "
+            "ORDER BY booking_date DESC",
+            ids,
+        ).fetchall()
+    except sqlite3.Error:
+        return {}
+    finally:
+        conn.close()
+    counts: dict[str, int] = {}
+    for r in rows:
+        if r[1]:
+            counts[r[1]] = counts.get(r[1], 0) + 1
+    named = [p for p in counts if p.lower() in title.lower()]
+    payee = named[0] if len(named) == 1 else (max(counts, key=lambda p: counts[p]) if len(counts) == 1 else None)
+    mine = [r for r in rows if payee is None or r[1] == payee][:4]
+    return {
+        "history": [round(abs(float(r[0])), 2) for r in reversed(mine)] if payee or len(counts) <= 1 else [],
+        "payee": ctx.pseudo.unmask(payee) if payee else None,
+    }
+
+
 def propose(ctx: ToolContext, a: ProposeArgs) -> dict[str, Any]:
     if ctx.wake.kind == "chat":
         raise ToolError("in chat, just ask the user; propose is for things you find in the background")
@@ -292,7 +343,14 @@ def propose(ctx: ToolContext, a: ProposeArgs) -> dict[str, Any]:
         urgency=a.urgency,
         watcher_id=a.watcher_id,
         dashboard=a.dashboard,
-        currency=_currency(ctx, evidence) if a.amount is not None else None,
+        currency=_currency(ctx, evidence) if a.amount is not None or a.now is not None else None,
+        was=a.was,
+        now=a.now,
+        period=a.period,
+        yearly_impact=a.yearly_impact,
+        alternative=a.alternative,
+        why_now=ctx.pseudo.unmask(a.why_now) if a.why_now else None,
+        **_charges(ctx, evidence, a.title),
         dedupe_key=a.dedupe_key,
         expires_at=(utcnow() + timedelta(days=a.expires_in_days)).isoformat(),
         wake_id=ctx.wake.id,

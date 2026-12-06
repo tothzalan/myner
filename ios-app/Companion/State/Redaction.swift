@@ -106,6 +106,31 @@ enum WatcherCopy {
         return "Built by Otis · \(shortDate(d))"
     }
 
+    /// "Built by Otis on 5 Dec because your subscriptions renew on different days." on every card, so it's
+    /// clear he made it himself and why. Nil when there is no reason to give (the card keeps `builtBy`).
+    static func provenance(_ w: Watcher) -> String? {
+        guard let reason = w.because?.trimmingCharacters(in: .whitespacesAndNewlines), !reason.isEmpty else { return nil }
+        let on = w.createdAt.flatMap(ISO8601.parse).map { " on \(shortDate($0))" } ?? ""
+        let because = reason.prefix(1).lowercased() + reason.dropFirst()
+        let line = "Built by Otis\(on) because \(because)"
+        return line.hasSuffix(".") ? line : line + "."
+    }
+
+    /// The Automations header in Otis's words: "I'm watching 14 payees and 2 accounts. Found so far:
+    /// 46,800 Ft a year." Each part is left out when unknown; nil when nothing is known yet.
+    static func watchingHeader(payees: Int?, accounts: Int?, foundYearly: Double?, currency: String?) -> String? {
+        func count(_ n: Int, _ one: String) -> String { n == 1 ? "1 \(one)" : "\(n) \(one)s" }
+        var watched: [String] = []
+        if let payees, payees > 0 { watched.append(count(payees, "payee")) }
+        if let accounts, accounts > 0 { watched.append(count(accounts, "account")) }
+        var out: [String] = []
+        if !watched.isEmpty { out.append("I'm watching \(watched.joined(separator: " and ")).") }
+        if let foundYearly, foundYearly > 0 {
+            out.append("Found so far: \(Money.format(foundYearly.rounded(), currency: currency ?? "", cents: false)) a year.")
+        }
+        return out.isEmpty ? nil : out.joined(separator: " ")
+    }
+
     static func builtFrom(_ w: Watcher) -> String {
         guard let d = w.createdAt.flatMap(ISO8601.parse) else { return "Built by Otis from your payments." }
         return "Built by Otis on \(shortDate(d)), from your payments."

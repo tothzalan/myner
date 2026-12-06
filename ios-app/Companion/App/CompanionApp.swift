@@ -50,7 +50,8 @@ struct RootView: View {
             case .ready:
                 TabView {
                     Tab("Home", systemImage: "house.fill") { HomeView() }
-                    Tab("Automations", systemImage: "clock.arrow.circlepath") { WatchingView() }
+                        .badge(store.unseenCount)
+                    Tab("Automations", systemImage: "binoculars.fill") { WatchingView() }
                     Tab("You", systemImage: "person.crop.circle") { YouView() }
                 }
                 .demoTools(active: !store.isAddingSource)

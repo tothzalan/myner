@@ -34,7 +34,38 @@ TOOL_LABELS = {
     "compare_bank_account_fees": "Comparing bank account fees",
     "compare_mobile_tariffs": "Checking mobile phone plans",
     "find_cheapest_eu_subscription_country": "Comparing subscription prices",
+    "check_numbers": "Checking the numbers",
 }
+
+# Well-known merchants a label may name ("Finding your Spotify charges"): public brands, never a person or a
+# private payee, so the label still says only what kind of work is going on.
+PUBLIC_MERCHANTS = (
+    "Spotify",
+    "Netflix",
+    "HBO Max",
+    "Disney+",
+    "YouTube",
+    "Apple",
+    "iCloud",
+    "Google",
+    "Amazon",
+    "Adobe",
+    "Microsoft",
+    "Telekom",
+    "Yettel",
+    "Vodafone",
+    "MVM",
+    "Revolut",
+    "Wolt",
+    "Bolt",
+    "Foodora",
+    "Uber",
+)
+
+
+def _merchant(text: str) -> str | None:
+    low = text.lower()
+    return next((m for m in PUBLIC_MERCHANTS if m.lower() in low), None)
 
 
 def tool_label(name: str, raw_args: str = "") -> str:
@@ -48,6 +79,12 @@ def tool_label(name: str, raw_args: str = "") -> str:
     if name == "shell":
         cmd = str(args.get("command", ""))
         if "bank.db" in cmd or "sqlite" in cmd:
+            if who := _merchant(cmd):
+                return f"Finding your {who} charges"
+            if "bank_fee" in cmd:
+                return "Finding your bank fees"
+            if "subscription" in cmd:
+                return "Finding your subscriptions"
             return "Reading your transactions"
         if "tools/" in cmd:
             return "Using one of my helpers"
@@ -59,6 +96,14 @@ def tool_label(name: str, raw_args: str = "") -> str:
         return "Checking my notes"
     if name == "memory":
         return "Checking what I know about you" if args.get("command") == "view" else "Remembering something about you"
+    if name == "find_cheapest_eu_subscription_country":
+        subs = args.get("subscriptions") or []
+        if isinstance(subs, list) and len(subs) == 1 and (who := _merchant(str(subs[0]))):
+            return f"Comparing {who} prices across EU countries"
+        if isinstance(subs, list) and subs:
+            return f"Comparing prices of {len(subs)} subscriptions across EU countries"
+    if name == "compare_bank_account_fees":
+        return "Comparing your bank fees with 20 Hungarian account packages"
     return TOOL_LABELS.get(name, "Working on it")
 
 

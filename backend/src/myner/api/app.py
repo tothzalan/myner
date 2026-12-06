@@ -65,6 +65,10 @@ class Dashboard(BaseModel):
     name: str
     title: str
     updated_at: str
+    caption: str | None = None
+    # "chat" for a chart made answering a question (it stays with that answer, off "Your money"), else
+    # "background" (built by Otis on his own, or by the platform).
+    origin: str = "background"
 
 
 @app.get("/health")
@@ -108,7 +112,16 @@ def recent_activity(user_id: str, limit: int = 5, c: Container = Depends(contain
 @app.get("/users/{user_id}/dashboards")
 def dashboards(user_id: str, c: Container = Depends(container)) -> list[Dashboard]:
     rows = c.state.query(f"user#{user_id}", "dash#", newest_first=False)
-    listed = {r["name"]: Dashboard(name=r["name"], title=r["title"], updated_at=r["updated_at"]) for r in rows}
+    listed = {
+        r["name"]: Dashboard(
+            name=r["name"],
+            title=r["title"],
+            updated_at=r["updated_at"],
+            caption=r.get("caption"),
+            origin=r.get("origin") or "background",
+        )
+        for r in rows
+    }
     for name, chart in loop.regular_payments_dashboards(c, user_id).items():
         listed.setdefault(name, Dashboard(name=name, title=chart["title"], updated_at=utcnow().isoformat()))
     return list(listed.values())

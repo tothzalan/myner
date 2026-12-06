@@ -59,6 +59,120 @@ enum CardCopy {
         guard let amount = p.amount, let currency = p.currency ?? fallbackCurrency else { return nil }
         return Money.format(amount, currency: currency, cents: false)
     }
+
+    /// "1 990 Ft → 2 490 Ft a month": the change itself, when Otis gave both sides.
+    static func change(_ p: Proposal, fallbackCurrency: String?) -> String? {
+        guard let now = p.now, let currency = p.currency ?? fallbackCurrency else { return nil }
+        let per = switch p.period { case "month": " a month"; case "year": " a year"; default: "" }
+        let fmt = { (v: Double) in Money.format(v, currency: currency, cents: false) }
+        if let was = p.was, was != now { return "\(fmt(was)) → \(fmt(now))\(per)" }
+        // A fee card: what you pay against the cheapest elsewhere.
+        if p.was == nil, let alt = p.alternative, alt < now { return "\(fmt(now))\(per) · from \(fmt(alt)) elsewhere" }
+        return nil
+    }
+
+    /// It costs more than before (a price rise), as opposed to a saving on offer.
+    static func rising(_ p: Proposal) -> Bool {
+        guard let was = p.was, let now = p.now else { return false }
+        return now > was
+    }
+
+    /// "+6 000 Ft a year if nothing changes" for something that costs more; "About 34 800 Ft a year" for a
+    /// saving on offer. Nil without a yearly figure.
+    static func yearly(_ p: Proposal, fallbackCurrency: String?) -> String? {
+        guard let impact = p.yearlyImpact, impact.rounded() != 0, let currency = p.currency ?? fallbackCurrency else { return nil }
+        let amount = Money.format(abs(impact).rounded(), currency: currency, cents: false)
+        return rising(p) ? "+\(amount) a year if nothing changes" : "About \(amount) a year"
+    }
+
+    /// The one line under the buttons that says what tapping does, so trust is at the point of decision.
+    static func promise(_ p: Proposal) -> String {
+        switch p.kind {
+        case .action: "Nothing changes until you say so."
+        case .watcher: "Nothing changes at your bank. Turn it off any time."
+        case .question: "I'll just remember your answer."
+        }
+    }
+
+    /// Who a price change is about ("Spotify" from "Spotify doubled its price"), when the title starts with a name.
+    static func payee(_ p: Proposal) -> String? {
+        if let named = p.payee?.trimmingCharacters(in: .whitespaces), !named.isEmpty, p.was != nil { return named }
+        guard p.was != nil, p.now != nil, let first = p.title.split(separator: " ").first.map(String.init),
+              first.first?.isUppercase == true, !["You", "Your", "I", "A", "The", "New"].contains(first) else { return nil }
+        return first
+    }
+
+    /// The question a card's "Ask about this" sends at once, with the card's context in it.
+    static func question(_ p: Proposal) -> String {
+        if let name = payee(p), rising(p) { return "Can I pay less for \(name)?" }
+        return "Tell me more about this: \(p.title)"
+    }
+}
+
+/// What Home's top row says and shows: Otis's face, his line, and the questions under the reply field.
+/// Pure, so every branch is tested.
+enum HomeCopy {
+    /// Otis is the status light: thinking while he works, glad when he found something, asleep only when
+    /// paused and never while cards wait.
+    static func mood(glance: OtisView.Mood?, busy: Bool, waiting: Int, paused: Bool) -> OtisView.Mood {
+        if busy { return .thinking }
+        if paused { return .sleeping }
+        if waiting > 0 { return .glad }
+        let m = glance ?? .calm
+        return m == .sleeping ? .calm : m
+    }
+
+    static func greeting(hour: Int, name: String) -> String {
+        "\(hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening"), \(name)."
+    }
+
+    /// The bubble states the newest finding instead of counting cards; while he works it says what he's doing.
+    static func bubble(greeting: String, working: String?, top: Proposal?, paused: Bool, headline: String?) -> String {
+        if let working { return working }
+        if paused { return "\(greeting) I'm resting. Wake me in You when you want me watching again." }
+        if let top, top.kind == .watcher { return "\(greeting) I built \(top.title) for you. Want it on?" }
+        if let top { return "\(greeting) \(sentence(top.title))" }
+        if let headline, !headline.isEmpty { return "\(greeting) \(sentence(headline))" }
+        return greeting
+    }
+
+    /// Two or three questions from the user's own data; one tap sends them.
+    static func suggestions(cards: [Proposal], glance: Glance?) -> [String] {
+        var out: [String] = []
+        for p in cards where CardCopy.payee(p) != nil && CardCopy.rising(p) {
+            out.append(CardCopy.question(p))
+        }
+        if let g = glance, !g.paused, let safe = g.safeToSpend, let days = g.daysToPayday, days > 0,
+           let perDay = GlanceCopy.perDay(safe, days: days, currency: g.currency) {
+            out.append("Why \(perDay.replacingOccurrences(of: "≈ ", with: ""))?")
+        }
+        out += ["What are my subscriptions?", "Where did my money go this week?"]
+        var seen = Set<String>()
+        return Array(out.filter { seen.insert($0).inserted }.prefix(3))
+    }
+
+    /// The strip safe-to-spend shrinks to when a finding is the hero: "about 340 000 Ft until payday · ≈ 85 000 Ft a day".
+    static func strip(_ g: Glance) -> String? {
+        guard let spend = GlanceCopy.spend(g) else { return nil }
+        let perDay = g.daysToPayday.flatMap { d in g.safeToSpend.flatMap { GlanceCopy.perDay($0, days: d, currency: g.currency) } }
+        return [spend.amount + " until payday", perDay].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// The notification budget, made visible under "Needs you".
+    static func guardrail(queued: Int) -> String {
+        let base = "I interrupt you at most once a day."
+        switch queued {
+        case 0: return base
+        case 1: return base + " 1 more thing is waiting for your weekly recap."
+        default: return base + " \(queued) more are waiting for your weekly recap."
+        }
+    }
+
+    private static func sentence(_ s: String) -> String {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let last = t.last else { return t }
+        return ".!?".contains(last) ? t : t + "."
+    }
 }
 
 /// A short confirmation after a decision, in Otis's voice.
@@ -134,7 +248,7 @@ struct DecisionBook: Equatable, Sendable {
     static func confirmation(_ p: Proposal, _ d: Decision) -> String {
         switch (d, p.kind) {
         case (.approve, .watcher): return "Done. \(p.title) is on. You'll find it in Automations."
-        case (.approve, _): return "Done. I'll take it from here."
+        case (.approve, _): return "On it. I'll show you what I find."
         case (.notNow, _): return "Okay, I'll leave it for now."
         case (.never, _): return "Got it. You'll see fewer like this."
         }
