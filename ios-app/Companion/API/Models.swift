@@ -88,7 +88,15 @@ struct DashboardInfo: Codable, Identifiable, Hashable, Sendable {
     let name: String
     let title: String
     let updatedAt: String
+    /// The period and definition, e.g. "Food = groceries + takeaway, 28 Nov–6 Dec" (newer servers).
+    var caption: String? = nil
+    /// Where it was made: "chat" for a one-off answer, "watcher" or "money" for kept charts (newer servers).
+    var origin: String? = nil
     var id: String { name }
+
+    /// Your money lists only kept charts: a one-off chart from chat stays in its conversation.
+    /// Without an origin (older servers) every chart is listed, as before.
+    var listedInMoney: Bool { origin?.lowercased() != "chat" }
 }
 
 /// One turn of `GET /users/{id}/chats` (memory.db chat_turns).

@@ -156,8 +156,10 @@ def test_agent_wake_calls_all_three_market_platform_tools(c):
 
     (act,) = activity.recent(c.state, "bob", 1)
     labels = [s["label"] for s in act["steps"]]
-    assert labels == [
-        "Comparing bank account fees",
+    assert labels[:3] == [
+        "Comparing your bank fees with 20 Hungarian account packages",
         "Checking mobile phone plans",
-        "Comparing subscription prices",
+        "Comparing prices of 3 subscriptions across EU countries",
     ]
+    assert "Checking the numbers" in labels  # the number check on the reply is a visible step
+    assert "source_url" in tool_outputs and "scraped_at" in tool_outputs  # so the answer can cite them

@@ -50,10 +50,10 @@ struct RootView: View {
             case .ready:
                 TabView {
                     Tab("Home", systemImage: "house.fill") { HomeView() }
-                    Tab("Automations", systemImage: "clock.arrow.circlepath") { WatchingView() }
+                        .badge(store.unseenCount)
+                    Tab("Automations", systemImage: "binoculars.fill") { WatchingView() }
                     Tab("You", systemImage: "person.crop.circle") { YouView() }
                 }
-                .demoTools(active: !store.isAddingSource)
                 .fullScreenCover(
                     isPresented: Binding(
                         get: { store.isAddingSource },
@@ -65,5 +65,11 @@ struct RootView: View {
             }
         }
         .animation(.snappy, value: store.gate)
+        // The presenter's tools reach every screen: Control-Option-D, the otisdemo:// link, or a long press on
+        // Otis on Home. While the add-a-bank cover is up, that cover hosts them instead.
+        .demoTools(active: !store.isAddingSource)
+        .onOpenURL { url in
+            if url.scheme == "otisdemo" { store.demoPanelOpen = true }
+        }
     }
 }

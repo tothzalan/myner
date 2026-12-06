@@ -176,7 +176,7 @@ struct MoneyOverviewView: View {
 
     private func loadDashboards() async {
         if let list = try? await store.api.dashboards() {
-            dashboards = list
+            dashboards = list.filter(\.listedInMoney)
         }
     }
 }

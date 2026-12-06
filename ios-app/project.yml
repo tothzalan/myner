@@ -40,6 +40,10 @@ targets:
           - UIInterfaceOrientationPortrait
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # The presenter's hidden demo tools: xcrun simctl openurl booted otisdemo://tools
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.hackathon.companion.demo
+            CFBundleURLSchemes: [otisdemo]
   OtisWidget:
     type: app-extension
     platform: iOS

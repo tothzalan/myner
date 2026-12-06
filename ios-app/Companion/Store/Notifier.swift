@@ -12,6 +12,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     var onFeedback: ((String, Feedback) -> Void)?
     var onDecision: ((_ proposalId: String, _ itemId: String, Decision) -> Void)?
+    /// The notification itself was tapped: open that card.
+    var onOpenProposal: ((_ proposalId: String, _ itemId: String) -> Void)?
 
     private var categories: [String: UNNotificationCategory] = [:]
 
@@ -114,8 +116,12 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         let proposalId = info["proposal_id"] as? String
         await MainActor.run {
             if let proposalId {
-                // Tapping the notification itself just opens the app.
-                if let decision = Decision(rawValue: actionId) { self.onDecision?(proposalId, itemId, decision) }
+                if let decision = Decision(rawValue: actionId) {
+                    self.onDecision?(proposalId, itemId, decision)
+                } else if actionId == UNNotificationDefaultActionIdentifier {
+                    // Tapping the notification itself opens the card it is about.
+                    self.onOpenProposal?(proposalId, itemId)
+                }
             } else {
                 self.onFeedback?(itemId, Feedback(rawValue: actionId) ?? .opened)
             }

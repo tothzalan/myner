@@ -119,6 +119,15 @@ private func glance(safe: Double?, days: Int?, paused: Bool = false, mood: Glanc
         #expect(WatcherCopy.statusLine(watcher(state: "broken"), now: now).hasPrefix("I'm fixing this one"))
         #expect(WatcherCopy.builtBy(on) == "Built by Otis · 5 Dec")
         #expect(WatcherCopy.builtFrom(on) == "Built by Otis on 5 Dec, from your payments.")
+        #expect(WatcherCopy.provenance(on) == "Built by Otis on 5 Dec because you pay Netflix and Spotify every month.")
+    }
+
+    @Test func theAutomationsHeaderSaysWhatIsWatchedAndFound() {
+        #expect(WatcherCopy.watchingHeader(payees: 14, accounts: 2, foundYearly: nil, currency: "HUF") == "I'm watching 14 payees and 2 accounts.")
+        #expect(WatcherCopy.watchingHeader(payees: 1, accounts: 1, foundYearly: nil, currency: nil) == "I'm watching 1 payee and 1 account.")
+        let found = WatcherCopy.watchingHeader(payees: nil, accounts: 2, foundYearly: 46_800, currency: "HUF")
+        #expect(found?.hasPrefix("I'm watching 2 accounts. Found so far: ") == true && found?.hasSuffix(" a year.") == true)
+        #expect(WatcherCopy.watchingHeader(payees: 0, accounts: nil, foundYearly: 0, currency: nil) == nil)
     }
 
     @Test func theTallyCountsChecksAndFindings() {

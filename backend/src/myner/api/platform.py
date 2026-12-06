@@ -217,6 +217,34 @@ def first_look_facts(user_id: str, c: Container = Depends(container)) -> dict[st
         c.agent_dbs.release(co)
 
 
+@router.get("/users/{user_id}/watching/summary")
+def watching_summary(user_id: str, c: Container = Depends(container)) -> dict[str, Any]:
+    """The Automations header: how much Otis keeps an eye on (regular payees, accounts) and what his cards
+    found so far, a year (the yearly impact of every card not dismissed or muted)."""
+    co = c.agent_dbs.checkout(user_id)
+    try:
+        conn = co.connect()
+        try:
+            facts = money_insights.first_look_facts(conn)
+        except sqlite3.DatabaseError:
+            facts = {}
+        finally:
+            conn.close()
+    finally:
+        c.agent_dbs.release(co)
+    found = [
+        p
+        for p in ProposalStore(c.state).all(user_id)
+        if p.status in ("open", "queued", "approved") and (p.yearly_impact or 0) > 0
+    ]
+    return {
+        "payees": len(facts.get("recurring") or []),
+        "accounts": int(facts.get("accounts") or 0),
+        "found_yearly": round(sum(p.yearly_impact or 0 for p in found), 2),
+        "currency": facts.get("currency") or next((p.currency for p in found if p.currency), None),
+    }
+
+
 @router.get("/users/{user_id}/insights")
 def insights(
     user_id: str,

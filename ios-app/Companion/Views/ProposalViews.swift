@@ -7,13 +7,26 @@ struct ProposalCard: View {
     @Environment(AppStore.self) private var store
     let proposal: Proposal
     let open: () -> Void
+    /// Sends the card's question to Otis at once, with its context.
+    var ask: ((String) -> Void)? = nil
+
+    private var currency: String? { store.glance.value?.currency }
+    private var isNew: Bool { !store.openedProposals.contains(proposal.id) }
+    private var rising: Bool { CardCopy.rising(proposal) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 6) {
-                    if KindTag.shows(proposal) {
-                        KindTag(proposal: proposal).padding(.bottom, 2)
+                    if isNew || KindTag.shows(proposal) || !(proposal.whyNow ?? "").isEmpty {
+                        HStack(spacing: 6) {
+                            if isNew { Pill(text: "New", tone: .good) }
+                            if KindTag.shows(proposal) { KindTag(proposal: proposal) }
+                            if let why = proposal.whyNow, !why.isEmpty {
+                                Text(why).font(.caption.weight(.semibold)).foregroundStyle(Theme.mute)
+                            }
+                        }
+                        .padding(.bottom, 2)
                     }
                     HStack(alignment: .firstTextBaseline) {
                         Text(proposal.title)
@@ -24,13 +37,30 @@ struct ProposalCard: View {
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.mute)
                     }
-                    if let money = moneyLine {
+                    if let change = CardCopy.change(proposal, fallbackCurrency: currency) {
+                        HStack(alignment: .center, spacing: 10) {
+                            Text(change)
+                                .font(.system(.title3, design: .rounded, weight: .bold))
+                                .foregroundStyle(Theme.ink)
+                                .minimumScaleFactor(0.7)
+                                .lineLimit(1)
+                                .privacySensitive()
+                            Spacer(minLength: 0)
+                            if let history = proposal.history, history.count >= 2 { MiniBars(values: history) }
+                        }
+                    } else if let money = moneyLine {
                         Text(money)
                             .font(proposal.kind == .watcher
                                 ? .subheadline.weight(.semibold)
                                 : .system(.title2, design: .rounded, weight: .bold))
                             .foregroundStyle(proposal.kind == .watcher ? Theme.primary : Theme.ink)
                             .multilineTextAlignment(.leading)
+                            .privacySensitive()
+                    }
+                    if let yearly = CardCopy.yearly(proposal, fallbackCurrency: currency) {
+                        Text(yearly)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(rising ? Theme.warn : Theme.primary)
                             .privacySensitive()
                     }
                     Text(proposal.because)
@@ -46,9 +76,15 @@ struct ProposalCard: View {
             .accessibilityElement(children: .combine)
             .accessibilityHint("Shows why, what changes and the payments behind it")
 
-            HStack(spacing: 12) {
-                DecisionButton(proposal: proposal, decision: .approve, filled: true)
-                NotNowLink(proposal: proposal)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    DecisionButton(proposal: proposal, decision: .approve, filled: true)
+                    NotNowLink(proposal: proposal)
+                    CardMenu(proposal: proposal, ask: ask)
+                }
+                Text(CardCopy.promise(proposal))
+                    .font(.caption)
+                    .foregroundStyle(Theme.mute)
             }
             if let failure = store.decisions.failures[proposal.id] {
                 Text("That didn't go through. \(failure)").font(.footnote).foregroundStyle(Theme.warn).lineLimit(2)
@@ -59,7 +95,88 @@ struct ProposalCard: View {
     }
 
     private var moneyLine: String? {
-        CardCopy.moneyLine(proposal, fallbackCurrency: store.glance.value?.currency)
+        CardCopy.moneyLine(proposal, fallbackCurrency: currency)
+    }
+}
+
+/// A smaller card for the second and third things that need you: title, the change, a tap to open.
+struct ProposalRow: View {
+    @Environment(AppStore.self) private var store
+    let proposal: Proposal
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        if !store.openedProposals.contains(proposal.id) { Pill(text: "New", tone: .good) }
+                        Text(proposal.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+                    }
+                    if let line = CardCopy.change(proposal, fallbackCurrency: store.glance.value?.currency)
+                        ?? CardCopy.moneyLine(proposal, fallbackCurrency: store.glance.value?.currency) {
+                        Text(line).font(.footnote).foregroundStyle(Theme.mute).lineLimit(1).privacySensitive()
+                    }
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.mute)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardBackground()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens it")
+    }
+}
+
+/// "…" on a card: ask about it, or see fewer like it, without opening the detail sheet.
+struct CardMenu: View {
+    @Environment(AppStore.self) private var store
+    let proposal: Proposal
+    var ask: ((String) -> Void)?
+
+    var body: some View {
+        Menu {
+            if let ask {
+                Button { ask(CardCopy.question(proposal)) } label: {
+                    Label(CardCopy.question(proposal), systemImage: "bubble.left")
+                }
+            }
+            Button(role: .destructive) {
+                Task { await store.decide(proposal, .never) }
+            } label: {
+                Label(DecisionCopy.label(.never, proposal: proposal), systemImage: "hand.raised")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Theme.mute)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .disabled(store.decisions.isSending(proposal.id))
+        .accessibilityLabel("More")
+    }
+}
+
+/// The last few charges as tiny bars, the newest highlighted: a price step reads at a glance.
+struct MiniBars: View {
+    let values: [Double]
+
+    var body: some View {
+        let recent = Array(values.suffix(4))
+        let top = max(recent.map(abs).max() ?? 1, 1)
+        HStack(alignment: .bottom, spacing: 3) {
+            ForEach(Array(recent.enumerated()), id: \.offset) { i, v in
+                Capsule()
+                    .fill(i == recent.count - 1 ? Theme.primary : Theme.ink.opacity(0.18))
+                    .frame(width: 6, height: max(4, 26 * abs(v) / top))
+            }
+        }
+        .frame(height: 26, alignment: .bottom)
+        .accessibilityHidden(true)
     }
 }
 
@@ -160,7 +277,15 @@ struct ProposalDetailSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if KindTag.shows(proposal) { KindTag(proposal: proposal) }
                         Text(proposal.title).font(Theme.otis(22)).foregroundStyle(Theme.ink)
-                        if let money = CardCopy.moneyLine(proposal, fallbackCurrency: store.glance.value?.currency) {
+                        if let change = CardCopy.change(proposal, fallbackCurrency: store.glance.value?.currency) {
+                            Text(change)
+                                .font(.system(.title2, design: .rounded, weight: .bold))
+                                .foregroundStyle(Theme.ink)
+                                .privacySensitive()
+                            if let yearly = CardCopy.yearly(proposal, fallbackCurrency: store.glance.value?.currency) {
+                                Text(yearly).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.mute).privacySensitive()
+                            }
+                        } else if let money = CardCopy.moneyLine(proposal, fallbackCurrency: store.glance.value?.currency) {
                             Text(money)
                                 .font(proposal.kind == .watcher ? .body.weight(.semibold) : .system(.title, design: .rounded, weight: .bold))
                                 .foregroundStyle(proposal.kind == .watcher ? Theme.primary : Theme.ink)
@@ -188,11 +313,11 @@ struct ProposalDetailSheet: View {
                     receiptsSection
                     Button {
                         dismiss()
-                        ask("About: \(proposal.title)\n")
+                        ask(CardCopy.question(proposal))
                     } label: {
                         HStack {
                             Image(systemName: "bubble.left.fill")
-                            Text("Ask about this")
+                            Text(CardCopy.question(proposal))
                             Spacer()
                             Image(systemName: "chevron.right").font(.footnote)
                         }

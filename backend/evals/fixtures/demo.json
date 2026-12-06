@@ -1,0 +1,2696 @@
+{
+ "user_id": "demo",
+ "display_name": "Demo Account",
+ "_note": "MOCK. Anonymised from a real Revolut export shared with consent (evals/anonymise.py). People, income and notes replaced, amounts scaled except public prices; dates are days before today.",
+ "months": 7,
+ "accounts": [
+  {
+   "id": "demo-1",
+   "name": "Current account",
+   "currency": "HUF",
+   "iban": "HU00000000000000000000000001",
+   "opening_balance": 150000.0
+  },
+  {
+   "id": "demo-2",
+   "name": "Account 2",
+   "currency": "EUR",
+   "iban": "HU00000000000000000000000002",
+   "opening_balance": 150000.0
+  }
+ ],
+ "transactions": [
+  {
+   "days_ago": 180,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 42600.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 180,
+   "account": "demo-1",
+   "counterparty": "Preply",
+   "amount": -16739.15,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 179,
+   "account": "demo-1",
+   "counterparty": "Bistro 1",
+   "amount": -5215,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 178,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 159700.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 178,
+   "account": "demo-1",
+   "counterparty": "Eszter Molnár",
+   "amount": -139877,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 178,
+   "account": "demo-1",
+   "counterparty": "Eszter Németh",
+   "amount": -3319,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 178,
+   "account": "demo-1",
+   "counterparty": "Eszter Molnár",
+   "amount": -1463,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 178,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -1136,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 177,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -2171,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 177,
+   "account": "demo-1",
+   "counterparty": "Bistro 3",
+   "amount": -919,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 176,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -171,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 174,
+   "account": "demo-1",
+   "counterparty": "Eszter Molnár",
+   "amount": -505,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 173,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -1323,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 173,
+   "account": "demo-1",
+   "counterparty": "Bistro 4",
+   "amount": -1401,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 173,
+   "account": "demo-1",
+   "counterparty": "Takeaway 5",
+   "amount": -2453,
+   "description": "Card payment",
+   "category": "takeaway"
+  },
+  {
+   "days_ago": 173,
+   "account": "demo-2",
+   "counterparty": "Own account",
+   "amount": -500.0,
+   "description": "Transfer",
+   "category": "internal"
+  },
+  {
+   "days_ago": 173,
+   "account": "demo-2",
+   "counterparty": "Own account",
+   "amount": 500.0,
+   "description": "Transfer",
+   "category": "internal"
+  },
+  {
+   "days_ago": 173,
+   "account": "demo-1",
+   "counterparty": "Own account",
+   "amount": -25900.0,
+   "description": "Transfer",
+   "category": "internal"
+  },
+  {
+   "days_ago": 173,
+   "account": "demo-1",
+   "counterparty": "Own account",
+   "amount": 25900.0,
+   "description": "Transfer",
+   "category": "internal"
+  },
+  {
+   "days_ago": 170,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 149000.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 170,
+   "account": "demo-1",
+   "counterparty": "Exchanged to JPY",
+   "amount": -96800.0,
+   "description": "Exchange",
+   "category": "exchange"
+  },
+  {
+   "days_ago": 168,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -4175,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 166,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -4923,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 165,
+   "account": "demo-1",
+   "counterparty": "Bistro 6",
+   "amount": -931,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 165,
+   "account": "demo-1",
+   "counterparty": "Bistro 7",
+   "amount": -2801,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 164,
+   "account": "demo-1",
+   "counterparty": "Bistro 8",
+   "amount": -1246,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 164,
+   "account": "demo-1",
+   "counterparty": "Burger Vision - 2k",
+   "amount": -1650.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 164,
+   "account": "demo-1",
+   "counterparty": "Burger Vision - 2k",
+   "amount": -1250.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 163,
+   "account": "demo-1",
+   "counterparty": "Réka Kovács",
+   "amount": -1644,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 163,
+   "account": "demo-1",
+   "counterparty": "Bistro 9",
+   "amount": -1455,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 163,
+   "account": "demo-1",
+   "counterparty": "Bistro 9",
+   "amount": -3395,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 162,
+   "account": "demo-1",
+   "counterparty": "apple.com/bill",
+   "amount": -399.0,
+   "description": "Card payment",
+   "category": "subscription"
+  },
+  {
+   "days_ago": 162,
+   "account": "demo-1",
+   "counterparty": "Bistro 10",
+   "amount": -5188,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 162,
+   "account": "demo-1",
+   "counterparty": "Bence Szabó",
+   "amount": 2600.0,
+   "description": "Salary",
+   "category": "income"
+  },
+  {
+   "days_ago": 162,
+   "account": "demo-1",
+   "counterparty": "Takeaway 5",
+   "amount": -4667,
+   "description": "Card payment",
+   "category": "takeaway"
+  },
+  {
+   "days_ago": 161,
+   "account": "demo-1",
+   "counterparty": "Bistro 11",
+   "amount": -2418,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 160,
+   "account": "demo-1",
+   "counterparty": "Burger Vision - 2k",
+   "amount": -1790.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 159,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -2235.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 159,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -1907,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 158,
+   "account": "demo-1",
+   "counterparty": "one",
+   "amount": -7357.0,
+   "description": "Direct debit",
+   "category": "utilities"
+  },
+  {
+   "days_ago": 158,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -538,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 158,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 479000.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 157,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 157,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 157,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 157,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 157,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 157,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 157,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 157,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 157,
+   "account": "demo-1",
+   "counterparty": "Bistro 12",
+   "amount": -2376,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 156,
+   "account": "demo-1",
+   "counterparty": "Bistro 13",
+   "amount": -5217,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 156,
+   "account": "demo-1",
+   "counterparty": "Bistro 14",
+   "amount": -1217,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 156,
+   "account": "demo-1",
+   "counterparty": "Bistro 15",
+   "amount": -2664,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 155,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -807.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 155,
+   "account": "demo-1",
+   "counterparty": "Bence Szabó",
+   "amount": 1200.0,
+   "description": "Salary",
+   "category": "income"
+  },
+  {
+   "days_ago": 155,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 532200.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 155,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": -378400.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 154,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -1462.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 154,
+   "account": "demo-1",
+   "counterparty": "Exchanged to JPY",
+   "amount": -96800.0,
+   "description": "Exchange",
+   "category": "exchange"
+  },
+  {
+   "days_ago": 152,
+   "account": "demo-1",
+   "counterparty": "budapestgo App",
+   "amount": -9450.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 152,
+   "account": "demo-1",
+   "counterparty": "Dm 144 Mester",
+   "amount": -9298.0,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 152,
+   "account": "demo-1",
+   "counterparty": "Preply",
+   "amount": -10563.16,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 151,
+   "account": "demo-1",
+   "counterparty": "Lidl Hu 335 Budapest",
+   "amount": -5912.0,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 150,
+   "account": "demo-1",
+   "counterparty": "Caffe Vergnano 1882",
+   "amount": -1200.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 150,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 106400.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 150,
+   "account": "demo-1",
+   "counterparty": "Bistro 16",
+   "amount": -22380,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 150,
+   "account": "demo-1",
+   "counterparty": "Caffe Vergnano 1882",
+   "amount": -950.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 149,
+   "account": "demo-1",
+   "counterparty": "Bistro 17",
+   "amount": -1605,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 149,
+   "account": "demo-1",
+   "counterparty": "Burger Vision - 2k",
+   "amount": -770.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 148,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -255.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 146,
+   "account": "demo-1",
+   "counterparty": "Eszter Németh",
+   "amount": -6061,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 145,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -170.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 145,
+   "account": "demo-1",
+   "counterparty": "Bistro 18",
+   "amount": -4549,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 144,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 106400.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 144,
+   "account": "demo-1",
+   "counterparty": "Eszter Molnár",
+   "amount": -141627,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 144,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -1462.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 144,
+   "account": "demo-1",
+   "counterparty": "Caffe Vergnano 1882",
+   "amount": -1350.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 144,
+   "account": "demo-1",
+   "counterparty": "Bistro 19",
+   "amount": -4060,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 143,
+   "account": "demo-1",
+   "counterparty": "Bistro 20",
+   "amount": -15102,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 143,
+   "account": "demo-1",
+   "counterparty": "Csilla Balogh",
+   "amount": 5400.0,
+   "description": "Salary",
+   "category": "income"
+  },
+  {
+   "days_ago": 141,
+   "account": "demo-1",
+   "counterparty": "Shop 21",
+   "amount": -3038,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 141,
+   "account": "demo-1",
+   "counterparty": "Bistro 6",
+   "amount": -1449,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 140,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -506,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 140,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -171,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 138,
+   "account": "demo-1",
+   "counterparty": "Bence Szabó",
+   "amount": 4500.0,
+   "description": "Salary",
+   "category": "income"
+  },
+  {
+   "days_ago": 137,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -7613,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 135,
+   "account": "demo-1",
+   "counterparty": "Péter Kovács",
+   "amount": -5237,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 135,
+   "account": "demo-1",
+   "counterparty": "Bistro 22",
+   "amount": -1569,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 134,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 319900.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 134,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": -236500.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 134,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -1610,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 133,
+   "account": "demo-1",
+   "counterparty": "Bistro 23",
+   "amount": -830,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 133,
+   "account": "demo-1",
+   "counterparty": "Bistro 23",
+   "amount": -1910,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 133,
+   "account": "demo-1",
+   "counterparty": "Grocery 24",
+   "amount": -895,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 133,
+   "account": "demo-1",
+   "counterparty": "Bistro 25",
+   "amount": -3360,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 132,
+   "account": "demo-1",
+   "counterparty": "apple.com/bill",
+   "amount": -399.0,
+   "description": "Card payment",
+   "category": "subscription"
+  },
+  {
+   "days_ago": 132,
+   "account": "demo-1",
+   "counterparty": "Preply",
+   "amount": -8631.8,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 132,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -4716.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 131,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -185,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 131,
+   "account": "demo-1",
+   "counterparty": "Bistro 26",
+   "amount": -931,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 130,
+   "account": "demo-1",
+   "counterparty": "Bistro 27",
+   "amount": -7861,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 130,
+   "account": "demo-1",
+   "counterparty": "Bistro 28",
+   "amount": -2088,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 128,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 425700.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 128,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -386900.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 128,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": 15000.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 127,
+   "account": "demo-1",
+   "counterparty": "apple.com/bill",
+   "amount": 0.0,
+   "description": "Card payment",
+   "category": "subscription"
+  },
+  {
+   "days_ago": 126,
+   "account": "demo-1",
+   "counterparty": "one",
+   "amount": -7990.0,
+   "description": "Direct debit",
+   "category": "utilities"
+  },
+  {
+   "days_ago": 126,
+   "account": "demo-1",
+   "counterparty": "Bistro 29",
+   "amount": -35711,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 126,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -656,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 126,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -321,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 126,
+   "account": "demo-1",
+   "counterparty": "budapestgo App",
+   "amount": -1000.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 122,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 42600.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 122,
+   "account": "demo-1",
+   "counterparty": "Réka Kovács",
+   "amount": -24816,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 120,
+   "account": "demo-1",
+   "counterparty": "Réka Kovács",
+   "amount": -6220,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 120,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 423500.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 120,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": -331100.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 120,
+   "account": "demo-1",
+   "counterparty": "budapestgo App",
+   "amount": -18900.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 119,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -1080,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 119,
+   "account": "demo-1",
+   "counterparty": "Bistro 30",
+   "amount": -4144,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 118,
+   "account": "demo-1",
+   "counterparty": "Eszter Németh",
+   "amount": -4698,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 118,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -255.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 118,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -1691.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 118,
+   "account": "demo-1",
+   "counterparty": "B Cinema City Allee",
+   "amount": -4000.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 117,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -536,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 116,
+   "account": "demo-1",
+   "counterparty": "Bistro 31",
+   "amount": -5719,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 115,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -2067,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 113,
+   "account": "demo-1",
+   "counterparty": "Bistro 32",
+   "amount": -1811,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 113,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": 100.0,
+   "description": "Refund",
+   "category": "refund"
+  },
+  {
+   "days_ago": 113,
+   "account": "demo-1",
+   "counterparty": "Bistro 33",
+   "amount": -3821,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 112,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -255.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 111,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 189200.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 111,
+   "account": "demo-1",
+   "counterparty": "Réka Kovács",
+   "amount": -47908,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 111,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -2647,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 110,
+   "account": "demo-1",
+   "counterparty": "Eszter Molnár",
+   "amount": -147479,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 110,
+   "account": "demo-1",
+   "counterparty": "Exchanged to HUF",
+   "amount": 28500.0,
+   "description": "Exchange",
+   "category": "exchange"
+  },
+  {
+   "days_ago": 110,
+   "account": "demo-1",
+   "counterparty": "Shop 34",
+   "amount": -487,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 110,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -7296,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 108,
+   "account": "demo-1",
+   "counterparty": "Bistro 35",
+   "amount": -3523,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 108,
+   "account": "demo-1",
+   "counterparty": "Bistro 36",
+   "amount": -1497,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 108,
+   "account": "demo-1",
+   "counterparty": "Bistro 37",
+   "amount": -939,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 107,
+   "account": "demo-1",
+   "counterparty": "Bistro 38",
+   "amount": -22581,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 107,
+   "account": "demo-1",
+   "counterparty": "Péter Kovács",
+   "amount": -5237,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 105,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 18900.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 105,
+   "account": "demo-1",
+   "counterparty": "Bistro 39",
+   "amount": -261,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 105,
+   "account": "demo-1",
+   "counterparty": "Bistro 40",
+   "amount": -1981,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 105,
+   "account": "demo-1",
+   "counterparty": "Bistro 41",
+   "amount": -868,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 104,
+   "account": "demo-1",
+   "counterparty": "Réka Kovács",
+   "amount": -478,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 104,
+   "account": "demo-1",
+   "counterparty": "Réka Kovács",
+   "amount": -957,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 104,
+   "account": "demo-1",
+   "counterparty": "Preply",
+   "amount": -8474.13,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 104,
+   "account": "demo-1",
+   "counterparty": "Dm 144 Mester",
+   "amount": -1099.0,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 104,
+   "account": "demo-1",
+   "counterparty": "Bistro 42",
+   "amount": -3608,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 103,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -3003,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 101,
+   "account": "demo-1",
+   "counterparty": "apple.com/bill",
+   "amount": -399.0,
+   "description": "Card payment",
+   "category": "subscription"
+  },
+  {
+   "days_ago": 100,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -3212,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 97,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 934800.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 97,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": -832500.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 88,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 141900.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 88,
+   "account": "demo-1",
+   "counterparty": "Eszter Molnár",
+   "amount": -149767,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 85,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 20100.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 85,
+   "account": "demo-1",
+   "counterparty": "one",
+   "amount": -7990.0,
+   "description": "Direct debit",
+   "category": "utilities"
+  },
+  {
+   "days_ago": 85,
+   "account": "demo-1",
+   "counterparty": "Eszter Németh",
+   "amount": -4698,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 85,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 9500.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 84,
+   "account": "demo-1",
+   "counterparty": "budapestgo App",
+   "amount": -18900.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 83,
+   "account": "demo-1",
+   "counterparty": "Exchanged to HUF",
+   "amount": 117400.0,
+   "description": "Exchange",
+   "category": "exchange"
+  },
+  {
+   "days_ago": 83,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 662200.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 83,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -773900.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 82,
+   "account": "demo-1",
+   "counterparty": "Bistro 43",
+   "amount": -2379,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 82,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -255.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 81,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -255.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 79,
+   "account": "demo-1",
+   "counterparty": "Bistro 44",
+   "amount": -4094,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 77,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -2807,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 76,
+   "account": "demo-1",
+   "counterparty": "Preply",
+   "amount": -8612.49,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 76,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -1241,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 75,
+   "account": "demo-1",
+   "counterparty": "Bence Szabó",
+   "amount": 1900.0,
+   "description": "Salary",
+   "category": "income"
+  },
+  {
+   "days_ago": 75,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -4358,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 73,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -5814,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 72,
+   "account": "demo-1",
+   "counterparty": "Bistro 45",
+   "amount": -1364,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 72,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 2800.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 72,
+   "account": "demo-1",
+   "counterparty": "Shop 46",
+   "amount": -206,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 72,
+   "account": "demo-1",
+   "counterparty": "Shop 47",
+   "amount": -4025,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 72,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 9500.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 72,
+   "account": "demo-1",
+   "counterparty": "Zsolt Kovács",
+   "amount": -2575,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 71,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -2964,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 70,
+   "account": "demo-1",
+   "counterparty": "apple.com/bill",
+   "amount": -399.0,
+   "description": "Card payment",
+   "category": "subscription"
+  },
+  {
+   "days_ago": 70,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": 200.0,
+   "description": "Refund",
+   "category": "refund"
+  },
+  {
+   "days_ago": 68,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 9500.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 68,
+   "account": "demo-1",
+   "counterparty": "one",
+   "amount": -7990.0,
+   "description": "Direct debit",
+   "category": "utilities"
+  },
+  {
+   "days_ago": 68,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -2844,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 67,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 853500.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 67,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": -756800.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 63,
+   "account": "demo-1",
+   "counterparty": "Burger Vision - 2k",
+   "amount": -1790.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 63,
+   "account": "demo-1",
+   "counterparty": "Burger Vision - 2k",
+   "amount": -770.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 62,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 75700.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 62,
+   "account": "demo-1",
+   "counterparty": "Bistro 16",
+   "amount": -75567,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 62,
+   "account": "demo-1",
+   "counterparty": "Zsolt Kovács",
+   "amount": -2731,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 61,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 9500.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 61,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -6870,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 59,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -3502,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 59,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 23700.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 59,
+   "account": "demo-1",
+   "counterparty": "Bistro 48",
+   "amount": -26130,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 59,
+   "account": "demo-1",
+   "counterparty": "Nóra Farkas",
+   "amount": 12000.0,
+   "description": "Salary",
+   "category": "income"
+  },
+  {
+   "days_ago": 58,
+   "account": "demo-1",
+   "counterparty": "Bistro 49",
+   "amount": -3596,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 58,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -3546,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 57,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 18900.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 57,
+   "account": "demo-1",
+   "counterparty": "Gergő Kiss",
+   "amount": -4285,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 57,
+   "account": "demo-1",
+   "counterparty": "Gergő Kiss",
+   "amount": -1146,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 57,
+   "account": "demo-1",
+   "counterparty": "Bistro 50",
+   "amount": -2120,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 57,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 137200.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 57,
+   "account": "demo-1",
+   "counterparty": "Eszter Molnár",
+   "amount": -146824,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 56,
+   "account": "demo-1",
+   "counterparty": "Bistro 51",
+   "amount": -7640,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 56,
+   "account": "demo-1",
+   "counterparty": "Bence Szabó",
+   "amount": 3800.0,
+   "description": "Salary",
+   "category": "income"
+  },
+  {
+   "days_ago": 56,
+   "account": "demo-1",
+   "counterparty": "Grocery 52",
+   "amount": -6280,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 55,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 20100.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 55,
+   "account": "demo-1",
+   "counterparty": "budapestgo App",
+   "amount": -18900.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 55,
+   "account": "demo-1",
+   "counterparty": "Eszter Németh",
+   "amount": -4747,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 53,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -255.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 51,
+   "account": "demo-1",
+   "counterparty": "Eszter Molnár",
+   "amount": -2082,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 51,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -255.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 47,
+   "account": "demo-1",
+   "counterparty": "Gergő Kiss",
+   "amount": -1146,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 43,
+   "account": "demo-2",
+   "counterparty": "Anna Varga",
+   "amount": -3,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 43,
+   "account": "demo-2",
+   "counterparty": "Anna Varga",
+   "amount": -3,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 43,
+   "account": "demo-2",
+   "counterparty": "Anna Varga",
+   "amount": -3,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 43,
+   "account": "demo-2",
+   "counterparty": "Anna Varga",
+   "amount": -3,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 43,
+   "account": "demo-2",
+   "counterparty": "Bistro 53",
+   "amount": -4,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 43,
+   "account": "demo-2",
+   "counterparty": "Bistro 54",
+   "amount": -13,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 42,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 18900.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 42,
+   "account": "demo-1",
+   "counterparty": "B Cinema City Allee",
+   "amount": -3980.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 42,
+   "account": "demo-1",
+   "counterparty": "B Cinema City Allee",
+   "amount": -4000.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 42,
+   "account": "demo-2",
+   "counterparty": "Bistro 55",
+   "amount": -152,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 42,
+   "account": "demo-1",
+   "counterparty": "Bistro 55",
+   "amount": -7625,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 41,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -619,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 40,
+   "account": "demo-1",
+   "counterparty": "apple.com/bill",
+   "amount": -399.0,
+   "description": "Card payment",
+   "category": "subscription"
+  },
+  {
+   "days_ago": 38,
+   "account": "demo-1",
+   "counterparty": "Bistro 14",
+   "amount": -2602,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 37,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 852200.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 37,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": -756800.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 37,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -3977,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 37,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 388800.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 37,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 37,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 37,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 37,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 37,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 37,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 37,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 37,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 36,
+   "account": "demo-1",
+   "counterparty": "Gergő Kiss",
+   "amount": -1336,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 35,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 18900.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 34,
+   "account": "demo-1",
+   "counterparty": "one",
+   "amount": -7990.0,
+   "description": "Direct debit",
+   "category": "utilities"
+  },
+  {
+   "days_ago": 33,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -1962,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 32,
+   "account": "demo-1",
+   "counterparty": "Péter Kovács",
+   "amount": -5237,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 32,
+   "account": "demo-1",
+   "counterparty": "Shop 34",
+   "amount": -3096,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 32,
+   "account": "demo-1",
+   "counterparty": "Dm 144 Mester",
+   "amount": -2898.0,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 32,
+   "account": "demo-1",
+   "counterparty": "Shop 47",
+   "amount": -2124,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 32,
+   "account": "demo-1",
+   "counterparty": "Bistro 56",
+   "amount": -2140,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 32,
+   "account": "demo-1",
+   "counterparty": "Grocery 57",
+   "amount": -1437,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 31,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -2519,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 30,
+   "account": "demo-1",
+   "counterparty": "Bistro 58",
+   "amount": -1352,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 30,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -255.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 30,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -255.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 30,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 18900.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 30,
+   "account": "demo-1",
+   "counterparty": "Lidl Hu 335 Budapest",
+   "amount": -1572.0,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 28,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -1602,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 27,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 141900.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 27,
+   "account": "demo-1",
+   "counterparty": "Eszter Molnár",
+   "amount": -149881,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 27,
+   "account": "demo-1",
+   "counterparty": "Bistro 59",
+   "amount": -2402,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 27,
+   "account": "demo-1",
+   "counterparty": "Bistro 59",
+   "amount": -2402,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 25,
+   "account": "demo-1",
+   "counterparty": "Dm 144 Mester",
+   "amount": -6098.0,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 25,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -2221,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 24,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 18900.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 24,
+   "account": "demo-1",
+   "counterparty": "budapestgo App",
+   "amount": -18900.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 23,
+   "account": "demo-1",
+   "counterparty": "Bistro 60",
+   "amount": -2967,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 23,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 18900.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 22,
+   "account": "demo-1",
+   "counterparty": "Bistro 61",
+   "amount": -3619,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 21,
+   "account": "demo-1",
+   "counterparty": "Zsolt Kovács",
+   "amount": -6609,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 21,
+   "account": "demo-2",
+   "counterparty": "Booking.com",
+   "amount": 0.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 21,
+   "account": "demo-2",
+   "counterparty": "Nóra Varga",
+   "amount": -26,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 21,
+   "account": "demo-2",
+   "counterparty": "Nóra Varga",
+   "amount": -3,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 21,
+   "account": "demo-2",
+   "counterparty": "Réka Kovács",
+   "amount": -19,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 20,
+   "account": "demo-1",
+   "counterparty": "Bistro 62",
+   "amount": -3120,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 20,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -2378,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 19,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 38800.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 19,
+   "account": "demo-1",
+   "counterparty": "Exchanged to EUR",
+   "amount": -43600.0,
+   "description": "Exchange",
+   "category": "exchange"
+  },
+  {
+   "days_ago": 19,
+   "account": "demo-1",
+   "counterparty": "Réka Kovács",
+   "amount": -4784,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 19,
+   "account": "demo-1",
+   "counterparty": "Eszter Németh",
+   "amount": -4698,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 18,
+   "account": "demo-1",
+   "counterparty": "Bistro 63",
+   "amount": -1913,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 18,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -255.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 18,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": -552.0,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 16,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 9500.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 16,
+   "account": "demo-1",
+   "counterparty": "Lidl Hu 335 Budapest",
+   "amount": -5895.0,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 15,
+   "account": "demo-1",
+   "counterparty": "Bistro 64",
+   "amount": -1671,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 15,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 9500.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 15,
+   "account": "demo-1",
+   "counterparty": "Csilla Balogh",
+   "amount": -2524,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 15,
+   "account": "demo-1",
+   "counterparty": "Bistro 65",
+   "amount": -1313,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 14,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -722,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 14,
+   "account": "demo-1",
+   "counterparty": "mav-Start",
+   "amount": 300.0,
+   "description": "Refund",
+   "category": "refund"
+  },
+  {
+   "days_ago": 13,
+   "account": "demo-1",
+   "counterparty": "Zsolt Kovács",
+   "amount": -1773,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 12,
+   "account": "demo-1",
+   "counterparty": "Takeaway 5",
+   "amount": -2453,
+   "description": "Card payment",
+   "category": "takeaway"
+  },
+  {
+   "days_ago": 11,
+   "account": "demo-1",
+   "counterparty": "B Cinema City Allee",
+   "amount": -4100.0,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 11,
+   "account": "demo-1",
+   "counterparty": "Csilla Balogh",
+   "amount": 2200.0,
+   "description": "Salary",
+   "category": "income"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 18900.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 63000.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": -37800.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 378400.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Investment account",
+   "amount": -48400.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Réka Kovács",
+   "amount": -4116,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 10,
+   "account": "demo-1",
+   "counterparty": "Bistro 66",
+   "amount": -1039,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 9,
+   "account": "demo-1",
+   "counterparty": "apple.com/bill",
+   "amount": -399.0,
+   "description": "Card payment",
+   "category": "subscription"
+  },
+  {
+   "days_ago": 9,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -3199,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 9,
+   "account": "demo-1",
+   "counterparty": "Réka Kovács",
+   "amount": -3732,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 8,
+   "account": "demo-2",
+   "counterparty": "Nóra Varga",
+   "amount": 300.0,
+   "description": "Salary",
+   "category": "income"
+  },
+  {
+   "days_ago": 8,
+   "account": "demo-2",
+   "counterparty": "Booking.com",
+   "amount": -497.18,
+   "description": "Card payment",
+   "category": "transport"
+  },
+  {
+   "days_ago": 8,
+   "account": "demo-2",
+   "counterparty": "Réka Kovács",
+   "amount": 100.0,
+   "description": "Salary",
+   "category": "income"
+  },
+  {
+   "days_ago": 8,
+   "account": "demo-1",
+   "counterparty": "Shop 67",
+   "amount": -4302,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 7,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -3203,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 7,
+   "account": "demo-1",
+   "counterparty": "Zsolt Kovács",
+   "amount": -1567,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 6,
+   "account": "demo-1",
+   "counterparty": "Top-up from bank card",
+   "amount": 977600.0,
+   "description": "Top-up",
+   "category": "topup"
+  },
+  {
+   "days_ago": 6,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": -869000.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 5,
+   "account": "demo-1",
+   "counterparty": "Shop 34",
+   "amount": -8412,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 4,
+   "account": "demo-1",
+   "counterparty": "Dm 144 Mester",
+   "amount": -6367.0,
+   "description": "Card payment",
+   "category": "shopping"
+  },
+  {
+   "days_ago": 4,
+   "account": "demo-1",
+   "counterparty": "Bistro 68",
+   "amount": -1227,
+   "description": "Card payment",
+   "category": "spend"
+  },
+  {
+   "days_ago": 3,
+   "account": "demo-2",
+   "counterparty": "Investment account",
+   "amount": 100.0,
+   "description": "Investment",
+   "category": "investment"
+  },
+  {
+   "days_ago": 3,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -206,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 3,
+   "account": "demo-1",
+   "counterparty": "Savings vault",
+   "amount": 18000.0,
+   "description": "To savings",
+   "category": "savings"
+  },
+  {
+   "days_ago": 3,
+   "account": "demo-1",
+   "counterparty": "one",
+   "amount": -7990.0,
+   "description": "Direct debit",
+   "category": "utilities"
+  },
+  {
+   "days_ago": 3,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -1424,
+   "description": "Card payment",
+   "category": "groceries"
+  },
+  {
+   "days_ago": 1,
+   "account": "demo-1",
+   "counterparty": "Grocery 2",
+   "amount": -1467,
+   "description": "Card payment",
+   "category": "groceries"
+  }
+ ]
+}

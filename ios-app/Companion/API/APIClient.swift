@@ -201,6 +201,7 @@ struct APIClient: Sendable {
         try await post("dev/users/\(userId)/sample-data/connect", body: [String: String]())
     }
     func firstLookFacts() async throws -> FirstLookFacts { try await get("users/\(userId)/first-look/facts") }
+    func watchingSummary() async throws -> WatchingSummary { try await get("users/\(userId)/watching/summary") }
     func devPriceRise() async throws { try await sendEmpty("dev/users/\(userId)/price-rise", method: "POST") }
     func devRecap() async throws { try await sendEmpty("dev/users/\(userId)/recap", method: "POST") }
     func devRunWatcher(_ id: String) async throws { try await sendEmpty("dev/users/\(userId)/watchers/\(id)/run", method: "POST") }

@@ -36,6 +36,7 @@ log = logging.getLogger(__name__)
 
 SAMPLE_SOURCE_ID = "src-sample"
 SAMPLE_WATCHER_ID = "subscription-check"
+FORECAST_BUFFER = 0.1  # share of the free balance held back from safe to spend
 
 _SAMPLE_WATCHER_SCRIPT = '''"""Sample watcher: subscriptions in the bank data. MOCK (seeded, not agent-written)."""
 import json
@@ -127,6 +128,16 @@ def _sync_bank(c: Container, user_id: str) -> dict[str, Any]:
                     "ORDER BY booking_date DESC LIMIT 8"
                 ).fetchall()
             ]
+            rises = _price_rises(conn)
+            fee_history = [
+                round(-float(r[0]), 2)
+                for r in reversed(
+                    conn.execute(
+                        "SELECT amount FROM bank_transactions WHERE category = 'bank_fee' AND amount < 0 "
+                        "ORDER BY booking_date DESC LIMIT 4"
+                    ).fetchall()
+                )
+            ]
         finally:
             conn.close()
     finally:
@@ -134,6 +145,9 @@ def _sync_bank(c: Container, user_id: str) -> dict[str, Any]:
         c.agent_dbs.release(co)
 
     return {
+        "price_rises": rises,
+        "fee_history": fee_history,
+        "fee_alternative": _cheapest_package_month(c, user_id) if currency == "HUF" else None,
         "currency": currency,
         "balance": balance,
         "payday": payday,
@@ -146,6 +160,41 @@ def _sync_bank(c: Container, user_id: str) -> dict[str, Any]:
         "fee_ids": fee_ids,
         "new_transactions": len(result.new),
     }
+
+
+def _price_rises(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Regular charges whose price went up, as the platform counts them (first_look_facts), each with the
+    ids and amounts of its last four charges."""
+    out = []
+    for r in insights.first_look_facts(conn).get("recurring") or []:
+        if not r.get("previous") or r["amount"] <= r["previous"]:
+            continue
+        rows = conn.execute(
+            "SELECT id, amount FROM bank_transactions WHERE counterparty = ? AND amount < 0 "
+            "ORDER BY booking_date DESC LIMIT 4",
+            (r["counterparty"],),
+        ).fetchall()
+        out.append(
+            {
+                **r,
+                "ids": [row[0] for row in rows],
+                "history": [round(-float(row[1]), 2) for row in reversed(rows)],
+            }
+        )
+    return out
+
+
+def _cheapest_package_month(c: Container, user_id: str) -> float | None:
+    """The cheapest account package's monthly cost in the MNB profile the fee comparison would pick."""
+    try:
+        from myner.core import demo, market_data
+
+        pkg = demo.bank_package(c, user_id)
+        profiles = {p["slug"]: p for p in market_data.store_for(c.settings).bank_packages()["profiles"]}
+        return round(profiles[pkg["profile"]]["packages"][0]["annual_fee_huf"] / 12)
+    except Exception:
+        log.warning("sample data: no bank package comparison for %s", user_id, exc_info=True)
+        return None
 
 
 def _latest_monthly_total(conn: sqlite3.Connection, where: str) -> float:
@@ -172,8 +221,10 @@ def _currency(conn: sqlite3.Connection) -> str:
 
 
 def _write_forecast(c: Container, user_id: str, currency: str, free: float, payday: Any) -> None:
-    """Safe to spend = the balance minus the bills still due before payday (never below zero)."""
-    safe = round(max(0.0, free), 2)
+    """Safe to spend = the balance minus the bills still due before payday, minus a small buffer (never below
+    zero). Without the buffer, a week with no bills before payday showed safe to spend equal to today's
+    balance, which reads as the balance relabelled (the forecast prompt keeps the same buffer)."""
+    safe = round(max(0.0, free * (1 - FORECAST_BUFFER)), 2)
     GlanceStore(c.state).save_forecast(
         user_id,
         GlanceIn(
@@ -266,6 +317,29 @@ def _sample_proposals(bank: dict[str, Any]) -> list[Proposal]:
     sub_total = bank["subscription_total"]
     names = bank["subscription_names"]
     cur = bank["currency"]
+    for rise in bank.get("price_rises", [])[:1]:
+        who, was, now = rise["counterparty"], float(rise["previous"]), float(rise["amount"])
+        out.append(
+            Proposal(
+                kind="action",
+                title=f"{who} raised its price",
+                because=f"{who} charged {_money(now, cur)} this month instead of the usual {_money(was, cur)}.",
+                action="See cheaper plans",
+                effect=f"I'll compare {who}'s plans and prices. Nothing changes until you say so.",
+                evidence=rise["ids"],
+                amount=now - was,
+                currency=cur,
+                was=was,
+                now=now,
+                period="month",
+                why_now="New this month",
+                history=rise["history"],
+                payee=who,
+                confidence="high",
+                urgency="soon",
+                dedupe_key=f"sample-price-rise-{who.lower()}",
+            )
+        )
     if sub_total > 0:
         out.append(
             Proposal(
@@ -286,13 +360,21 @@ def _sample_proposals(bank: dict[str, Any]) -> list[Proposal]:
         out.append(
             Proposal(
                 kind="action",
-                title="A bank fee you could avoid",
+                title="You pay more in bank fees than you need to",
                 because=f"Your bank charged its account fee again this month, about {_money(fee_total, cur)}.",
-                action="Compare banks",
-                effect="I'll compare your bank's fees with cheaper accounts and tell you what you'd save.",
+                action="Show the 3 cheapest",
+                effect="I'll compare your bank's fees with cheaper accounts. I only compare: I can't move your "
+                "account.",
                 evidence=bank["fee_ids"],
                 amount=fee_total,
-                confidence="medium",
+                currency=cur,
+                now=fee_total,
+                period="month",
+                alternative=bank.get("fee_alternative"),
+                why_now="Charged again this month",
+                history=bank.get("fee_history", []),
+                # High: backed by the MNB package comparison, so it may notify (medium only waits for the recap).
+                confidence="high",
                 urgency="whenever",
                 dedupe_key="sample-bank-fee-check",
             )
@@ -301,7 +383,7 @@ def _sample_proposals(bank: dict[str, Any]) -> list[Proposal]:
 
 
 def _listed(names: list[str]) -> str:
-    """"Netflix, Spotify and Adobe"."""
+    """ "Netflix, Spotify and Adobe"."""
     if len(names) <= 1:
         return "".join(names) or "Your subscriptions"
     return ", ".join(names[:-1]) + " and " + names[-1]

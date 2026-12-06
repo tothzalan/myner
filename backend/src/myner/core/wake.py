@@ -22,7 +22,7 @@ from typing import Any
 from myner.bank.broker import events_for, purge
 from myner.bank.enable_banking import EnableBankingSource
 from myner.container import Container
-from myner.core import loop
+from myner.core import insights, loop
 from myner.core.activity import Activity
 from myner.core.agent import FORECAST_REASON, run_agent
 from myner.core.agent_db import Checkout
@@ -79,6 +79,19 @@ class WakeHandler:
         self.c.state.put(
             {"pk": f"wake#{msg.id}", "sk": "claim", "status": status, "expires_at": int(time.time()) + DONE_TTL_S}
         )
+
+    def _has_payday(self, user_id: str) -> bool:
+        co = self.c.agent_dbs.checkout(user_id)
+        try:
+            conn = co.connect()
+            try:
+                return bool(insights.first_look_facts(conn).get("payday"))
+            finally:
+                conn.close()
+        except sqlite3.DatabaseError:
+            return True  # can't tell: keep the old behaviour
+        finally:
+            self.c.agent_dbs.release(co)
 
     def _release(self, msg: WakeMessage) -> None:
         self.c.state.delete(f"wake#{msg.id}", "claim")
@@ -142,8 +155,14 @@ class WakeHandler:
                 if msg.kind == "event" and msg.reason == "bank.connected":
                     # Turn limit or outage: never leave onboarding waiting. A later agent story supersedes it.
                     loop.ensure_first_look(self.c, msg.user_id)
-                if msg.kind == "event" and msg.reason == "bank.connected" and outcome.status != "requeued":
-                    # The story is out; the forecast behind the Home glance is built in its own run.
+                if (
+                    msg.kind == "event"
+                    and msg.reason == "bank.connected"
+                    and outcome.status != "requeued"
+                    and self._has_payday(msg.user_id)
+                ):
+                    # The story is out; the forecast behind the Home glance is built in its own run. Only where pay
+                    # lands: on an account that is only topped up, "safe to spend until payday" would be made up.
                     self.c.queue.send(WakeMessage(user_id=msg.user_id, kind="event", reason=FORECAST_REASON))
         except BaseException:
             self._release(msg)  # let SQS redeliver
