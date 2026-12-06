@@ -57,6 +57,7 @@ class Settings(BaseModel):
     fallback_base_url: str | None = None
     fallback_model: str | None = None
     fallback_api_key: str | None = None
+    fallback_secret: str = "myner/llm/fallback"  # where the cloud keeps fallback_api_key
     ollama_base_url: str | None = None
     ollama_model: str | None = None
     llm_force_fail: set[str] = set()
@@ -122,6 +123,7 @@ class Settings(BaseModel):
             fallback_base_url=_env("FALLBACK_BASE_URL"),
             fallback_model=_env("FALLBACK_MODEL"),
             fallback_api_key=_env("FALLBACK_API_KEY"),
+            fallback_secret=_env("FALLBACK_SECRET", "myner/llm/fallback"),
             ollama_base_url=_env("OLLAMA_BASE_URL"),
             ollama_model=_env("OLLAMA_MODEL"),
             llm_force_fail={p.strip() for p in force.split(",") if p.strip()},

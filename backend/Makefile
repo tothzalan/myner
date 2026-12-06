@@ -117,7 +117,9 @@ deploy: build/lambda ## build and deploy the SAM stack (settings in .env.aws)
 	$(SAM) deploy --stack-name $$STACK --region $$AWS_DEFAULT_REGION --resolve-s3 --capabilities CAPABILITY_IAM \
 	  --no-confirm-changeset --no-fail-on-empty-changeset \
 	  --parameter-overrides EnableBankingRedirectUrl=$${CLOUD_ENABLE_BANKING_REDIRECT_URL:-https://localhost:8000/callback} \
-	    $${CLOUD_ENABLE_BANKING_APP_ID:+EnableBankingAppId=$$CLOUD_ENABLE_BANKING_APP_ID} && \
+	    $${CLOUD_ENABLE_BANKING_APP_ID:+EnableBankingAppId=$$CLOUD_ENABLE_BANKING_APP_ID} \
+    $${CLOUD_FALLBACK_BASE_URL:+FallbackBaseUrl=$$CLOUD_FALLBACK_BASE_URL} \
+    $${CLOUD_FALLBACK_MODEL:+FallbackModel=$$CLOUD_FALLBACK_MODEL} && \
 	$(AWS_CLI) cloudformation describe-stacks --stack-name $$STACK --query "Stacks[0].Outputs" --output table && \
 	{ [ -z "$$ALERT_EMAIL" ] || $(MAKE) --no-print-directory budget; }
 
@@ -131,9 +133,12 @@ budget: ## 100 USD/month budget, email alerts at 10/25/50 USD to ALERT_EMAIL (id
 	  --budget "{\"BudgetName\":\"$$STACK-hackathon\",\"BudgetType\":\"COST\",\"TimeUnit\":\"MONTHLY\",\"BudgetLimit\":{\"Amount\":\"100\",\"Unit\":\"USD\"}}" \
 	  --notifications-with-subscribers "[$${notes%,}]" && echo "budget $$STACK-hackathon created"
 
-set-key: ## copy DEEPSEEK_API_KEY from .env into the deployed secret
+set-key: ## copy DEEPSEEK_API_KEY (and FALLBACK_API_KEY, if set) from .env into the deployed secrets
 	@key="$$($(call SETTING,deepseek_api_key))"; [ -n "$$key" ] || { echo "no DEEPSEEK_API_KEY in .env"; exit 1; }; \
-	$(AWS_ENV) $(AWS_CLI) secretsmanager put-secret-value --secret-id $$STACK/llm/deepseek --secret-string "$$key" --query Name
+	fb="$$($(call SETTING,fallback_api_key))"; \
+	$(AWS_ENV) $(AWS_CLI) secretsmanager put-secret-value --secret-id $$STACK/llm/deepseek --secret-string "$$key" --query Name && \
+	if [ -n "$$fb" ]; then $(AWS_CLI) secretsmanager put-secret-value --secret-id $$STACK/llm/fallback --secret-string "$$fb" --query Name; \
+	else echo "no FALLBACK_API_KEY in .env: the cloud has no fallback model"; fi
 
 set-bank-key: ## copy the Enable Banking private key (ENABLE_BANKING_PEM_PATH in .env) into the deployed secret
 	@pem="$$($(call SETTING,enable_banking_pem_path))"; [ -f "$$pem" ] || { echo "ENABLE_BANKING_PEM_PATH in .env is not a file"; exit 1; }; \
