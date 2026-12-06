@@ -3,11 +3,9 @@ Transform: AWS::Serverless-2016-10-31
 Description: >
   myner agent runtime. The same resources scripts/seed.py creates on the local AWS Emulator,
   plus the two Lambdas. No VPC, no NAT: about $2/month at hackathon scale. Tear down with `make nuke`.
+  Budget alerts are set by `make budget` (CloudFormation has no budget resource in eu-north-1).
 
 Parameters:
-  AlertEmail:
-    Type: String
-    Description: Where AWS Budgets sends the $10 / $25 / $50 alerts
   EnableBankingAppId:
     Type: String
     Default: ""
@@ -183,10 +181,19 @@ Resources:
       Policies:
         - S3CrudPolicy: { BucketName: !Ref UserData }
         - S3CrudPolicy: { BucketName: !Ref MemoryData }
-        - KMSEncryptPolicy: { KeyId: !Ref MemoryKey }
-        - KMSDecryptPolicy: { KeyId: !Ref MemoryKey }
+        # S3 with SSE-KMS needs GenerateDataKey to write and Decrypt to read; KMSEncryptPolicy has neither.
+        - Statement:
+            - Effect: Allow
+              Action: [kms:GenerateDataKey, kms:Decrypt]
+              Resource: !GetAtt MemoryKey.Arn
         - DynamoDBCrudPolicy: { TableName: !Ref State }
         - SQSSendMessagePolicy: { QueueName: !GetAtt WakeQueue.QueueName }
+        # The adapter looks the queue up by name (GetQueueUrl) and reads its ARN for schedule targets;
+        # SQSSendMessagePolicy grants neither. The emulator doesn't check IAM, so only AWS shows this.
+        - Statement:
+            - Effect: Allow
+              Action: [sqs:GetQueueUrl, sqs:GetQueueAttributes]
+              Resource: !GetAtt WakeQueue.Arn
         - EventBridgePutEventsPolicy: { EventBusName: !Ref Events }
         # The DeepSeek key for the admin page's provider list; the bank key to build the bank client.
         - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref DeepSeekKey }
@@ -212,10 +219,19 @@ Resources:
       Policies:
         - S3CrudPolicy: { BucketName: !Ref UserData }
         - S3CrudPolicy: { BucketName: !Ref MemoryData }
-        - KMSEncryptPolicy: { KeyId: !Ref MemoryKey }
-        - KMSDecryptPolicy: { KeyId: !Ref MemoryKey }
+        # S3 with SSE-KMS needs GenerateDataKey to write and Decrypt to read; KMSEncryptPolicy has neither.
+        - Statement:
+            - Effect: Allow
+              Action: [kms:GenerateDataKey, kms:Decrypt]
+              Resource: !GetAtt MemoryKey.Arn
         - DynamoDBCrudPolicy: { TableName: !Ref State }
         - SQSSendMessagePolicy: { QueueName: !GetAtt WakeQueue.QueueName }
+        # The adapter looks the queue up by name (GetQueueUrl) and reads its ARN for schedule targets;
+        # SQSSendMessagePolicy grants neither. The emulator doesn't check IAM, so only AWS shows this.
+        - Statement:
+            - Effect: Allow
+              Action: [sqs:GetQueueUrl, sqs:GetQueueAttributes]
+              Resource: !GetAtt WakeQueue.Arn
         - EventBridgePutEventsPolicy: { EventBusName: !Ref Events }
         - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref DeepSeekKey }
         - AWSSecretsManagerGetSecretValuePolicy: { SecretArn: !Ref EnableBankingKey }
@@ -247,22 +263,6 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       DefaultRouteSettings: { ThrottlingBurstLimit: 20, ThrottlingRateLimit: 10 }
-
-  Budget:
-    Type: AWS::Budgets::Budget
-    Properties:
-      Budget:
-        BudgetName: !Sub ${AWS::StackName}-hackathon
-        BudgetType: COST
-        TimeUnit: MONTHLY
-        BudgetLimit: { Amount: 100, Unit: USD }
-      NotificationsWithSubscribers:
-        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 10, ThresholdType: ABSOLUTE_VALUE }
-          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
-        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 25, ThresholdType: ABSOLUTE_VALUE }
-          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
-        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50, ThresholdType: ABSOLUTE_VALUE }
-          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
 
 Outputs:
   ApiUrl:

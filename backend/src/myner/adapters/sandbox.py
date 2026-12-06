@@ -274,7 +274,8 @@ class CodeInterpreterMachine:
         out = s.get("stdout") or "".join(c.get("text", "") for c in res["content"] if c.get("type") == "text")
         rc = int(s.get("exitCode", 1 if res["is_error"] else 0))
         err = s.get("stderr", "") + (f"\nTimed out after {timeout_s}s" if rc == 124 else "")
-        return CommandResult(rc, out, err, time.monotonic() - start)
+        # Commands run on a terminal there, so lines end in \r\n; match the Docker machine's \n.
+        return CommandResult(rc, out.replace("\r\n", "\n"), err.replace("\r\n", "\n"), time.monotonic() - start)
 
     def _ok(self, script: str, *, timeout_s: int = 60) -> str:
         r = self._sh(script, timeout_s=timeout_s)

@@ -439,7 +439,7 @@ TOOLS: dict[str, Tool] = {
             "shell",
             "Run a bash command on your own Linux machine (no internet). The working directory is your home, "
             "which keeps its files between wakes. readonly/ has fresh copies of bank.db (SQLite), your memory "
-            "topics and the chat history. python (pandas, numpy, scikit-learn, altair) and sqlite3 are installed.",
+            "topics and the chat history. python (pandas, numpy, scikit-learn) and sqlite3 are installed.",
             ShellArgs,
             shell,
         ),

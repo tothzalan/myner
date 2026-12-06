@@ -11,7 +11,7 @@ SETTING = uv run python -c "from myner.config import Settings; print(Settings.fr
 
 .PHONY: help setup images up down seed connect api worker dev test test-int lint fmt \
         salary sync fire chat memory tools inbox llm-check env deploy set-key nuke eval eval-smoke \
-        aws-env aws-check set-bank-key seed-cloud cloud-url cloud-chat cloud-fire cloud-logs
+        aws-env aws-check budget set-bank-key seed-cloud cloud-url cloud-chat cloud-fire cloud-logs
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -112,12 +112,24 @@ build/lambda: $(shell find src fixtures -type f) pyproject.toml uv.lock
 	cp -R src/myner fixtures build/lambda/
 
 deploy: build/lambda ## build and deploy the SAM stack (settings in .env.aws)
-	$(AWS_ENV) [ -n "$$ALERT_EMAIL" ] || { echo "set ALERT_EMAIL in .env.aws"; exit 1; } && \
+	$(AWS_ENV) { [ -n "$$ALERT_EMAIL" ] || echo "no ALERT_EMAIL in .env.aws: no budget alerts"; } && \
 	$(SAM) build --use-container --template template.yaml && \
 	$(SAM) deploy --stack-name $$STACK --region $$AWS_DEFAULT_REGION --resolve-s3 --capabilities CAPABILITY_IAM \
 	  --no-confirm-changeset --no-fail-on-empty-changeset \
-	  --parameter-overrides AlertEmail=$$ALERT_EMAIL EnableBankingAppId=$${CLOUD_ENABLE_BANKING_APP_ID:-} && \
-	$(AWS_CLI) cloudformation describe-stacks --stack-name $$STACK --query "Stacks[0].Outputs" --output table
+	  --parameter-overrides EnableBankingRedirectUrl=https://localhost:8000/callback \
+	    $${CLOUD_ENABLE_BANKING_APP_ID:+EnableBankingAppId=$$CLOUD_ENABLE_BANKING_APP_ID} && \
+	$(AWS_CLI) cloudformation describe-stacks --stack-name $$STACK --query "Stacks[0].Outputs" --output table && \
+	{ [ -z "$$ALERT_EMAIL" ] || $(MAKE) --no-print-directory budget; }
+
+budget: ## 100 USD/month budget, email alerts at 10/25/50 USD to ALERT_EMAIL (idempotent)
+	@$(AWS_ENV) [ -n "$$ALERT_EMAIL" ] || { echo "set ALERT_EMAIL in .env.aws"; exit 1; }; \
+	acct=$$($(AWS_CLI) sts get-caller-identity --query Account --output text); \
+	if $(AWS_CLI) budgets describe-budget --account-id $$acct --budget-name $$STACK-hackathon >/dev/null 2>&1; then \
+	  echo "budget $$STACK-hackathon exists"; exit 0; fi; \
+	notes=""; for t in 10 25 50; do notes="$$notes{\"Notification\":{\"NotificationType\":\"ACTUAL\",\"ComparisonOperator\":\"GREATER_THAN\",\"Threshold\":$$t,\"ThresholdType\":\"ABSOLUTE_VALUE\"},\"Subscribers\":[{\"SubscriptionType\":\"EMAIL\",\"Address\":\"$$ALERT_EMAIL\"}]},"; done; \
+	$(AWS_CLI) budgets create-budget --account-id $$acct \
+	  --budget "{\"BudgetName\":\"$$STACK-hackathon\",\"BudgetType\":\"COST\",\"TimeUnit\":\"MONTHLY\",\"BudgetLimit\":{\"Amount\":\"100\",\"Unit\":\"USD\"}}" \
+	  --notifications-with-subscribers "[$${notes%,}]" && echo "budget $$STACK-hackathon created"
 
 set-key: ## copy DEEPSEEK_API_KEY from .env into the deployed secret
 	@key="$$($(call SETTING,deepseek_api_key))"; [ -n "$$key" ] || { echo "no DEEPSEEK_API_KEY in .env"; exit 1; }; \
